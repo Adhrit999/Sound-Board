@@ -830,6 +830,7 @@
   }
   .equip-item .dot{ width:5px; height:5px; border-radius:50%; background:var(--teal); flex-shrink:0; }
 
+  .slot.taken{ opacity:.35; text-decoration:line-through; pointer-events:none; }
   .slot-row{ display:flex; gap:9px; overflow-x:auto; margin-bottom:22px; scrollbar-width:none; }
   .slot-row::-webkit-scrollbar{display:none;}
   .slot{
@@ -2032,7 +2033,9 @@
         </div>
 
         <div class="dash-panel" id="fd-panel-notifications">
-          <div class="empty-note">Platform-wide notification tools aren't connected yet.<br>This section is structurally ready — wire it to a real notifications table/RPC on the backend when that's built.</div>
+          <input class="auth-input" id="fd-ann-title" maxlength="80" placeholder="Announcement title" aria-label="Announcement title" style="margin-bottom:10px;">
+          <input class="auth-input" id="fd-ann-body" maxlength="500" placeholder="Message" aria-label="Message" style="margin-bottom:10px;">
+          <button class="reset-btn" style="width:100%;" onclick="sendAnnouncement(this)">Send to all users</button>
         </div>
 
         <div class="dash-panel" id="fd-panel-activity">
@@ -2172,7 +2175,7 @@
         </div>
 
         <div class="dash-panel" id="sd-panel-notifications">
-          <div class="empty-note">Booking-alert notifications aren't connected yet.<br>This section is structurally ready — wire it to a real notifications table/RPC on the backend when that's built.</div>
+          <div id="sd-alerts"><div class="empty-note">Loading…</div></div>
         </div>
 
         <div class="dash-panel" id="sd-panel-settings">
@@ -2544,6 +2547,8 @@
     const m = (err && err.message) || '';
     const c = (err && err.code) || '';
     if(/failed to fetch|networkerror|load failed/i.test(m)) return 'Cannot reach the database. Check that the Supabase project is running.';
+    if(c === '23505') return 'Someone just took that slot. Pick another time.';
+    if(c === 'P0001') return m;
     if(c === '23503') return 'This studio or your profile is missing in the database (23503).';
     if(c === '42501') return 'The database blocked this booking (permissions, 42501).';
     return 'Booking failed: ' + (m || 'unknown error') + (c ? ' (' + c + ')' : '');
@@ -2704,6 +2709,7 @@
     startConnectionStatusMonitor();
     refreshUnreadNotificationCount();
     subscribeToOwnNotifications();
+    refreshBookingsView();
   }
 
   // Real "Continue with Google" — a full redirect to Google and back,
@@ -2804,6 +2810,28 @@
     } catch(e){}
   }
 
+  async function loadStudioAlerts(){
+    const box = document.getElementById('sd-alerts');
+    if(!BACKEND_ENABLED || !profile.supabaseUserId){ box.innerHTML = '<div class="empty-note">Sign in to see booking alerts.</div>'; return; }
+    const { data, error } = await sb.from('notifications').select('*')
+      .eq('user_id', profile.supabaseUserId).in('title', ['New booking request', 'Booking cancelled'])
+      .order('created_at', { ascending: false }).limit(30);
+    box.innerHTML = error ? '<div class="empty-note">Could not load alerts. Try again.</div>'
+      : (data.length ? data.map(n => '<div class="notif-row"><div class="nr-title">' + esc(n.title) + '</div><div class="nr-body">' + esc(n.body) + '</div><div class="nr-time">' + new Date(n.created_at).toLocaleString('en-IN') + '</div></div>').join('')
+      : '<div class="empty-note">No booking alerts yet.</div>');
+  }
+  async function sendAnnouncement(btn){
+    const title = document.getElementById('fd-ann-title');
+    const message = document.getElementById('fd-ann-body');
+    if(!BACKEND_ENABLED || !title.value.trim()){ showToast('Add a title first.', 'error'); return; }
+    btn.disabled = true;
+    const { data, error } = await sb.rpc('send_announcement', { p_title: title.value, p_body: message.value });
+    btn.disabled = false;
+    if(error){ showToast('Could not send: ' + error.message, 'error'); return; }
+    title.value = ''; message.value = '';
+    showToast('Sent to ' + data + ' users.');
+  }
+
   async function openNotificationCenter(){
     openSubpage('notifications');
     const body = document.getElementById('notifications-page-body');
@@ -2850,6 +2878,7 @@
         }, (payload) => {
           updateNotifBadge(unreadNotificationCount + 1);
           showToast(payload.new.title);
+          refreshBookingsView();
         })
         .subscribe()
     );
@@ -4171,6 +4200,7 @@
 
     // Each studio has its own slots — render them instead of leaving
     // whichever studio's slots were last hardcoded in the markup.
+    setTimeout(markTakenSlots, 0);
     document.getElementById('slot-row').innerHTML = d.slots.map((t, i) =>
       '<div class="slot' + (i === 0 ? ' selected' : '') + '">' + t + '</div>'
     ).join('');
@@ -4315,6 +4345,7 @@
         + day + '</div>';
     }
     document.getElementById('cal-grid').innerHTML = cellsHtml;
+    markTakenSlots();
   }
 
   function changeCalendarMonth(delta){
@@ -4457,6 +4488,7 @@
     const d = studios.find(s => s.id === currentDetailId);
     if(!d) return;
     const selectedSlotEl = document.querySelector('#screen-detail .slot.selected');
+    if(!selectedSlotEl && document.querySelector('#slot-row .slot.taken')){ showToast('No free slots on this date. Pick another day.', 'error'); return; }
     const slot = selectedSlotEl ? selectedSlotEl.textContent : d.slots[0];
     const scheduledDate = calendarState.selectedDate || todayMidnight();
 
@@ -4728,7 +4760,7 @@
         await must(sb.from('bookings').update({ booking_date: dateVal, time_slot: newSlot, status: 'pending' })
           .eq('id', bookingId).eq('user_id', profile.supabaseUserId));
       } catch(err){
-        showToast('Could not reschedule: ' + ((err && err.message) || 'please try again.'), 'error');
+        showToast(bookingErrorText(err), 'error');
         return;
       }
     }
@@ -6397,6 +6429,7 @@
   }
 
   function setStudioTab(tab){
+    if(tab === 'notifications') loadStudioAlerts();
     document.querySelectorAll('#screen-studio-dashboard .dash-tab').forEach(t => t.classList.toggle('on', t.dataset.tab === tab));
     document.querySelectorAll('#screen-studio-dashboard .dash-panel').forEach(p => p.classList.toggle('on', p.id === 'sd-panel-' + tab));
     if(tab === 'calendar') renderStudioCalendar();
@@ -6970,11 +7003,83 @@
     bookingUiState = { search:'', statusFilter:'all' };
     openSubpage('booking-history');
     renderBookingHistory();
+    refreshBookingsView();
   }
 
   function bookingStatusChip(key, label){
     const active = bookingUiState.statusFilter === key;
     return '<span class="chip-opt' + (active ? ' on' : '') + '" style="padding:7px 12px; font-size:11.5px;" onclick="bookingUiState.statusFilter=\'' + key + '\'; renderBookingHistory();">' + label + '</span>';
+  }
+
+  // The database is the source of truth: pull status, date and slot changes into
+  // this browser's history, including bookings made on another device.
+  async function syncBookings(){
+    if(!BACKEND_ENABLED || !profile.supabaseUserId) return false;
+    const { data, error } = await sb.from('bookings')
+      .select('id, studio_id, booking_date, time_slot, price, status, created_at')
+      .eq('user_id', profile.supabaseUserId).order('created_at');
+    if(error || !data) return false;
+    let changed = false;
+    data.forEach(row => {
+      let b = profile.bookings.find(x => x.id === row.id);
+      const date = new Date(row.booking_date + 'T00:00:00').toISOString();
+      if(!b){
+        const s = studios.find(x => x.id === row.studio_id);
+        b = { id: row.id, studioId: row.studio_id, studioName: s ? s.name : 'Studio', slot: row.time_slot,
+              price: Number(row.price), date: date, bookedAt: row.created_at, note: '', status: row.status, timeline: [] };
+        profile.bookings.push(b);
+        changed = true;
+        return;
+      }
+      if(b.status !== row.status){
+        b.timeline = b.timeline || [];
+        b.timeline.push({ label: 'Booking ' + row.status, at: new Date().toISOString() });
+        b.status = row.status;
+        changed = true;
+      }
+      if(b.slot !== row.time_slot || new Date(b.date).toDateString() !== new Date(date).toDateString()){
+        b.slot = row.time_slot; b.date = date; changed = true;
+      }
+    });
+    if(changed){ saveProfile(); updateStats(); }
+    return changed;
+  }
+  function refreshBookingsView(){
+    syncBookings().then(changed => {
+      const body = document.getElementById('booking-history-page-body');
+      if(changed && body && body.children.length) renderBookingHistory();
+    }, () => {});
+  }
+  document.addEventListener('visibilitychange', () => { if(document.visibilityState === 'visible') refreshBookingsView(); });
+
+  // Grey out slots that are booked, blocked by the studio, or already past.
+  let _slotCheck = 0;
+  async function markTakenSlots(){
+    const d = studios.find(s => s.id === currentDetailId);
+    if(!d) return;
+    const run = ++_slotCheck;
+    const date = calendarState.selectedDate || todayMidnight();
+    let taken = [];
+    if(BACKEND_ENABLED){
+      const { data } = await sb.rpc('taken_slots', { p_studio_id: d.id, p_date: localDate(date), p_slots: d.slots });
+      taken = data || [];
+    }
+    if(run !== _slotCheck) return; // the person has moved to another date or studio
+    const now = new Date();
+    const els = Array.from(document.querySelectorAll('#slot-row .slot'));
+    els.forEach(el => {
+      const t = el.textContent;
+      const [hh, mm] = t.split(':').map(Number);
+      const past = new Date(date.getFullYear(), date.getMonth(), date.getDate(), hh, mm) < now;
+      const off = past || taken.includes(t);
+      el.classList.toggle('taken', off);
+      el.setAttribute('aria-disabled', off);
+      if(off) el.classList.remove('selected');
+    });
+    if(!els.some(el => el.classList.contains('selected'))){
+      const free = els.find(el => !el.classList.contains('taken'));
+      if(free) free.classList.add('selected');
+    }
   }
 
   function renderBookingHistory(){
