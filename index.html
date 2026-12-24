@@ -1464,6 +1464,7 @@
     <!-- ============ HOME ============ -->
     <div class="screen" id="screen-home">
      <div class="content">
+      <div id="season-banner" role="status" hidden style="margin-bottom:14px; padding:10px 14px; border-radius:12px; border:1px solid var(--teal); font-size:13px; font-weight:600; text-align:center;"></div>
       <div class="home-header">
         <div>
           <div class="greet-label" id="greet-time">Good Evening</div>
@@ -2532,6 +2533,43 @@
   // One random id per browser session, persisted in sessionStorage so it
   // survives navigation but resets when the tab/browser actually closes —
   // this is what "unique sessions" in the Founder's Dashboard counts.
+  function esc(v){ return String(v == null ? '' : v).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+  // For a value placed inside a quoted string in an inline onclick handler.
+  function escJs(v){ return esc(String(v == null ? '' : v).replace(/\\/g,'\\\\').replace(/'/g,"\\'").replace(/\r?\n/g,' ')); }
+  // supabase-js returns { error } instead of throwing; this makes failures reach catch blocks.
+  async function must(query){ const res = await query; if(res.error) throw res.error; return res; }
+  // Local calendar date as YYYY-MM-DD (toISOString() is UTC and gives yesterday in India).
+  function localDate(d){ return d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0') + '-' + String(d.getDate()).padStart(2,'0'); }
+  function bookingErrorText(err){
+    const m = (err && err.message) || '';
+    const c = (err && err.code) || '';
+    if(/failed to fetch|networkerror|load failed/i.test(m)) return 'Cannot reach the database. Check that the Supabase project is running.';
+    if(c === '23503') return 'This studio or your profile is missing in the database (23503).';
+    if(c === '42501') return 'The database blocked this booking (permissions, 42501).';
+    return 'Booking failed: ' + (m || 'unknown error') + (c ? ' (' + c + ')' : '');
+  }
+
+  // Seasonal banner, chosen from the device's current date.
+  function seasonMessage(now){
+    const m = now.getMonth() + 1, d = now.getDate();
+    if(m === 12 && d >= 20 && d <= 26) return '🎄 Merry Christmas! Book a holiday jam with your band.';
+    if((m === 12 && d >= 27) || (m === 1 && d <= 5)) return '🎆 Happy New Year! Start it with a session.';
+    if(m === 1 && d >= 24 && d <= 26) return '🇮🇳 Happy Republic Day!';
+    if(m === 8 && d >= 13 && d <= 15) return '🇮🇳 Happy Independence Day!';
+    if(m >= 6 && m <= 9) return '🌧️ Monsoon season. Stay dry and play loud indoors.';
+    return '';
+  }
+  function updateSeasonBanner(){
+    const el = document.getElementById('season-banner');
+    if(!el) return;
+    const msg = seasonMessage(new Date());
+    el.textContent = msg;
+    el.hidden = !msg;
+  }
+  updateSeasonBanner();
+  setInterval(updateSeasonBanner, 60000);
+  document.addEventListener('visibilitychange', updateSeasonBanner);
+
   function getSessionId(){
     let id = sessionStorage.getItem('sb_session_id');
     if(!id){
@@ -2756,10 +2794,6 @@
     });
   }
 
-  async function createNotification(userId, title, body){
-    if(!BACKEND_ENABLED || !userId) return;
-    try { await sb.from('notifications').insert({ user_id: userId, title, body }); } catch(e){}
-  }
 
   async function refreshUnreadNotificationCount(){
     if(!BACKEND_ENABLED || !profile.supabaseUserId) return;
@@ -2787,8 +2821,8 @@
     body.innerHTML = rows.length ? rows.map(n => {
       const time = new Date(n.created_at).toLocaleString('en-IN', { day:'numeric', month:'short', hour:'numeric', minute:'2-digit' });
       return '<div class="notif-row' + (n.read ? '' : ' unread') + '">'
-        + '<div class="nr-title">' + n.title + '</div>'
-        + (n.body ? '<div class="nr-body">' + n.body + '</div>' : '')
+        + '<div class="nr-title">' + esc(n.title) + '</div>'
+        + (n.body ? '<div class="nr-body">' + esc(n.body) + '</div>' : '')
         + '<div class="nr-time">' + time + '</div></div>';
     }).join('') : '<div class="empty-note">No notifications yet.</div>';
 
@@ -3980,7 +4014,7 @@
 
     const matches = studios.filter(s => studioMatchesQuery(s, q));
     if(!matches.length){
-      body.innerHTML = '<div class="empty-note">No studios match "' + query + '".</div>';
+      body.innerHTML = '<div class="empty-note">No studios match "' + esc(query) + '".</div>';
       return;
     }
     body.innerHTML = '<div class="search-suggest-label" style="padding-left:0; margin-bottom:10px;">'
@@ -4146,8 +4180,8 @@
     // Same for reviews — each studio has different ones in the data.
     document.getElementById('detail-reviews').innerHTML = d.reviews.map(r =>
       '<div class="review-item">'
-      + '<div class="review-top"><span class="review-name">' + r.name + '</span><span class="rating">⭐ ' + r.rating.toFixed(1) + '</span></div>'
-      + '<p class="review-text">' + r.text + '</p>'
+      + '<div class="review-top"><span class="review-name">' + esc(r.name) + '</span><span class="rating">⭐ ' + r.rating.toFixed(1) + '</span></div>'
+      + '<p class="review-text">' + esc(r.text) + '</p>'
       + '</div>'
     ).join('');
 
@@ -4458,7 +4492,7 @@
       + '<div class="b-meta" style="margin-top:4px;">' + dateLabel + ' · ' + slot + '</div>'
       + '</div>'
       + '<div style="display:flex; justify-content:space-between; margin-bottom:14px;"><span style="color:var(--text-faint); font-size:12px;">Session rate</span><span style="font-size:12.5px; font-weight:600;">₹' + d.price + '/hr</span></div>'
-      + (noteVal ? '<div style="margin-bottom:14px; background:var(--surface); border:1px solid var(--border); border-radius:var(--radius-sm); padding:10px 12px; font-size:12px; color:var(--text-dim); font-style:italic;">📝 ' + noteVal + '</div>' : '')
+      + (noteVal ? '<div style="margin-bottom:14px; background:var(--surface); border:1px solid var(--border); border-radius:var(--radius-sm); padding:10px 12px; font-size:12px; color:var(--text-dim); font-style:italic;">📝 ' + esc(noteVal) + '</div>' : '')
       + '<div style="font-size:11px; color:var(--text-faint); line-height:1.5; margin-bottom:16px;">'
       + (BACKEND_ENABLED
           ? 'This sends a request to the studio — they\'ll accept or decline it, and you\'ll be notified either way.'
@@ -4508,7 +4542,7 @@
         const { data: inserted, error } = await sb.from('bookings').insert({
           studio_id: d.id,
           user_id: profile.supabaseUserId,
-          booking_date: scheduledDate.toISOString().slice(0, 10),
+          booking_date: localDate(scheduledDate),
           time_slot: slot,
           price: d.price,
           status: 'pending',
@@ -4516,17 +4550,10 @@
         if(error) throw error;
         if(inserted) booking.id = inserted.id; // use the real row id from here on
 
-        // Best-effort — the studio owner already gets this live via the
-        // realtime bookings subscription if their dashboard is open; this
-        // notification is what reaches them if it isn't.
-        try {
-          const { data: studioRow } = await sb.from('studios').select('owner_id').eq('id', d.id).single();
-          if(studioRow && studioRow.owner_id) createNotification(studioRow.owner_id, 'New booking request', d.name + ' · ' + slot);
-        } catch(e){}
       } catch(err){
         if(confirmBtn){ confirmBtn.disabled = false; confirmBtn.textContent = 'Confirm Booking'; }
         console.error('Booking insert failed:', err);
-        showToast('Could not send the booking request: ' + ((err && err.message) || 'unknown error'), 'error');
+        showToast(bookingErrorText(err), 'error');
         return;
       }
     }
@@ -4637,6 +4664,7 @@
   async function cancelBooking(id){
     const b = profile.bookings.find(x => x.id === id);
     if(!b) return;
+    const previousStatus = b.status;
     b.status = 'cancelled';
     b.timeline = b.timeline || [];
     b.timeline.push({ label: 'Booking cancelled', at: new Date().toISOString() });
@@ -4647,8 +4675,8 @@
 
     if(BACKEND_ENABLED && profile.supabaseUserId){
       try {
-        await sb.from('bookings').update({ status: 'cancelled' }).eq('id', id).eq('user_id', profile.supabaseUserId);
-      } catch(err){ /* local cancellation already reflected; backend sync is best-effort here */ }
+        await must(sb.from('bookings').update({ status: 'cancelled' }).eq('id', id).eq('user_id', profile.supabaseUserId));
+      } catch(err){ showToast('Cancellation did not reach the studio. Please try again.', 'error'); b.status = previousStatus; b.timeline.pop(); saveProfile(); updateStats(); renderBookingHistory(); }
     }
   }
 
@@ -4697,8 +4725,8 @@
 
     if(BACKEND_ENABLED && profile.supabaseUserId){
       try {
-        await sb.from('bookings').update({ booking_date: dateVal, time_slot: newSlot, status: 'pending' })
-          .eq('id', bookingId).eq('user_id', profile.supabaseUserId);
+        await must(sb.from('bookings').update({ booking_date: dateVal, time_slot: newSlot, status: 'pending' })
+          .eq('id', bookingId).eq('user_id', profile.supabaseUserId));
       } catch(err){
         showToast('Could not reschedule: ' + ((err && err.message) || 'please try again.'), 'error');
         return;
@@ -4723,7 +4751,7 @@
     t.classList.toggle('toast-error', type === 'error');
     t.classList.add('show');
     clearTimeout(window._toastTimer);
-    window._toastTimer = setTimeout(() => t.classList.remove('show'), 2800);
+    window._toastTimer = setTimeout(() => t.classList.remove('show'), type === 'error' ? 7000 : 2800);
   }
 
   render();
@@ -5224,7 +5252,7 @@
     const genreRow = document.getElementById('profile-genre-row');
     if(genreRow){
       genreRow.innerHTML = profile.genres.length
-        ? profile.genres.map(g => '<div class="chip">' + g + '</div>').join('')
+        ? profile.genres.map(g => '<div class="chip">' + esc(g) + '</div>').join('')
         : '<div class="chip" style="color:var(--text-faint);">No genres selected yet</div>';
     }
 
@@ -5804,7 +5832,7 @@
   function confirmToggleStudioVerified(studioId, studioTitle, newVerified){
     const action = newVerified ? 'verify' : 'unverify';
     const body = ''
-      + '<div style="font-size:12.5px; color:var(--text-dim); margin-bottom:16px; line-height:1.6;">' + (newVerified ? 'Verify' : 'Remove verification from') + ' <b>' + studioTitle + '</b>?'
+      + '<div style="font-size:12.5px; color:var(--text-dim); margin-bottom:16px; line-height:1.6;">' + (newVerified ? 'Verify' : 'Remove verification from') + ' <b>' + esc(studioTitle) + '</b>?'
       + (newVerified ? ' This shows a verified badge to everyone browsing the app.' : ' The verified badge will no longer show.') + '</div>'
       + '<button class="apply-btn" style="width:100%;" onclick="toggleStudioVerified(\'' + studioId + '\', ' + newVerified + ')">Yes, ' + action.charAt(0).toUpperCase() + action.slice(1) + '</button>'
       + '<button class="reset-btn" style="width:100%; margin-top:10px;" onclick="loadFounderStudiosSection(); closeInfoModal();">Cancel</button>';
@@ -5832,10 +5860,10 @@
 
   function openAssignOwnerModal(studioId, studioTitle){
     const body = ''
-      + '<div style="font-size:12.5px; color:var(--text-dim); margin-bottom:12px; line-height:1.5;">Search for the user to assign as owner of <b>' + studioTitle + '</b>. Only whitelisted studio owners can be assigned.</div>'
-      + '<input class="auth-input" id="assign-owner-search" placeholder="Search by email..." oninput="searchAssignOwnerCandidates(this.value, \'' + studioId + '\', \'' + studioTitle.replace(/'/g, "\\'") + '\')">'
+      + '<div style="font-size:12.5px; color:var(--text-dim); margin-bottom:12px; line-height:1.5;">Search for the user to assign as owner of <b>' + esc(studioTitle) + '</b>. Only whitelisted studio owners can be assigned.</div>'
+      + '<input class="auth-input" id="assign-owner-search" placeholder="Search by email..." oninput="searchAssignOwnerCandidates(this.value, \'' + studioId + '\', \'' + escJs(studioTitle) + '\')">'
       + '<div id="assign-owner-results" style="margin-top:10px;"></div>'
-      + '<button class="reset-btn" style="width:100%; margin-top:14px; color:var(--danger);" onclick="confirmClearStudioOwner(\'' + studioId + '\', \'' + studioTitle.replace(/'/g, "\\'") + '\')">Remove current owner</button>';
+      + '<button class="reset-btn" style="width:100%; margin-top:14px; color:var(--danger);" onclick="confirmClearStudioOwner(\'' + studioId + '\', \'' + escJs(studioTitle) + '\')">Remove current owner</button>';
     openInfoModal('Assign Studio Owner', body);
   }
 
@@ -5851,8 +5879,8 @@
         const { data } = await sb.rpc('admin_search_users', { p_query: q });
         const rows = data || [];
         resultsEl.innerHTML = rows.length ? rows.map(u =>
-          '<div class="search-suggest-row" onmousedown="confirmAssignStudioOwner(\'' + studioId + '\', \'' + u.id + '\', \'' + u.email.replace(/'/g, "\\'") + '\', \'' + studioTitle.replace(/'/g, "\\'") + '\')">'
-          + u.email + ' <span style="color:var(--text-faint);">· ' + roleLabel(u.role) + '</span></div>'
+          '<div class="search-suggest-row" onmousedown="confirmAssignStudioOwner(\'' + studioId + '\', \'' + u.id + '\', \'' + escJs(u.email) + '\', \'' + escJs(studioTitle) + '\')">'
+          + esc(u.email) + ' <span style="color:var(--text-faint);">· ' + roleLabel(u.role) + '</span></div>'
         ).join('') : '<div class="empty-note">No users match.</div>';
       } catch(err){
         resultsEl.innerHTML = '<div class="empty-note">Search failed.</div>';
@@ -5862,9 +5890,9 @@
 
   function confirmAssignStudioOwner(studioId, userId, email, studioTitle){
     const body = ''
-      + '<div style="font-size:12.5px; color:var(--text-dim); margin-bottom:16px; line-height:1.6;">Make <b>' + email + '</b> the owner of <b>' + studioTitle + '</b>? They\'ll get full access to its dashboard, bookings, and listing.</div>'
-      + '<button class="apply-btn" style="width:100%;" onclick="assignStudioOwner(\'' + studioId + '\', \'' + userId + '\', \'' + email + '\')">Confirm</button>'
-      + '<button class="reset-btn" style="width:100%; margin-top:10px;" onclick="openAssignOwnerModal(\'' + studioId + '\', \'' + studioTitle.replace(/'/g, "\\'") + '\')">Cancel</button>';
+      + '<div style="font-size:12.5px; color:var(--text-dim); margin-bottom:16px; line-height:1.6;">Make <b>' + esc(email) + '</b> the owner of <b>' + esc(studioTitle) + '</b>? They\'ll get full access to its dashboard, bookings, and listing.</div>'
+      + '<button class="apply-btn" style="width:100%;" onclick="assignStudioOwner(\'' + studioId + '\', \'' + userId + '\', \'' + escJs(email) + '\')">Confirm</button>'
+      + '<button class="reset-btn" style="width:100%; margin-top:10px;" onclick="openAssignOwnerModal(\'' + studioId + '\', \'' + escJs(studioTitle) + '\')">Cancel</button>';
     openInfoModal('Transfer Ownership', body);
   }
 
@@ -5885,9 +5913,9 @@
 
   function confirmClearStudioOwner(studioId, studioTitle){
     const body = ''
-      + '<div style="font-size:12.5px; color:var(--text-dim); margin-bottom:16px; line-height:1.6;">Remove the current owner from <b>' + studioTitle + '</b>? It\'ll show as unassigned until you assign someone new.</div>'
+      + '<div style="font-size:12.5px; color:var(--text-dim); margin-bottom:16px; line-height:1.6;">Remove the current owner from <b>' + esc(studioTitle) + '</b>? It\'ll show as unassigned until you assign someone new.</div>'
       + '<button class="apply-btn" style="width:100%; background:var(--danger); color:#fff;" onclick="clearStudioOwner(\'' + studioId + '\')">Yes, Remove Owner</button>'
-      + '<button class="reset-btn" style="width:100%; margin-top:10px;" onclick="openAssignOwnerModal(\'' + studioId + '\', \'' + studioTitle.replace(/'/g, "\\'") + '\')">Cancel</button>';
+      + '<button class="reset-btn" style="width:100%; margin-top:10px;" onclick="openAssignOwnerModal(\'' + studioId + '\', \'' + escJs(studioTitle) + '\')">Cancel</button>';
     openInfoModal('Remove Owner?', body);
   }
 
@@ -5958,11 +5986,11 @@
       const joinDate = new Date(u.created_at).toLocaleDateString('en-IN', { day:'numeric', month:'short', year:'numeric' });
       const roles = ['user', 'studio_owner', 'founder'];
       const actions = roles.filter(r => r !== u.role).map(r =>
-        '<div class="chip-opt" onclick="confirmRoleChange(\'' + u.id + '\', \'' + u.email.replace(/'/g, "\\'") + '\', \'' + r + '\')">Make ' + roleLabel(r) + '</div>'
+        '<div class="chip-opt" onclick="confirmRoleChange(\'' + u.id + '\', \'' + escJs(u.email) + '\', \'' + r + '\')">Make ' + roleLabel(r) + '</div>'
       ).join('');
       return '<div class="user-row">'
-        + '<div class="ur-top"><div><div class="ur-email">' + u.email + '</div>'
-        + '<div class="ur-meta">' + (u.full_name || 'No name set') + ' · Joined ' + joinDate + '</div></div>'
+        + '<div class="ur-top"><div><div class="ur-email">' + esc(u.email) + '</div>'
+        + '<div class="ur-meta">' + esc(u.full_name || 'No name set') + ' · Joined ' + joinDate + '</div></div>'
         + '<span class="role-badge role-' + u.role + '">' + roleLabel(u.role) + '</span></div>'
         + '<div class="ur-role-actions">' + actions + '</div>'
         + '</div>';
@@ -5976,7 +6004,7 @@
   function confirmRoleChange(userId, email, newRole){
     const body = ''
       + '<div style="font-size:12.5px; color:var(--text-dim); line-height:1.6; margin-bottom:16px;">'
-      + 'Change <b>' + email + '</b>\'s role to <b>' + roleLabel(newRole) + '</b>?'
+      + 'Change <b>' + esc(email) + '</b>\'s role to <b>' + roleLabel(newRole) + '</b>?'
       + (newRole === 'founder' ? '<br><br>Founders can see every user\'s data, every studio\'s revenue, and change anyone\'s role — including their own.' : '')
       + '</div>'
       + '<button class="apply-btn" style="width:100%;" onclick="applyRoleChange(\'' + userId + '\', \'' + newRole + '\')">Confirm</button>'
@@ -6033,8 +6061,8 @@
     container.innerHTML = rows.map(r => {
       const joinDate = new Date(r.created_at).toLocaleDateString('en-IN', { day:'numeric', month:'short', year:'numeric' });
       return '<div class="user-row"><div class="ur-top">'
-        + '<div><div class="ur-email">' + r.email + '</div><div class="ur-meta">Added ' + joinDate + '</div></div>'
-        + '<span class="cancel-link" onclick="confirmRemoveFromWhitelist(\'' + r.email.replace(/'/g, "\\'") + '\')">Remove</span>'
+        + '<div><div class="ur-email">' + esc(r.email) + '</div><div class="ur-meta">Added ' + joinDate + '</div></div>'
+        + '<span class="cancel-link" onclick="confirmRemoveFromWhitelist(\'' + escJs(r.email) + '\')">Remove</span>'
         + '</div></div>';
     }).join('');
   }
@@ -6062,8 +6090,8 @@
 
   function confirmRemoveFromWhitelist(email){
     const body = ''
-      + '<div style="font-size:12.5px; color:var(--text-dim); margin-bottom:16px; line-height:1.6;">Remove <b>' + email + '</b> from the Studio Owner whitelist? If they\'re already a studio owner, this won\'t demote them — it only blocks *future* promotions until re-added.</div>'
-      + '<button class="apply-btn" style="width:100%; background:var(--danger); color:#fff;" onclick="removeFromWhitelist(\'' + email + '\')">Yes, Remove</button>'
+      + '<div style="font-size:12.5px; color:var(--text-dim); margin-bottom:16px; line-height:1.6;">Remove <b>' + esc(email) + '</b> from the Studio Owner whitelist? If they\'re already a studio owner, this won\'t demote them — it only blocks *future* promotions until re-added.</div>'
+      + '<button class="apply-btn" style="width:100%; background:var(--danger); color:#fff;" onclick="removeFromWhitelist(\'' + escJs(email) + '\')">Yes, Remove</button>'
       + '<button class="reset-btn" style="width:100%; margin-top:10px;" onclick="loadFounderWhitelist(); closeInfoModal();">Cancel</button>';
     openInfoModal('Remove from Whitelist?', body);
   }
@@ -6177,7 +6205,7 @@
     }));
     container.innerHTML = rows.length
       ? rows.map(r => '<div class="user-row"><div class="ur-top">'
-        + '<div><div class="ur-email">' + r.text + '</div><div class="ur-meta">' + r.when + 'h ago</div></div>'
+        + '<div><div class="ur-email">' + esc(r.text) + '</div><div class="ur-meta">' + r.when + 'h ago</div></div>'
         + '</div></div>').join('')
       : '<div class="empty-note">No recent activity.</div>';
   }
@@ -6484,7 +6512,7 @@
     if(!rows.length){ container.innerHTML = '<div class="empty-note">No customers yet.</div>'; return; }
     container.innerHTML = rows.map((c, i) =>
       '<div class="leaderboard-row"><div class="lb-rank">#' + (i + 1) + '</div>'
-      + '<div><div class="lb-name">' + c.name + '</div><div class="lb-meta">' + c.count + ' booking' + (c.count === 1 ? '' : 's') + '</div></div>'
+      + '<div><div class="lb-name">' + esc(c.name) + '</div><div class="lb-meta">' + c.count + ' booking' + (c.count === 1 ? '' : 's') + '</div></div>'
       + '<div class="lb-value">₹' + Math.round(c.value).toLocaleString('en-IN') + '</div></div>'
     ).join('');
   }
@@ -6511,19 +6539,19 @@
       const dateStr = new Date(r.date).toLocaleDateString('en-IN', { day:'numeric', month:'short' });
       return '<div class="booking-row" data-request-id="' + r.id + '" style="flex-direction:column; align-items:stretch; gap:8px;">'
         + '<div style="display:flex; justify-content:space-between;">'
-        + '<div><div class="b-name">' + r.customer + '</div><div class="b-meta">' + dateStr + ' · ' + r.slot + '</div></div>'
+        + '<div><div class="b-name">' + esc(r.customer) + '</div><div class="b-meta">' + dateStr + ' · ' + r.slot + '</div></div>'
         + '<div class="b-price">₹' + r.price + '</div>'
         + '</div>'
         + '<div style="display:flex; gap:14px;">'
         + '<span class="cancel-link" style="color:var(--teal);" onclick="respondToBookingRequest(\'' + r.id + '\', \'confirmed\')">Accept</span>'
-        + '<span class="cancel-link" onclick="confirmDeclineBooking(\'' + r.id + '\', \'' + r.customer.replace(/'/g, "\\'") + '\')">Decline</span>'
+        + '<span class="cancel-link" onclick="confirmDeclineBooking(\'' + r.id + '\', \'' + escJs(r.customer) + '\')">Decline</span>'
         + '</div></div>';
     }).join('') : '<div class="empty-note">No pending requests.</div>';
   }
 
   function confirmDeclineBooking(id, customerName){
     const body = ''
-      + '<div style="font-size:12.5px; color:var(--text-dim); margin-bottom:16px; line-height:1.6;">Decline ' + customerName + '\'s booking request? They\'ll be notified it was declined.</div>'
+      + '<div style="font-size:12.5px; color:var(--text-dim); margin-bottom:16px; line-height:1.6;">Decline ' + esc(customerName) + '\'s booking request? They\'ll be notified it was declined.</div>'
       + '<button class="apply-btn" style="width:100%; background:var(--danger); color:#fff;" onclick="respondToBookingRequest(\'' + id + '\', \'declined\'); closeInfoModal();">Yes, Decline</button>'
       + '<button class="reset-btn" style="width:100%; margin-top:10px;" onclick="closeInfoModal();">Never Mind</button>';
     openInfoModal('Decline Booking?', body);
@@ -6547,15 +6575,7 @@
 
     if(BACKEND_ENABLED){
       try {
-        const { data: bookingRow } = await sb.from('bookings').select('user_id, time_slot, booking_date').eq('id', id).single();
-        await sb.from('bookings').update({ status: newStatus }).eq('id', id);
-        if(bookingRow){
-          createNotification(
-            bookingRow.user_id,
-            newStatus === 'confirmed' ? 'Booking confirmed' : 'Booking declined',
-            s.name + ' · ' + bookingRow.booking_date + ' · ' + bookingRow.time_slot
-          );
-        }
+        await must(sb.from('bookings').update({ status: newStatus }).eq('id', id));
       } catch(err){
         showToast('Could not update the booking: ' + ((err && err.message) || 'reloading.'), 'error');
         loadPendingRequests(); // roll back the optimistic removal
@@ -6615,7 +6635,7 @@
       ? rows.map(b => {
         const dateStr = new Date(b.date).toLocaleDateString('en-IN', { day:'numeric', month:'short' });
         const statusColor = b.status === 'cancelled' ? 'var(--danger)' : b.status === 'completed' ? 'var(--text-faint)' : 'var(--teal)';
-        return '<div class="booking-row"><div><div class="b-name">' + b.customer + '</div>'
+        return '<div class="booking-row"><div><div class="b-name">' + esc(b.customer) + '</div>'
           + '<div class="b-meta">' + dateStr + ' · ' + b.slot + ' · <span style="color:' + statusColor + ';">' + (b.status || 'confirmed') + '</span></div></div>'
           + '<div class="b-price">₹' + b.price + '</div></div>';
       }).join('')
@@ -6633,7 +6653,7 @@
     const rows = Object.values(byCustomer).sort((a, b) => b.value - a.value);
     container.innerHTML = rows.length
       ? rows.map(c => '<div class="user-row"><div class="ur-top">'
-        + '<div><div class="ur-email">' + c.name + '</div><div class="ur-meta">' + c.count + ' booking' + (c.count === 1 ? '' : 's') + '</div></div>'
+        + '<div><div class="ur-email">' + esc(c.name) + '</div><div class="ur-meta">' + c.count + ' booking' + (c.count === 1 ? '' : 's') + '</div></div>'
         + '<div class="ur-email" style="color:var(--teal);">₹' + c.value.toLocaleString('en-IN') + '</div>'
         + '</div></div>').join('')
       : '<div class="empty-note">No customers yet.</div>';
@@ -6662,8 +6682,8 @@
     const container = document.getElementById('sd-reviews-list');
     if(!s || !s.reviews || !s.reviews.length){ container.innerHTML = '<div class="empty-note">No reviews yet.</div>'; return; }
     container.innerHTML = s.reviews.map(r => '<div class="review-item" style="padding:14px 16px; border-bottom:1px solid var(--border);">'
-      + '<div class="review-top"><span class="review-name">' + r.name + '</span><span class="rating">⭐ ' + r.rating.toFixed(1) + '</span></div>'
-      + '<p class="review-text">' + r.text + '</p></div>').join('');
+      + '<div class="review-top"><span class="review-name">' + esc(r.name) + '</span><span class="rating">⭐ ' + r.rating.toFixed(1) + '</span></div>'
+      + '<p class="review-text">' + esc(r.text) + '</p></div>').join('');
   }
 
   // ---- STUDIO DASHBOARD: Calendar (independent of the customer-facing
@@ -6731,7 +6751,7 @@
       return d.getFullYear() === year && d.getMonth() === month && d.getDate() === day;
     });
     document.getElementById('sd-cal-day-bookings').innerHTML = rows.length
-      ? rows.map(b => '<div class="booking-row"><div><div class="b-name">' + b.customer + '</div><div class="b-meta">' + b.slot + '</div></div><div class="b-price">₹' + b.price + '</div></div>').join('')
+      ? rows.map(b => '<div class="booking-row"><div><div class="b-name">' + esc(b.customer) + '</div><div class="b-meta">' + b.slot + '</div></div><div class="b-price">₹' + b.price + '</div></div>').join('')
       : '<div class="empty-note">No bookings this day.</div>';
   }
 
@@ -6756,7 +6776,7 @@
       const dateStr = new Date(b.blocked_date).toLocaleDateString('en-IN', { day:'numeric', month:'short', year:'numeric' });
       const timeRange = b.start_time ? (b.start_time + '–' + b.end_time) : 'Full day';
       return '<div class="leaderboard-row"><div style="flex:1;"><div class="lb-name">' + dateStr + '</div>'
-        + '<div class="lb-meta">' + timeRange + (b.reason ? ' · ' + b.reason : '') + '</div></div>'
+        + '<div class="lb-meta">' + timeRange + (b.reason ? ' · ' + esc(b.reason) : '') + '</div></div>'
         + '<span class="cancel-link" onclick="removeBlockedSlot(\'' + b.id + '\')">Remove</span></div>';
     }).join('');
   }
@@ -6778,7 +6798,7 @@
 
     if(BACKEND_ENABLED){
       try {
-        await sb.from('studio_blocked_slots').insert({ studio_id: s.id, blocked_date: dateVal, reason: reason || null });
+        await must(sb.from('studio_blocked_slots').insert({ studio_id: s.id, blocked_date: dateVal, reason: reason || null }));
       } catch(err){
         showToast('Could not save: ' + ((err && err.message) || 'check your Supabase config.'), 'error');
         return;
@@ -6796,7 +6816,7 @@
     const s = studios.find(x => x.id === profile.ownedStudioId);
     if(!s) return;
     if(BACKEND_ENABLED){
-      try { await sb.from('studio_blocked_slots').delete().eq('id', id); }
+      try { await must(sb.from('studio_blocked_slots').delete().eq('id', id)); }
       catch(err){ showToast('Could not remove — check your Supabase config.', 'error'); return; }
     } else {
       const state = seedDemoStudioState(s.id);
@@ -6865,7 +6885,7 @@
       const { error: uploadErr } = await sb.storage.from('studio-photos').upload(path, file);
       if(uploadErr) throw uploadErr;
       const { data: urlData } = sb.storage.from('studio-photos').getPublicUrl(path);
-      await sb.from('studio_photos').insert({ studio_id: s.id, url: urlData.publicUrl });
+      await must(sb.from('studio_photos').insert({ studio_id: s.id, url: urlData.publicUrl }));
       showToast('Photo uploaded.');
     } catch(err){
       showToast('Photo upload failed — check your Supabase Storage config.', 'error');
@@ -6891,10 +6911,10 @@
 
     if(BACKEND_ENABLED){
       try {
-        await sb.from('studios').update({
+        await must(sb.from('studios').update({
           title: patch.name, description: patch.about, price_per_hour: patch.price,
           address: patch.address, services: patch.services, genres: patch.genres,
-        }).eq('id', s.id);
+        }).eq('id', s.id));
       } catch(err){
         showToast('Saved locally, but the backend update failed — check your Supabase config.', 'error');
         closeInfoModal();
@@ -7006,7 +7026,7 @@
       return '<div class="booking-row" style="flex-direction:column; align-items:stretch; gap:8px;">'
         + '<div style="display:flex; justify-content:space-between; align-items:flex-start; cursor:pointer;" onclick="openBookingDetail(\'' + b.id + '\')">'
         + '<div><div class="b-name">' + b.studioName + '</div><div class="b-meta">' + dateStr + ' · ' + b.slot + '</div>'
-        + (b.note ? '<div style="font-size:11px; color:var(--text-faint); margin-top:3px; font-style:italic;">📝 ' + b.note.slice(0, 60) + (b.note.length > 60 ? '…' : '') + '</div>' : '')
+        + (b.note ? '<div style="font-size:11px; color:var(--text-faint); margin-top:3px; font-style:italic;">📝 ' + esc(b.note.slice(0, 60)) + (b.note.length > 60 ? '…' : '') + '</div>' : '')
         + '<div style="font-size:10px; color:var(--text-faint); font-family:\'JetBrains Mono\',monospace; margin-top:3px;">' + b.id + '</div></div>'
         + '<div style="text-align:right;"><div class="b-price">₹' + b.price + '/hr</div>'
         + '<div style="font-size:10.5px; font-weight:600; color:' + statusColor + '; margin-top:3px;">' + statusLabel + '</div></div>'
@@ -7067,7 +7087,7 @@
       + '<div style="font-size:11px; font-weight:600; color:' + statusColor + ';">' + statusLabel + '</div>'
       + '</div>'
       + '<div style="font-size:10px; color:var(--text-faint); font-family:\'JetBrains Mono\',monospace; margin-top:8px;">Booking ID: ' + b.id + '</div>'
-      + (b.note ? '<div style="margin-top:12px; background:var(--surface); border:1px solid var(--border); border-radius:var(--radius-sm); padding:10px 12px; font-size:12px; color:var(--text-dim); font-style:italic;">📝 ' + b.note + '</div>' : '')
+      + (b.note ? '<div style="margin-top:12px; background:var(--surface); border:1px solid var(--border); border-radius:var(--radius-sm); padding:10px 12px; font-size:12px; color:var(--text-dim); font-style:italic;">📝 ' + esc(b.note) + '</div>' : '')
       + '</div>'
       + '<div class="eyebrow" style="padding:0 0 10px;">Timeline</div>'
       + timelineHtml
