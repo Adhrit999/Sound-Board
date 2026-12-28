@@ -4,6 +4,11 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Sound Board</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<meta name="theme-color" content="#161310">
+<style>@media (min-width:1024px){#studio-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(340px,1fr));gap:14px}}
+.finder{display:flex;gap:8px;flex-wrap:wrap;margin:0 20px 12px}.finder>*{flex:1;min-width:110px;width:auto;margin:0}</style>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600&display=swap" rel="stylesheet">
@@ -1491,7 +1496,7 @@
       </div>
 
       <div class="demo-banner" id="demo-banner">
-        <span>Demo data: Studio listings are sample data while Sound Board is in development.</span>
+        <span>Studio listings are samples until our partner studios join.</span>
         <div class="demo-banner-close" onclick="dismissDemoBanner()" role="button" tabindex="0" aria-label="Dismiss">✕</div>
       </div>
 
@@ -1553,7 +1558,7 @@
 
       <div class="section">
         <div class="section-head"><h2>Nearby you</h2><span class="see-all" onclick="nav('studios')" role="button" tabindex="0">See all</span></div>
-        <div class="row-note">📍 Based on approximate area — live map distances coming soon.</div>
+        <div class="row-note">📍 Distances are approximate.</div>
         <div class="recent-row" id="nearby-row"></div>
       </div>
 
@@ -1576,6 +1581,12 @@
      <div class="content">
       <div class="studios-head">
         <div class="page-title">Studios</div>
+      </div>
+      <div class="finder">
+        <input class="auth-input" type="date" id="free-date" aria-label="Date">
+        <select class="auth-input" id="free-time" aria-label="Time"></select>
+        <button class="reset-btn" onclick="findFree()">Find free studios</button>
+        <button class="reset-btn" onclick="listStudio()">List your studio</button>
       </div>
       <div class="search-row">
         <div class="search-bar">
@@ -1912,7 +1923,7 @@
       </div>
 
       <div class="section" style="padding-bottom:20px;">
-        <div style="font-size:10.5px; color:var(--text-faint); text-align:center;">Sound Board — Demo Build 0.9.0</div>
+        <div style="font-size:10.5px; color:var(--text-faint); text-align:center;">Sound Board 1.0</div>
       </div>
      </div>
     </div>
@@ -1940,7 +1951,8 @@
 
       <div class="dash-layout">
         <div class="dash-sidebar">
-          <div id="fd-board" class="board"></div>
+          <div id="fd-apps" class="board"></div>
+        <div id="fd-board" class="board"></div>
         <div class="dash-tabs">
             <div class="dash-tab on" data-tab="overview" onclick="setFounderTab('overview')">Overview</div>
             <div class="dash-tab" data-tab="users" onclick="setFounderTab('users')">Users</div>
@@ -1952,7 +1964,7 @@
             <div class="dash-tab" data-tab="reports" onclick="setFounderTab('reports')">Reports</div>
             <div class="dash-tab" data-tab="notifications" onclick="setFounderTab('notifications')">Notifications</div>
             <div class="dash-tab" data-tab="activity" onclick="setFounderTab('activity')">Activity Log</div>
-            <div class="dash-tab" data-tab="system" onclick="setFounderTab('system')">System Settings</div>
+            
           </div>
         </div>
 
@@ -3259,6 +3271,7 @@
   // everywhere a studio's "profile picture" appears (cards, detail hero,
   // dashboards, similar studios, favorites, home sections) from one place.
   function studioBgCss(s){
+    if(s.cover && /^https:\/\/[^\s"'()<>\\]+$/.test(s.cover)) return 'url(' + s.cover + ') center/cover';
     const gradient = 'linear-gradient(135deg,' + s.swatch[0] + ',' + s.swatch[1] + ')';
     return s.img ? "url('" + s.img + "') center/cover no-repeat, " + gradient : gradient;
   }
@@ -3760,7 +3773,7 @@
       state.maxPrice < 1000 || state.maxDistance !== 10 || state.verifiedOnly || state.search.trim();
 
     container.innerHTML = list.length
-      ? list.map(buildCard).join('')
+      ? list.filter(s => !window.freeIds || window.freeIds.has(s.id)).map(buildCard).join('')
       : '<div class="no-results">No studios match your filters.<br>Try widening your search.'
         + (hasActiveFilters ? '<br><span class="clear-filters-link" onclick="clearAllFilters()">Clear all filters</span>' : '')
         + '</div>';
@@ -5508,44 +5521,19 @@
   }
 
   function openAboutPage(){
-    const body = ''
-      + '<div style="color:var(--text-dim); font-size:12.5px; line-height:1.7; margin-bottom:22px;">'
-      + 'Sound Board helps musicians find and book rehearsal, recording, and mixing studios — filtered by rating, price, distance, services, and genre fit.'
-      + '<br><br>This build is a demo: studio listings are sample data, and bookings are saved locally on this device rather than through a live backend.'
-      + '<br><br>Built with a lot of coffee and a metronome running in the background.'
-      + '</div>'
-      + '<div style="border:1px solid var(--border); border-radius:var(--radius-md); overflow:hidden;">'
-      + '<div class="list-item" onclick="openInfoModal(\'Version\', \'<div style=&quot;color:var(--text-dim); font-size:12.5px; line-height:1.7;&quot;>Sound Board — Demo Build<br>Version 0.9.0 (pre-release)</div>\')"><div class="list-icon">🏷️</div><span>Version</span><span class="setting-sub" style="margin-left:auto; margin-right:8px;">0.9.0</span></div>'
-      + '<div class="list-item" onclick="openTermsPage()"><div class="list-icon">📄</div><span>Terms of Service</span><span class="chev">›</span></div>'
-      + '<div class="list-item" onclick="openLicensesPage()"><div class="list-icon">📜</div><span>Licenses</span><span class="chev">›</span></div>'
-      + '<div class="list-item" onclick="openContactPage()"><div class="list-icon">✉️</div><span>Contact</span><span class="chev">›</span></div>'
-      + '<div class="list-item" onclick="openReportBug()"><div class="list-icon">🐞</div><span>Report a bug</span><span class="chev">›</span></div>'
-      + '<div class="list-item" onclick="openRateApp()"><div class="list-icon">⭐</div><span>Rate the app</span><span class="chev">›</span></div>'
-      + '</div>';
-    openSettingsSubpage('About Sound Board', body);
+    openSettingsSubpage('About', '<div style="color:var(--text-dim); font-size:13px; line-height:1.7;">Sound Board helps musicians in Bengaluru find and book rehearsal and recording studios. Pick a time, send a request and the studio confirms it. Studio listings are samples until our partner studios join.</div>'
+      + '<div class="list-item" onclick="openTermsPage()"><div class="list-icon">📄</div><span>Terms</span><span class="chev">›</span></div><div class="list-item" onclick="openLicensesPage()"><div class="list-icon">📚</div><span>Licenses</span><span class="chev">›</span></div><div class="list-item" onclick="openContactPage()"><div class="list-icon">✉️</div><span>Contact us</span><span class="chev">›</span></div><div class="list-item" onclick="openReportBug()"><div class="list-icon">🐞</div><span>Report a bug</span><span class="chev">›</span></div>');
   }
 
   function openTermsPage(){
-    openSettingsSubpage('Terms of Service', '<div style="color:var(--text-dim); font-size:12.5px; line-height:1.7;">'
-      + 'Sound Board is currently a demo build and is not yet a live commercial service.'
-      + '<br><br>By using this demo, you understand that studio listings, availability, and pricing are sample data, and that no real bookings or payments are being processed.'
-      + '<br><br>A complete Terms of Service will be published before public launch.</div>');
+    openSettingsSubpage('Terms', '<div style="color:var(--text-dim); font-size:13px; line-height:1.7;"><b>Bookings</b><br>A booking is a request until the studio accepts it. Payment is arranged with the studio.<br><br><b>Cancellations</b><br>Confirmed bookings cannot be changed within 12 hours of the session.<br><br><b>Conduct</b><br>Follow the studio’s rules, take care of equipment and post honest reviews.<br><br><b>Listings</b><br>Studios are responsible for the accuracy of their listings. Current listings are samples.</div>');
   }
 
   function openLicensesPage(){
-    openSettingsSubpage('Licenses', '<div style="color:var(--text-dim); font-size:12.5px; line-height:1.7;">'
-      + 'Sound Board uses the following open-source resources:'
-      + '<br><br>• Google Fonts — Space Grotesk, Inter, JetBrains Mono (SIL Open Font License)'
-      + '<br>• Google Identity Services — for Google Sign-In'
-      + '<br><br>A full third-party license list will be included before public launch.</div>');
+    openSettingsSubpage('Licenses', '<div style="color:var(--text-dim); font-size:13px; line-height:1.7;">Sound Board uses supabase-js (MIT) and Google Maps.</div>');
   }
 
-  function openContactPage(){
-    openSettingsSubpage('Contact', '<div style="color:var(--text-dim); font-size:12.5px; line-height:1.7;">'
-      + 'Got a question, idea, or partnership inquiry?'
-      + '<br><br>📧 hello@soundboard.app (placeholder — connect your real inbox before launch)'
-      + '<br><br>This demo build doesn\'t send messages anywhere yet, so consider this a placeholder screen for the real contact flow.</div>');
-  }
+  function openContactPage(){ openReportBug(); document.getElementById('settings-page-title').textContent = 'Contact us'; }
 
   function openReportBug(){
     openSettingsSubpage('Report a Bug', '<textarea class="auth-input" id="fb-text" rows="5" maxlength="1000" placeholder="What happened, and what were you doing?" aria-label="Your message"></textarea>'
@@ -7526,6 +7514,77 @@ if(typeof confirmBooking === 'function'){
 }
 window.addEventListener('offline', () => showToast('You are offline. Changes will not save.', 'error'));
 window.addEventListener('online', () => showToast('Back online.'));
+</script>
+<script>
+// Listings come from the database, so owner edits and new studios reach customers.
+// Text is neutralised because it is placed into HTML and inline handlers.
+const clean = v => String(v == null ? '' : v).replace(/[<>\\`]/g, '').replace(/'/g, '’').replace(/"/g, '”').replace(/&#/g, '& #');
+async function loadListings(){
+  const { data, error } = await sb.rpc('studio_listings');
+  if(error || !data) return;
+  data.forEach(r => {
+    let s = studios.find(x => x.id === r.id);
+    if(!s){
+      s = Object.assign({}, studios[0], { id:r.id, rating:0, reviews:[], distanceKm:0, daysAgo:0, phone:'', hours:'', capacity:'', img:'' });
+      studios.push(s);
+    }
+    Object.assign(s, { name:clean(r.title), about:clean(r.description), address:clean(r.address), price:Number(r.price),
+      services:(r.services || []).map(clean), genres:(r.genres || []).map(clean), verified:r.verified, cover:r.cover });
+    if(r.lat != null){ s.lat = r.lat; s.lng = r.lng; }
+  });
+  cardCache.clear(); render(); renderHome();
+}
+if(BACKEND_ENABLED) loadListings();
+
+(function(){
+  const date = document.getElementById('free-date'), time = document.getElementById('free-time');
+  date.value = date.min = localDate(new Date());
+  time.innerHTML = '<option value="">Any time</option>' + [...new Set(studios.flatMap(s => s.slots || []))].sort().map(t => '<option>' + esc(t) + '</option>').join('');
+})();
+async function findFree(){
+  const d = document.getElementById('free-date').value, t = document.getElementById('free-time').value;
+  if(!d || !t){ window.freeIds = null; render(); return; }
+  if(!BACKEND_ENABLED) return;
+  const { data, error } = await sb.rpc('available_studios', { p_date:d, p_time:t });
+  if(error){ showToast('Could not check availability. Try again.', 'error'); return; }
+  window.freeIds = new Set(data); render();
+  showToast(data.length + ' studios free. Choose “Any time” to see all.');
+}
+function listStudio(){
+  openSettingsSubpage('List your studio', ['name:Studio name:80', 'area:Area or address:120', 'phone:Phone number:20'].map(f => { const [k, label, max] = f.split(':');
+    return '<input class="auth-input" id="ap-' + k + '" maxlength="' + max + '" placeholder="' + label + '" aria-label="' + label + '" style="margin-bottom:10px;">'; }).join('')
+    + '<button class="apply-btn" style="width:100%;" onclick="sendApplication(this)">Apply</button>');
+}
+async function sendApplication(btn){
+  if(!BACKEND_ENABLED || !profile.supabaseUserId){ showToast('Sign in to apply.', 'error'); return; }
+  const v = k => document.getElementById('ap-' + k).value.trim();
+  btn.disabled = true;
+  const { error } = await sb.from('studio_applications').insert({ studio_name:v('name'), area:v('area'), phone:v('phone') });
+  btn.disabled = false;
+  if(error){ showToast(error.code === '23505' ? 'You have already applied.' : 'Check all three fields and try again.', 'error'); return; }
+  showToast('Application sent.'); closeSubpage('studios');
+}
+async function loadApplications(){
+  const box = document.getElementById('fd-apps');
+  if(!BACKEND_ENABLED || !profile.supabaseUserId) return;
+  const { data } = await sb.from('studio_applications').select('id, studio_name, area, phone, profiles(email)').eq('status', 'new').order('created_at');
+  box.innerHTML = data && data.length ? '<div class="card"><div class="k">Studio applications</div>' + data.map(a => {
+    const email = (a.profiles && a.profiles.email) || '';
+    return '<p style="font-size:12.5px;"><b>' + esc(a.studio_name) + '</b> · ' + esc(a.area) + ' · ' + esc(a.phone) + ' · ' + esc(email) + '</p><div class="tools">'
+      + '<button class="reset-btn" onclick="decide(\'' + escJs(a.id) + '\', \'' + escJs(email) + '\', true)">Approve</button><button class="reset-btn" onclick="decide(\'' + escJs(a.id) + '\', \'\', false)">Reject</button></div>'; }).join('') + '</div>' : '';
+}
+async function decide(id, email, ok){
+  if(ok){ const r = await sb.rpc('admin_add_to_whitelist', { p_email:email }); if(r.error){ showToast(r.error.message, 'error'); return; } }
+  const { error } = await sb.from('studio_applications').update({ status: ok ? 'approved' : 'rejected' }).eq('id', id);
+  if(error){ showToast(error.message, 'error'); return; }
+  showToast(ok ? 'Approved and added to the owner whitelist.' : 'Rejected.'); loadApplications();
+}
+(function(){
+  const screen = document.getElementById('screen-founder-dashboard'); let was = false;
+  new MutationObserver(() => { const on = screen.classList.contains('active'); if(on && !was) setTimeout(loadApplications, 0); was = on; })
+    .observe(screen, { attributes:true, attributeFilter:['class'] });
+})();
+if('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
 </script>
 <script>
 // Makes the browser's (and phone's) Back button move between app screens and popups.

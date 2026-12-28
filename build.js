@@ -47,4 +47,5 @@ if (missing.length) {
 
 fs.mkdirSync(OUT_DIR, { recursive: true });
 fs.writeFileSync(OUT, html);
+for (const f of ['manifest.webmanifest', 'sw.js', 'icon-192.png', 'icon-512.png']) fs.copyFileSync(path.join(__dirname, f), path.join(OUT_DIR, f));
 console.log('[build.js] Wrote ' + OUT);
