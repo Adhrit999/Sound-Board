@@ -5477,16 +5477,22 @@
   }
 
   function openPrivacyPage(){
-    openSettingsSubpage('Privacy', '<div style="color:var(--text-dim); font-size:12.5px; line-height:1.7;">'
-      + 'Sound Board is currently in development. This demo build stores your profile, bookings, and favorites only in this browser\'s local storage — nothing is sent to a server or shared with studios.'
-      + '<br><br>A full privacy policy will be published before public launch.</div>');
+    openSettingsSubpage('Privacy', '<div style="color:var(--text-dim); font-size:13px; line-height:1.7;">'
+      + '<b>What we store</b><br>Your name, email, username and genres, plus your bookings, favourites, reviews and notifications. Pages you visit in the app are logged for usage statistics. Some of this is also kept in your browser.'
+      + '<br><br><b>Who can see it</b><br>A studio owner sees your name and booking details for their studio. The Sound Board founder can see accounts and bookings. Reviews are public and show your first name.'
+      + '<br><br><b>Services we use</b><br>Supabase (database and sign-in), Vercel (hosting) and Google (sign-in and maps).'
+      + '<br><br><b>Your choices</b><br>You can remove favourites and cancel bookings in the app, subject to the 12-hour rule. To have your account and data deleted, contact the Sound Board team.'
+      + '</div>');
   }
 
   function openHelpPage(){
-    openSettingsSubpage('Help', '<div style="color:var(--text-dim); font-size:12.5px; line-height:1.7;">'
-      + 'This is a demo build, so live support isn\'t connected yet.'
-      + '<br><br>Bookings, favorites, and genres are saved locally in this browser. Logging out clears your saved session.'
-      + '<br><br>Questions about the app itself? Reach out to the team building it.</div>');
+    openSettingsSubpage('Help', '<div style="color:var(--text-dim); font-size:13px; line-height:1.7;">'
+      + '<b>How do I book?</b><br>Open a studio, pick a date and time, then confirm. Crossed-out times are not available.'
+      + '<br><br><b>When is it confirmed?</b><br>When the studio accepts. Check Booking History or your notifications. Unanswered requests expire at the session time.'
+      + '<br><br><b>Can I cancel or reschedule?</b><br>Yes, from Booking History. Confirmed bookings are locked within 12 hours of the session.'
+      + '<br><br><b>How do I review a studio?</b><br>After a completed session, post your review from Booking History.'
+      + '<br><br><b>Booking failed?</b><br>Check your connection, try another time, and note the error message if it happens again.'
+      + '</div>');
   }
 
   function openAboutPage(){
@@ -7402,5 +7408,65 @@
     hr < 12 ? "Good Morning" : hr < 17 ? "Good Afternoon" : "Good Evening";
 </script>
 
+<script>
+// Makes the browser's (and phone's) Back button move between app screens and popups.
+(function(){
+  const POPUPS = ['info-overlay', 'switch-account-overlay'];
+  const screen = () => { const el = document.querySelector('.screen.active'); return el ? el.id.slice(7) : ''; };
+  const popup = () => POPUPS.find(id => document.getElementById(id).classList.contains('open')) || '';
+  const view = () => screen() + '|' + popup();
+  let stack = [view()];
+  let skip = 0;
+  history.replaceState({ sb: 0 }, '');
+
+  function changed(){
+    const now = view(), top = stack[stack.length - 1];
+    if(now === top) return;
+    // Signing in or out starts a fresh history, so Back never returns to the login screen.
+    if(screen() === 'auth' || top.startsWith('auth|')){
+      stack = [now]; history.replaceState({ sb: 0 }, ''); return;
+    }
+    const seen = stack.lastIndexOf(now);
+    if(seen > -1){ // went back using the app's own arrow, close button or tabs
+      const steps = stack.length - 1 - seen;
+      stack.length = seen + 1; skip++; history.go(-steps);
+    } else if(screen() === 'booking-confirmation'){
+      stack[stack.length - 1] = now; // never go back to an already-submitted review step
+    } else {
+      stack.push(now); history.pushState({ sb: stack.length - 1 }, '');
+    }
+  }
+
+  function show(target){
+    const [name, open] = target.split('|');
+    POPUPS.forEach(id => document.getElementById(id).classList.toggle('open', id === open));
+    if(screen() === name) return;
+    document.querySelectorAll('.screen').forEach(s => s.classList.toggle('active', s.id === 'screen-' + name));
+    document.getElementById('app-root').classList.toggle('showing-detail', name === 'detail');
+    document.querySelectorAll('.nav-item').forEach(n => {
+      const on = n.dataset.screen === name;
+      if(document.querySelector('.nav-item[data-screen="' + name + '"]')){
+        n.classList.toggle('active', on);
+        if(on) n.setAttribute('aria-current', 'page'); else n.removeAttribute('aria-current');
+      }
+    });
+    if(typeof subpageStack !== 'undefined') subpageStack.pop();
+    saveActiveScreen(name);
+  }
+
+  window.addEventListener('popstate', e => {
+    if(skip){ skip--; return; }
+    if(screen() === 'auth') return;
+    const i = e.state && typeof e.state.sb === 'number' ? e.state.sb : 0;
+    if(i >= stack.length) return; // Forward button: nothing to restore
+    stack.length = i + 1;
+    show(stack[i]);
+  });
+
+  const watcher = new MutationObserver(changed);
+  document.querySelectorAll('.screen, #info-overlay, #switch-account-overlay')
+    .forEach(el => watcher.observe(el, { attributes: true, attributeFilter: ['class'] }));
+})();
+</script>
 </body>
 </html>
