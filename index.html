@@ -1329,6 +1329,16 @@
   }
   .skip-link:focus{ top:12px; }
 </style>
+<style>
+.board{margin:14px 16px 18px}.board:empty{display:none}.board .kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px}
+.board .card{border:1px solid var(--border);border-radius:var(--radius-md);background:var(--surface);padding:12px 14px}
+.board .k{font-size:11px;color:var(--text-faint)}.board .v{font-size:21px;font-weight:700;font-variant-numeric:tabular-nums}
+.board .chart{display:flex;gap:8px;align-items:flex-end;height:120px;margin-top:10px}.board .col{flex:1;text-align:center;font-size:10px;color:var(--text-faint)}
+.board .bar{background:var(--teal);border-radius:4px 4px 0 0;min-height:2px}
+.board .tools{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0 8px}.board .tools>*{width:auto;flex:1;min-width:110px;margin:0}.board .tools input{flex-basis:100%}
+.board .scroll{overflow:auto;max-height:340px}.board table{width:100%;border-collapse:collapse;font-size:12px;white-space:nowrap}
+.board th,.board td{text-align:left;padding:9px 8px;border-bottom:1px solid var(--border)}.board th{color:var(--text-faint);font-weight:600}
+</style>
 </head>
 <body>
 
@@ -1930,7 +1940,8 @@
 
       <div class="dash-layout">
         <div class="dash-sidebar">
-          <div class="dash-tabs">
+          <div id="fd-board" class="board"></div>
+        <div class="dash-tabs">
             <div class="dash-tab on" data-tab="overview" onclick="setFounderTab('overview')">Overview</div>
             <div class="dash-tab" data-tab="users" onclick="setFounderTab('users')">Users</div>
             <div class="dash-tab" data-tab="studios" onclick="setFounderTab('studios')">Studios</div>
@@ -2078,7 +2089,8 @@
 
       <div class="dash-layout">
         <div class="dash-sidebar">
-          <div class="dash-tabs">
+          <div id="sd-board" class="board"></div>
+        <div class="dash-tabs">
             <div class="dash-tab on" data-tab="overview" onclick="setStudioTab('overview')">Overview</div>
             <div class="dash-tab" data-tab="calendar" onclick="setStudioTab('calendar')">Calendar</div>
             <div class="dash-tab" data-tab="bookings" onclick="setStudioTab('bookings')">Bookings</div>
@@ -5491,7 +5503,7 @@
       + '<br><br><b>When is it confirmed?</b><br>When the studio accepts. Check Booking History or your notifications. Unanswered requests expire at the session time.'
       + '<br><br><b>Can I cancel or reschedule?</b><br>Yes, from Booking History. Confirmed bookings are locked within 12 hours of the session.'
       + '<br><br><b>How do I review a studio?</b><br>After a completed session, post your review from Booking History.'
-      + '<br><br><b>Booking failed?</b><br>Check your connection, try another time, and note the error message if it happens again.'
+      + '<br><br><b>Booking failed?</b><br>Check your connection and try another time. If it keeps failing, <span class="cancel-link" style="color:var(--teal);" onclick="openReportBug()">send us the error message</span>.'
       + '</div>');
   }
 
@@ -5536,10 +5548,18 @@
   }
 
   function openReportBug(){
-    openSettingsSubpage('Report a Bug', '<div style="color:var(--text-dim); font-size:12.5px; line-height:1.7;">'
-      + 'Found something broken? Note what you were doing right before it happened — that\'s usually the fastest way to track it down.'
-      + '<br><br>This demo build doesn\'t submit reports anywhere yet. Wire this up to a real form, email, or issue tracker before launch.</div>'
-      + '<button class="apply-btn" style="width:100%; margin-top:16px;" onclick="closeSubpage(); showToast(\'Thanks — noted for this demo.\');">Got it</button>');
+    openSettingsSubpage('Report a Bug', '<textarea class="auth-input" id="fb-text" rows="5" maxlength="1000" placeholder="What happened, and what were you doing?" aria-label="Your message"></textarea>'
+      + '<button class="apply-btn" style="width:100%; margin-top:12px;" onclick="sendFeedback(this)">Send</button>');
+  }
+  async function sendFeedback(btn){
+    const message = document.getElementById('fb-text').value.trim();
+    if(message.length < 5){ showToast('Tell us a little more.', 'error'); return; }
+    if(!BACKEND_ENABLED || !profile.supabaseUserId){ showToast('Sign in to send this.', 'error'); return; }
+    btn.disabled = true;
+    const { error } = await sb.from('feedback').insert({ message });
+    btn.disabled = false;
+    if(error){ showToast('Could not send it. Try again.', 'error'); return; }
+    showToast('Sent. Thank you.'); closeSubpage('settings');
   }
 
   function openRateApp(){
@@ -7020,7 +7040,7 @@
   async function syncBookings(){
     if(!BACKEND_ENABLED || !profile.supabaseUserId) return false;
     const { data, error } = await sb.from('bookings')
-      .select('id, studio_id, booking_date, time_slot, price, status, created_at')
+      .select('id, studio_id, booking_date, time_slot, price, status, created_at, payment_status')
       .eq('user_id', profile.supabaseUserId).order('created_at');
     if(error || !data) return false;
     let changed = false;
@@ -7035,6 +7055,7 @@
         changed = true;
         return;
       }
+      if(b.paymentStatus !== row.payment_status){ b.paymentStatus = row.payment_status; changed = true; }
       if(b.status !== row.status){
         b.timeline = b.timeline || [];
         b.timeline.push({ label: 'Booking ' + row.status, at: new Date().toISOString() });
@@ -7188,7 +7209,7 @@
         : '<span class="cancel-link" style="color:var(--teal);" onclick="rebookBooking(\'' + b.id + '\')">Rebook</span>';
 
       return '<div class="booking-row" style="flex-direction:column; align-items:stretch; gap:8px;">'
-        + reviewForm(b)
+        + reviewForm(b) + payButton(b)
         + '<div style="display:flex; justify-content:space-between; align-items:flex-start; cursor:pointer;" onclick="openBookingDetail(\'' + b.id + '\')">'
         + '<div><div class="b-name">' + b.studioName + '</div><div class="b-meta">' + dateStr + ' · ' + b.slot + '</div>'
         + (b.note ? '<div style="font-size:11px; color:var(--text-faint); margin-top:3px; font-style:italic;">📝 ' + esc(b.note.slice(0, 60)) + (b.note.length > 60 ? '…' : '') + '</div>' : '')
@@ -7408,6 +7429,104 @@
     hr < 12 ? "Good Morning" : hr < 17 ? "Good Afternoon" : "Good Evening";
 </script>
 
+<script>
+// Payments stay off until a gateway is connected: set enabled to true after adding the Vercel env vars.
+const PAYMENTS = { enabled: false };
+function payButton(b){
+  if(!PAYMENTS.enabled || b.paymentStatus === 'paid' || !['pending','confirmed'].includes(b.status)) return '';
+  return '<button class="apply-btn" onclick="payBooking(\'' + escJs(b.id) + '\')">Pay ₹' + Number(b.price) + '</button>';
+}
+async function payBooking(id){
+  try{
+    const { data } = await sb.auth.getSession();
+    const res = await fetch('/api/create-order', { method:'POST', headers:{ 'Content-Type':'application/json', Authorization:'Bearer ' + data.session.access_token }, body: JSON.stringify({ bookingId:id }) });
+    const order = await res.json();
+    if(!res.ok) throw new Error(order.error);
+    if(!window.Razorpay) await new Promise((ok, no) => { const s = document.createElement('script'); s.src = 'https://checkout.razorpay.com/v1/checkout.js'; s.onload = ok; s.onerror = no; document.head.appendChild(s); });
+    new Razorpay({ key: order.keyId, order_id: order.orderId, amount: order.amount, currency:'INR', name:'Sound Board',
+      handler: () => { showToast('Payment received. It will show as paid shortly.'); setTimeout(refreshBookingsView, 4000); } }).open();
+  }catch(err){ showToast((err && err.message) || 'Could not start the payment.', 'error'); }
+}
+
+// Shared dashboard overview: totals, six-month revenue and a searchable booking table.
+const boards = {};
+async function loadBoard(key){
+  const el = document.getElementById(key + '-board');
+  const founder = key === 'fd', studioId = founder ? null : profile.ownedStudioId;
+  if(!BACKEND_ENABLED || !profile.supabaseUserId || (!founder && !studioId)){ el.innerHTML = ''; return; }
+  el.innerHTML = '<div class="empty-note">Loading bookings…</div>';
+  const [res, notes] = await Promise.all([
+    sb.rpc('dashboard_bookings', { p_studio_id: studioId }),
+    founder ? sb.from('feedback').select('message, created_at').order('created_at', { ascending:false }).limit(10) : null]);
+  if(res.error){ el.innerHTML = '<div class="empty-note">Could not load bookings. Tap Refresh to try again.</div>'; return; }
+  const rows = boards[key] = res.data, now = new Date(), today = localDate(now);
+  const money = n => '₹' + Math.round(n).toLocaleString('en-IN');
+  const earned = r => ['confirmed','completed'].includes(r.status);
+  const sum = list => list.reduce((t, r) => t + Number(r.price), 0);
+  const months = [5,4,3,2,1,0].map(i => { const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
+    return { label: d.toLocaleString('en-IN', { month:'short' }), total: sum(rows.filter(r => earned(r) && r.booking_date.startsWith(localDate(d).slice(0,7)))) }; });
+  const max = Math.max(1, ...months.map(m => m.total));
+  const kpi = (k, v) => '<div class="card"><div class="k">' + k + '</div><div class="v">' + v + '</div></div>';
+  el.innerHTML = '<div class="kpis">'
+    + kpi('Revenue this month', money(months[5].total))
+    + kpi('Upcoming sessions', rows.filter(r => r.status === 'confirmed' && r.booking_date >= today).length)
+    + kpi('Awaiting reply', rows.filter(r => r.status === 'pending').length)
+    + kpi('Unpaid', money(sum(rows.filter(r => earned(r) && r.payment_status === 'unpaid')))) + '</div>'
+    + '<div class="card" style="margin-top:10px;"><div class="k">Booked revenue, last 6 months</div><div class="chart">'
+    + months.map(m => '<div class="col">' + (m.total ? money(m.total) : '') + '<div class="bar" style="height:' + Math.round(m.total / max * 80) + 'px"></div>' + m.label + '</div>').join('') + '</div></div>'
+    + '<div class="tools"><input class="auth-input" id="' + key + '-q" placeholder="Search customer or studio" aria-label="Search bookings" oninput="drawRows(\'' + key + '\')">'
+    + '<select class="auth-input" id="' + key + '-st" aria-label="Status" onchange="drawRows(\'' + key + '\')"><option value="">All statuses</option><option>pending</option><option>confirmed</option><option>completed</option><option>cancelled</option><option>declined</option></select>'
+    + '<button class="reset-btn" onclick="exportBoard(\'' + key + '\')">Export CSV</button></div>'
+    + '<div class="card scroll" id="' + key + '-rows"></div>'
+    + (notes && notes.data && notes.data.length ? '<div class="card" style="margin-top:10px;"><div class="k">Latest bug reports</div>' + notes.data.map(n => '<p style="font-size:12px; margin:8px 0 0;">' + esc(n.message) + '</p>').join('') + '</div>' : '');
+  drawRows(key);
+}
+function filtered(key){
+  const q = document.getElementById(key + '-q').value.trim().toLowerCase(), st = document.getElementById(key + '-st').value;
+  return boards[key].filter(r => (!st || r.status === st) && (r.customer + ' ' + r.studio).toLowerCase().includes(q));
+}
+function drawRows(key){
+  const list = filtered(key);
+  document.getElementById(key + '-rows').innerHTML = list.length ? '<table><tr><th>Date</th><th>Time</th><th>Customer</th><th>Studio</th><th>Price</th><th>Status</th><th>Payment</th></tr>'
+    + list.map(r => '<tr><td>' + esc(r.booking_date) + '</td><td>' + esc(r.time_slot) + '</td><td>' + esc(r.customer) + '</td><td>' + esc(r.studio) + '</td><td>₹' + Number(r.price) + '</td><td>' + esc(r.status) + '</td><td>'
+    + (r.payment_status === 'unpaid' && ['confirmed','completed'].includes(r.status) ? '<button class="reset-btn" onclick="markPaid(\'' + key + '\',\'' + escJs(r.id) + '\')">Mark paid</button>' : esc(r.payment_status)) + '</td></tr>').join('') + '</table>'
+    : '<div class="empty-note">No bookings match.</div>';
+}
+async function markPaid(key, id){
+  const { error } = await sb.from('bookings').update({ payment_status:'paid', paid_at: new Date().toISOString() }).eq('id', id);
+  if(error){ showToast('Could not mark it paid: ' + error.message, 'error'); return; }
+  boards[key].find(r => r.id === id).payment_status = 'paid';
+  drawRows(key);
+}
+function exportBoard(key){
+  // A leading =, +, - or @ would run as a formula in Excel, so it gets an apostrophe.
+  const cell = v => '"' + String(v).replace(/^[=+\-@]/, "'$&").replace(/"/g, '""') + '"';
+  const cols = ['booking_date','time_slot','customer','studio','price','status','payment_status'];
+  const csv = [cols.join(',')].concat(filtered(key).map(r => cols.map(c => cell(r[c])).join(','))).join('\n');
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob(['\ufeff' + csv], { type:'text/csv' }));
+  a.download = 'soundboard-bookings.csv'; a.click(); URL.revokeObjectURL(a.href);
+}
+[['fd','screen-founder-dashboard','fd-refresh-btn'], ['sd','screen-studio-dashboard','sd-refresh-btn']].forEach(([key, id, btn]) => {
+  const screen = document.getElementById(id); let was = false;
+  new MutationObserver(() => { const on = screen.classList.contains('active'); if(on && !was) setTimeout(() => loadBoard(key), 0); was = on; })
+    .observe(screen, { attributes:true, attributeFilter:['class'] });
+  document.getElementById(btn).addEventListener('click', () => loadBoard(key));
+});
+
+// Real ratings replace the sample ones for studios that have reviews.
+if(BACKEND_ENABLED) sb.rpc('studio_ratings').then(({ data }) => {
+  (data || []).forEach(r => { const s = studios.find(x => x.id === r.studio_id); if(s) s.rating = Number(r.rating); });
+  if(data && data.length) render();
+});
+// One booking per tap, even on a slow connection.
+if(typeof confirmBooking === 'function'){
+  const original = confirmBooking; let busy = false;
+  window.confirmBooking = async function(...args){ if(busy) return; busy = true; try{ return await original.apply(this, args); } finally { busy = false; } };
+}
+window.addEventListener('offline', () => showToast('You are offline. Changes will not save.', 'error'));
+window.addEventListener('online', () => showToast('Back online.'));
+</script>
 <script>
 // Makes the browser's (and phone's) Back button move between app screens and popups.
 (function(){
