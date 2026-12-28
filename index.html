@@ -2710,6 +2710,7 @@
     refreshUnreadNotificationCount();
     subscribeToOwnNotifications();
     refreshBookingsView();
+    syncFavorites();
   }
 
   // Real "Continue with Google" — a full redirect to Google and back,
@@ -4208,12 +4209,8 @@
     setSlotLabel(d.slots[0]);
 
     // Same for reviews — each studio has different ones in the data.
-    document.getElementById('detail-reviews').innerHTML = d.reviews.map(r =>
-      '<div class="review-item">'
-      + '<div class="review-top"><span class="review-name">' + esc(r.name) + '</span><span class="rating">⭐ ' + r.rating.toFixed(1) + '</span></div>'
-      + '<p class="review-text">' + esc(r.text) + '</p>'
-      + '</div>'
-    ).join('');
+    document.getElementById('detail-reviews').innerHTML = BACKEND_ENABLED ? '<div class="empty-note">Loading reviews…</div>' : d.reviews.map(reviewHtml).join('');
+    setTimeout(() => loadReviews(d), 0);
 
     const favBtn = document.getElementById('detail-fav-btn');
     const isFav = profile.favorites.includes(id);
@@ -4471,6 +4468,7 @@
       profile.favorites.push(id);
       profile.favoritedAt[id] = Date.now();
     }
+    saveFavorite(id, profile.favorites.includes(id));
     saveProfile();
     updateStats();
     render();
@@ -4708,7 +4706,7 @@
     if(BACKEND_ENABLED && profile.supabaseUserId){
       try {
         await must(sb.from('bookings').update({ status: 'cancelled' }).eq('id', id).eq('user_id', profile.supabaseUserId));
-      } catch(err){ showToast('Cancellation did not reach the studio. Please try again.', 'error'); b.status = previousStatus; b.timeline.pop(); saveProfile(); updateStats(); renderBookingHistory(); }
+      } catch(err){ showToast(err && err.code === 'P0001' ? err.message : 'Cancellation did not reach the studio. Please try again.', 'error'); b.status = previousStatus; b.timeline.pop(); saveProfile(); updateStats(); renderBookingHistory(); }
     }
   }
 
@@ -6437,7 +6435,7 @@
     else if(tab === 'customers') renderStudioCustomersFull();
     else if(tab === 'revenue') loadStudioRevenueSection();
     else if(tab === 'analytics') loadStudioAnalyticsSection();
-    else if(tab === 'reviews') loadStudioReviewsSection();
+    else if(tab === 'reviews') loadReviews(studios.find(x => x.id === profile.ownedStudioId)).finally(loadStudioReviewsSection);
   }
 
   function setStudioDashboardPeriod(period){
@@ -7041,6 +7039,11 @@
         b.slot = row.time_slot; b.date = date; changed = true;
       }
     });
+    const mine = await sb.from('reviews').select('booking_id').eq('user_id', profile.supabaseUserId);
+    (mine.data || []).forEach(r => {
+      const b = profile.bookings.find(x => x.id === r.booking_id);
+      if(b && !b.reviewed){ b.reviewed = true; changed = true; }
+    });
     if(changed){ saveProfile(); updateStats(); }
     return changed;
   }
@@ -7082,6 +7085,56 @@
     }
   }
 
+  function reviewHtml(r){
+    return '<div class="review-item"><div class="review-top"><span class="review-name">' + esc(r.name) + '</span><span class="rating">⭐ ' + Number(r.rating).toFixed(1) + '</span></div><p class="review-text">' + esc(r.text) + '</p></div>';
+  }
+  async function loadReviews(studio){
+    if(!BACKEND_ENABLED || !studio) return;
+    const { data, error } = await sb.rpc('studio_reviews', { p_studio_id: studio.id });
+    if(error) return;
+    studio.reviews = data.map(r => ({ name: r.name, rating: r.rating, text: r.comment }));
+    if(currentDetailId === studio.id) document.getElementById('detail-reviews').innerHTML = studio.reviews.map(reviewHtml).join('') || '<div class="empty-note">No reviews yet.</div>';
+  }
+  function reviewForm(b){
+    if(!BACKEND_ENABLED || b.status !== 'completed' || b.reviewed) return '';
+    return '<div style="display:flex; gap:8px; flex-wrap:wrap;">'
+      + '<select class="auth-input" id="rv-rating-' + esc(b.id) + '" aria-label="Rating" style="width:auto;"><option value="5">5 ★</option><option value="4">4 ★</option><option value="3">3 ★</option><option value="2">2 ★</option><option value="1">1 ★</option></select>'
+      + '<input class="auth-input" id="rv-text-' + esc(b.id) + '" maxlength="500" placeholder="How was the session?" aria-label="Review" style="flex:1; min-width:140px;">'
+      + '<button class="reset-btn" onclick="submitReview(\'' + escJs(b.id) + '\')">Post review</button></div>';
+  }
+  async function submitReview(id){
+    const b = profile.bookings.find(x => x.id === id);
+    if(!b) return;
+    const { error } = await sb.from('reviews').insert({ booking_id: b.id, studio_id: b.studioId, user_id: profile.supabaseUserId,
+      rating: Number(document.getElementById('rv-rating-' + id).value), comment: document.getElementById('rv-text-' + id).value.trim() });
+    if(error && error.code !== '23505'){ showToast('Could not post the review: ' + error.message, 'error'); return; }
+    b.reviewed = true; saveProfile(); renderBookingHistory(); showToast('Thanks for the review.');
+  }
+
+  // Favourites: the database is the source of truth after a one-time upload of this browser's list.
+  async function syncFavorites(){
+    if(!BACKEND_ENABLED || !profile.supabaseUserId) return;
+    if(!profile.favoritesSynced){
+      const local = profile.favorites.filter(id => studios.some(s => s.id === id));
+      if(local.length){
+        const { error } = await sb.from('favorites').upsert(local.map(id => ({ user_id: profile.supabaseUserId, studio_id: id })), { onConflict: 'user_id,studio_id', ignoreDuplicates: true });
+        if(error) return;
+      }
+      profile.favoritesSynced = true;
+    }
+    const { data, error } = await sb.from('favorites').select('studio_id').eq('user_id', profile.supabaseUserId);
+    if(error) return;
+    profile.favorites = data.map(r => r.studio_id);
+    saveProfile(); updateStats(); render();
+  }
+  async function saveFavorite(id, on){
+    if(!BACKEND_ENABLED || !profile.supabaseUserId) return;
+    const { error } = on
+      ? await sb.from('favorites').upsert({ user_id: profile.supabaseUserId, studio_id: id }, { onConflict: 'user_id,studio_id', ignoreDuplicates: true })
+      : await sb.from('favorites').delete().eq('user_id', profile.supabaseUserId).eq('studio_id', id);
+    if(error) showToast('Could not save your favourite. Try again.', 'error');
+  }
+
   function renderBookingHistory(){
     const body = document.getElementById('booking-history-page-body');
     if(!profile.bookings.length){
@@ -7121,7 +7174,7 @@
       else if(b.status === 'declined'){ statusLabel = 'Declined'; statusColor = 'var(--danger)'; }
       else { statusLabel = isPast ? 'Completed' : 'Upcoming'; statusColor = isPast ? 'var(--text-faint)' : 'var(--teal)'; }
 
-      const isLive = (b.status === 'pending' || (b.status !== 'cancelled' && b.status !== 'declined' && !isPast));
+      const isLive = (b.status === 'pending' || (b.status !== 'cancelled' && b.status !== 'declined' && b.status !== 'completed' && !isPast));
       const actions = isLive
         ? '<span class="cancel-link" style="color:var(--teal);" onclick="openRescheduleModal(\'' + b.id + '\')">Reschedule</span>'
           + '<span class="cancel-link" style="color:var(--teal);" onclick="addBookingToGoogleCalendar(\'' + b.id + '\')">Add to Calendar</span>'
@@ -7129,6 +7182,7 @@
         : '<span class="cancel-link" style="color:var(--teal);" onclick="rebookBooking(\'' + b.id + '\')">Rebook</span>';
 
       return '<div class="booking-row" style="flex-direction:column; align-items:stretch; gap:8px;">'
+        + reviewForm(b)
         + '<div style="display:flex; justify-content:space-between; align-items:flex-start; cursor:pointer;" onclick="openBookingDetail(\'' + b.id + '\')">'
         + '<div><div class="b-name">' + b.studioName + '</div><div class="b-meta">' + dateStr + ' · ' + b.slot + '</div>'
         + (b.note ? '<div style="font-size:11px; color:var(--text-faint); margin-top:3px; font-style:italic;">📝 ' + esc(b.note.slice(0, 60)) + (b.note.length > 60 ? '…' : '') + '</div>' : '')
@@ -7157,7 +7211,7 @@
     else if(b.status === 'declined'){ statusLabel = 'Declined'; statusColor = 'var(--danger)'; }
     else { statusLabel = isPast ? 'Completed' : 'Upcoming'; statusColor = 'var(--teal)'; }
 
-    const isLive = (b.status === 'pending' || (b.status !== 'cancelled' && b.status !== 'declined' && !isPast));
+    const isLive = (b.status === 'pending' || (b.status !== 'cancelled' && b.status !== 'declined' && b.status !== 'completed' && !isPast));
 
     const timeline = (b.timeline && b.timeline.length) ? b.timeline : [{ label:'Booking confirmed', at:b.date }];
     if(isPast && b.status !== 'cancelled' && b.status !== 'declined') timeline.push({ label:'Session completed', at:b.date });
@@ -7276,6 +7330,7 @@
   }
   function bulkRemoveFavorites(){
     favUiState.selected.forEach(id => {
+      saveFavorite(id, false);
       const idx = profile.favorites.indexOf(id);
       if(idx > -1) profile.favorites.splice(idx, 1);
       if(profile.favoritedAt) delete profile.favoritedAt[id];
