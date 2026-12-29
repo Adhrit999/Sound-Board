@@ -4774,7 +4774,8 @@
       + '<div style="font-size:12px; color:var(--text-faint); margin-bottom:14px; line-height:1.5;">Pick a new date and time for your session at <b>' + b.studioName + '</b>. The studio will need to confirm the new slot.</div>'
       + '<div class="filter-block"><div class="filter-label">New Date</div><input type="date" id="reschedule-date-input" class="auth-input" style="max-width:none; margin-bottom:0;" min="' + todayVal + '" value="' + dateVal + '"></div>'
       + '<div class="filter-block"><div class="filter-label">New Time</div><div class="chip-select" id="reschedule-slots">' + slotChips + '</div></div>'
-      + '<button class="apply-btn" style="width:100%; margin-top:6px;" onclick="confirmReschedule(\'' + bookingId + '\')">Send Reschedule Request</button>';
+      + '<button class="apply-btn" style="width:100%; margin-top:6px;" onclick="confirmReschedule(\'' + bookingId + '\')">Send Reschedule Request</button><p id="reschedule-quote" role="status" style="font-size:13px; margin-top:8px;"></p>';
+    setTimeout(() => { document.getElementById('reschedule-slots').addEventListener('click', () => quoteReschedule(bookingId)); quoteReschedule(bookingId); }, 0);
     openInfoModal('Reschedule Booking', body);
   }
 
@@ -5555,7 +5556,7 @@
     btn.disabled = true;
     const { error } = await sb.from('feedback').insert({ message });
     btn.disabled = false;
-    if(error){ showToast('Could not send it. Try again.', 'error'); return; }
+    if(error){ showToast(error.code === 'P0001' ? error.message : 'Could not send it. Try again.', 'error'); return; }
     showToast('Sent. Thank you.'); closeSubpage('settings');
   }
 
@@ -7570,7 +7571,7 @@ async function sendApplication(btn){
   btn.disabled = true;
   const { error } = await sb.from('studio_applications').insert({ studio_name:v('name'), area:v('area'), phone:v('phone') });
   btn.disabled = false;
-  if(error){ showToast(error.code === '23505' ? 'You have already applied.' : 'Check all three fields and try again.', 'error'); return; }
+  if(error){ showToast(error.code === '23505' ? 'You have already applied.' : error.code === 'P0001' ? error.message : 'Check all three fields and try again.', 'error'); return; }
   showToast('Application sent.'); closeSubpage('studios');
 }
 async function loadApplications(){
@@ -7717,8 +7718,8 @@ const wsViews = {
     const pick = ws.founder ? '<select class="auth-input" aria-label="Studio" onchange="ws.studio=this.value; consoleShow(\'Pricing\')">' + studios.map(x => '<option value="' + esc(x.id) + '"' + (x.id === s.id ? ' selected' : '') + '>' + esc(x.name) + '</option>').join('') + '</select>' : '';
     return pick + '<h3>Price by time</h3><p class="empty-note">Leave a time blank to use the normal rate of ' + rupees(own.price_per_hour) + '.</p><div class="ws-kpis">'
       + s.slots.map(t => '<label class="ws-card">' + esc(t) + '<input class="auth-input ws-price" type="number" min="1" max="100000" data-slot="' + esc(t) + '" value="' + esc(own.slot_prices[t] || '') + '"></label>').join('') + '</div>' + wsBtn('Save prices', 'savePrices()')
-      + '<h3>Coupon codes</h3><input class="auth-input" id="ws-code" maxlength="20" placeholder="Code, e.g. JAM10" aria-label="Coupon code"><input class="auth-input" id="ws-pct" type="number" min="1" max="50" placeholder="Percent off (1 to 50)" aria-label="Percent off"><input class="auth-input" id="ws-exp" type="date" aria-label="Expiry date (optional)">' + wsBtn('Create code', 'addCoupon()')
-      + wsTable(['Code','Off','Applies to','Expires',''], codes.map(c => [esc(c.code), c.percent + '%', esc(c.studio_id ? (studios.find(x => x.id === c.studio_id) || {}).name : 'All studios'), esc(c.expires || 'Never'), wsBtn(c.active ? 'Turn off' : 'Turn on', "toggleCoupon('" + escJs(c.id) + "'," + !c.active + ")")]), 'No codes yet.');
+      + '<h3>Coupon codes</h3><input class="auth-input" id="ws-code" maxlength="20" placeholder="Code, e.g. JAM10" aria-label="Coupon code"><input class="auth-input" id="ws-pct" type="number" min="1" max="50" placeholder="Percent off (1 to 50)" aria-label="Percent off"><input class="auth-input" id="ws-max" type="number" min="1" placeholder="Total uses allowed (optional)" aria-label="Usage limit"><input class="auth-input" id="ws-exp" type="date" aria-label="Expiry date (optional)">' + wsBtn('Create code', 'addCoupon()')
+      + wsTable(['Code','Off','Applies to','Expires','Used',''], codes.map(c => [esc(c.code), c.percent + '%', esc(c.studio_id ? (studios.find(x => x.id === c.studio_id) || {}).name : 'All studios'), esc(c.expires || 'Never'), c.uses_count + (c.max_uses ? ' of ' + c.max_uses : ''), wsBtn(c.active ? 'Turn off' : 'Turn on', "toggleCoupon('" + escJs(c.id) + "'," + !c.active + ")")]), 'No codes yet.');
   },
   Reports(){
     const month = ws.month || localDate(new Date()).slice(0,7);
@@ -7739,8 +7740,8 @@ function savePrices(){
 }
 function addCoupon(){
   const code = wsEl('ws-code').value.trim().toUpperCase(), percent = Number(wsEl('ws-pct').value);
-  if(!/^[A-Z0-9]{3,20}$/.test(code) || !(percent >= 1 && percent <= 50)){ showToast('Use 3 to 20 letters or numbers, and 1 to 50 percent.', 'error'); return; }
-  wsRun(sb.from('coupons').insert({ code, percent, studio_id: ws.founder && !confirm('Limit this code to the selected studio?\nOK = this studio, Cancel = all studios') ? null : ws.studio, expires: wsEl('ws-exp').value || null }), 'Code created.');
+  if(!/^[A-Z0-9]{6,20}$/.test(code) || !(percent >= 1 && percent <= 50)){ showToast('Use 6 to 20 letters or numbers, and 1 to 50 percent.', 'error'); return; }
+  wsRun(sb.from('coupons').insert({ code, percent, studio_id: ws.founder && !confirm('Limit this code to the selected studio?\nOK = this studio, Cancel = all studios') ? null : ws.studio, expires: wsEl('ws-exp').value || null, max_uses: Number(wsEl('ws-max').value) || null }), 'Code created.');
 }
 function toggleCoupon(id, on){ wsRun(sb.from('coupons').update({ active:on }).eq('id', id).select('id').single(), 'Saved.'); }
 function downloadReport(){
@@ -7812,6 +7813,11 @@ function addBookingOptions(d, slot){
       line.textContent = 'Checking price…';
       const { data, error } = await sb.rpc('quote_booking', { p_studio: d.id, p_time: slot, p_hours: chosenHours(), p_code: coupon.value.trim() || null });
       if(mine !== run) return;
+      const day = calendarState.selectedDate || todayMidnight();
+      const busy = await sb.rpc('taken_slots', { p_studio_id: d.id, p_date: localDate(day), p_slots: [slot], p_hours: chosenHours() });
+      if(mine !== run) return;
+      button.disabled = !!(busy.data && busy.data.length);
+      if(button.disabled){ line.innerHTML = '<span style="color:var(--danger);">Part of that time is taken. Choose fewer hours or another slot.</span>'; return; }
       if(error) problem = error.code === 'P0001' ? error.message : 'Could not check the price.'; else price = Number(data);
     }
     line.innerHTML = problem ? '<span style="color:var(--danger);">' + esc(problem) + '</span>' : '<span>Total for ' + chosenHours() + ' hr</span><span>₹' + price + '</span>';
@@ -7828,6 +7834,41 @@ openBookingConfirmation = function(booking){
   line.textContent = [bookingRef(booking), (booking.hours || 1) + ' hr', '₹' + booking.price].filter(Boolean).join(' · ');
   (page.querySelector('.content') || page).append(line);
 };
+</script>
+<script>
+async function quoteReschedule(id){
+  const line = document.getElementById('reschedule-quote'), slot = document.querySelector('#reschedule-slots .chip-opt.on');
+  if(!line || !slot || !BACKEND_ENABLED || String(id).startsWith('bk_')) return;
+  const { data, error } = await sb.rpc('quote_reschedule', { p_booking: id, p_time: slot.dataset.slot });
+  line.textContent = error || data == null ? '' : 'Price for this time: ₹' + Number(data);
+}
+// Your data and account, on the Privacy page.
+const showPrivacy = openPrivacyPage;
+openPrivacyPage = function(){
+  showPrivacy();
+  if(!BACKEND_ENABLED || !profile.supabaseUserId) return;
+  const box = document.createElement('div');
+  box.innerHTML = '<button class="reset-btn" onclick="downloadMyData()">Download my data</button> <button class="reset-btn" onclick="requestDeletion(this)">Request account deletion</button>';
+  document.getElementById('settings-page-body').append(box);
+};
+async function downloadMyData(){
+  const out = {};
+  for(const [table, column] of [['profiles','id'], ['bookings','user_id'], ['reviews','user_id'], ['favorites','user_id'], ['notifications','user_id']]){
+    const { data, error } = await sb.from(table).select('*').eq(column, profile.supabaseUserId);
+    if(error){ showToast('Could not collect your data. Try again.', 'error'); return; }
+    out[table] = data;
+  }
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([JSON.stringify(out, null, 2)], { type:'application/json' }));
+  a.download = 'soundboard-my-data.json'; a.click(); URL.revokeObjectURL(a.href);
+}
+async function requestDeletion(btn){
+  if(btn.dataset.armed !== '1'){ btn.dataset.armed = '1'; btn.textContent = 'Tap again to confirm'; return; }
+  btn.disabled = true;
+  const { error } = await sb.from('feedback').insert({ message: 'ACCOUNT DELETION REQUEST' });
+  if(error){ btn.disabled = false; showToast(error.code === 'P0001' ? error.message : 'Could not send the request.', 'error'); return; }
+  btn.textContent = 'Request sent';
+}
 </script>
 <script>
 // Makes the browser's (and phone's) Back button move between app screens and popups.
