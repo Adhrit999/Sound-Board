@@ -255,6 +255,14 @@
   }
   .sidebar-brand{ display:flex; align-items:center; gap:10px; padding:0 24px; margin-bottom:34px; }
   .sidebar-brand .brand-name{ font-family:'Space Grotesk',sans-serif; font-size:16px; font-weight:700; }
+  .side-extra{ padding:0 14px; flex:1; min-height:0; overflow-y:auto; }
+  .side-extra h4{ margin:22px 14px 8px; font-size:10.5px; letter-spacing:.12em; color:var(--text-faint); }
+  .side-extra button{ display:block; width:100%; text-align:left; padding:10px 14px; border:0; border-radius:var(--radius-sm); background:none; color:var(--text-dim); font:inherit; font-size:13.5px; cursor:pointer; }
+  .side-extra button:hover{ background:var(--surface-2); color:var(--text); }
+  .side-user{ display:flex; align-items:center; gap:11px; margin:12px 14px 0; padding:11px 12px; border:1px solid var(--border); border-radius:var(--radius-md); background:var(--surface-2); color:var(--text); font:inherit; text-align:left; cursor:pointer; }
+  .side-user i{ flex-shrink:0; width:34px; height:34px; border-radius:50%; display:grid; place-items:center; background:var(--bg); font-style:normal; font-weight:700; }
+  .side-user b{ display:block; font-size:13px; }
+  .side-user small{ font-size:11px; color:var(--text-faint); }
   .sidebar-nav{ display:flex; flex-direction:column; gap:2px; padding:0 14px; }
   .sidebar-nav .nav-item{
     flex-direction:row; align-items:center; justify-content:flex-start;
@@ -1379,6 +1387,8 @@
         <div class="nav-indicator"></div>
       </div>
     </div>
+    <div class="side-extra" id="side-extra"></div>
+    <button class="side-user" id="side-user" onclick="nav('profile')"></button>
   </nav>
 
   <div class="app-main">
@@ -7981,6 +7991,52 @@ async function joinWaitlist(){
   if(error && error.code !== '23505'){ showToast('Could not set the alert. You can have up to 10.', 'error'); return; }
   showToast('We will notify you in the app if it frees up.');
 }
+</script>
+<script>
+// Sidebar shortcuts, and a history entry (#founder, #studio, #staff) for the workspaces.
+(function(){
+  let wanted = /^#(founder|studio|staff)$/.test(location.hash) ? location.hash.slice(1) : '';
+  if(wanted) history.replaceState(history.state, '', location.pathname + location.search);
+  let staff = [];
+  const btn = (label, call) => '<button onclick="' + call + '">' + label + '</button>';
+  function draw(){
+    const role = profile.role, work = [];
+    if(role === 'founder') work.push(btn('Founder Dashboard', 'openConsole(true)'));
+    if(role === 'founder' || role === 'studio_owner') work.push(btn('Studio Dashboard', 'openStudioOwnerHub()'));
+    staff.forEach(x => work.push(btn('Staff: ' + esc(x.title), "openStaffWorkspace('" + escJs(x.id) + "')")));
+    document.getElementById('side-extra').innerHTML = (work.length ? '<h4>WORKSPACE</h4>' + work.join('') : '')
+      + '<h4>YOUR SHORTCUTS</h4>' + btn('Saved Studios', 'openFavoriteStudios()') + btn('My Bookings', 'openBookingHistory()') + btn('List Your Studio', 'listStudio()');
+    const name = profile.name || 'Guest';
+    document.getElementById('side-user').innerHTML = '<i>' + esc(name.charAt(0).toUpperCase()) + '</i><span><b>' + esc(name) + '</b><small>'
+      + (role === 'founder' ? 'Founder' : role === 'studio_owner' ? 'Studio owner' : 'Musician') + '</small></span>';
+  }
+  function mark(name){
+    if(!document.getElementById('console-root').classList.contains('open')) return;
+    const state = { sb: (history.state && history.state.sb) || 0, ws: name };
+    history[history.state && history.state.ws ? 'replaceState' : 'pushState'](state, '', '#' + name);
+  }
+  const founderOpen = window.openConsole, staffOpen = window.openStaffWorkspace, close = window.closeConsole, render = window.renderSettingsUI;
+  window.openConsole = function(founder){ const p = founderOpen(founder); mark(founder ? 'founder' : 'studio'); return p; };
+  window.openStaffWorkspace = function(id){ const p = staffOpen(id); mark('staff'); return p; };
+  window.closeConsole = function(){ close(); if(history.state && history.state.ws) history.back(); };
+  window.addEventListener('popstate', e => { if(!(e.state && e.state.ws)) close(); });
+  window.renderSettingsUI = function(){
+    const out = render.apply(this, arguments);
+    draw();
+    if(!BACKEND_ENABLED || !profile.supabaseUserId) return out;
+    sb.rpc('my_staff_studios').then(({ data }) => {
+      staff = data || []; draw();
+      const go = wanted; wanted = '';
+      setTimeout(() => {
+        if(go === 'founder' && profile.role === 'founder') openConsole(true);
+        else if(go === 'studio') profile.ownedStudioId ? openConsole(false) : openStudioOwnerHub();
+        else if(go === 'staff' && staff[0]) openStaffWorkspace(staff[0].id);
+      });
+    });
+    return out;
+  };
+  draw();
+})();
 </script>
 <script>
 // Makes the browser's (and phone's) Back button move between app screens and popups.
