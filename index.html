@@ -7593,12 +7593,160 @@ if(BACKEND_ENABLED){
   document.querySelectorAll('#continue-email-btn, #continue-email-btn ~ .auth-switch, #auth-welcome-view .auth-divider, .auth-card .auth-divider').forEach(el => el.style.display = 'none');
 }
 </script>
+<style>
+#console-root{position:fixed;inset:0;z-index:150;display:none;background:var(--bg,#14110f);color:var(--text,#f2ede6);grid-template-columns:220px minmax(0,1fr)}
+#console-root.open{display:grid}#toast{z-index:200}
+.ws-side{border-right:1px solid var(--border);padding:16px 10px;overflow:auto;display:flex;flex-direction:column;gap:4px}
+.ws-side button{font:inherit;font-size:13px;text-align:left;background:none;border:0;color:var(--text-dim);padding:10px 12px;border-radius:10px;cursor:pointer;white-space:nowrap}
+.ws-side button.on{background:var(--surface-3);color:var(--text);font-weight:600}
+.ws-main{overflow:auto;padding:20px}.ws-main h2{margin:0 0 14px}
+.ws-main table{width:100%;border-collapse:collapse;font-size:12.5px}.ws-main th,.ws-main td{text-align:left;padding:10px 8px;border-bottom:1px solid var(--border)}
+.ws-wrap{overflow-x:auto;border:1px solid var(--border);border-radius:12px;padding:4px 10px;margin-bottom:14px}
+.ws-btn{font:inherit;font-size:12px;border:1px solid var(--border);background:var(--surface);color:var(--text);border-radius:8px;padding:7px 11px;cursor:pointer;margin:2px}
+.ws-kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-bottom:16px}
+.ws-card{border:1px solid var(--border);border-radius:12px;padding:12px;background:var(--surface);font-size:12.5px}.ws-card b.big{display:block;font-size:22px}
+.ws-cal{display:grid;grid-template-columns:repeat(7,minmax(105px,1fr));gap:6px;overflow-x:auto}
+@media(max-width:800px){#console-root.open{grid-template-columns:1fr;grid-template-rows:minmax(0,1fr) auto}.ws-side{order:2;flex-direction:row;border-right:0;border-top:1px solid var(--border);padding:8px 8px calc(8px + env(safe-area-inset-bottom))}.ws-main{padding:16px}}
+</style>
+<div id="console-root" role="dialog" aria-label="Workspace"><nav class="ws-side" id="ws-side"></nav><main class="ws-main" id="ws-main"></main></div>
+<script>
+// Founder and studio workspaces. The database enforces who may read or change each thing.
+const ws = { founder:false, rows:[], section:'Today', week:0 };
+const wsEl = id => document.getElementById(id);
+const rupees = n => '₹' + Math.round(n).toLocaleString('en-IN');
+const wsBtn = (label, call) => '<button class="ws-btn" onclick="' + call + '">' + label + '</button>';
+const wsTable = (head, body, empty) => body.length ? '<div class="ws-wrap"><table><tr>' + head.map(x => '<th>' + x + '</th>').join('') + '</tr>' + body.map(r => '<tr>' + r.map(c => '<td>' + c + '</td>').join('') + '</tr>').join('') + '</table></div>' : '<p class="empty-note">' + empty + '</p>';
+async function openConsole(founder){
+  if(!BACKEND_ENABLED || !profile.supabaseUserId || (!founder && !profile.ownedStudioId)) return;
+  ws.founder = founder; ws.week = 0;
+  const names = founder ? ['Today','Bookings','Calendar','Studios','Customers','Reviews','Applications','Support','Announcements','Activity','Settings'] : ['Today','Bookings','Calendar','Customers','Reviews','Settings'];
+  wsEl('ws-side').innerHTML = names.map(n => '<button data-s="' + n + '" onclick="consoleShow(\'' + n + '\')">' + n + '</button>').join('') + '<button onclick="closeConsole()">← Exit</button>';
+  wsEl('console-root').classList.add('open');
+  await consoleShow('Today');
+}
+function closeConsole(){ wsEl('console-root').classList.remove('open'); }
+async function loadRows(){
+  const { data, error } = await sb.rpc('dashboard_bookings', { p_studio_id: ws.founder ? null : profile.ownedStudioId });
+  if(error) throw error;
+  ws.rows = data;
+}
+function bookingTable(list, empty){
+  return wsTable(['Date','Time','Customer','Studio','Price','Status',''], list.map(r => [esc(r.booking_date), esc(r.time_slot), esc(r.customer), esc(r.studio), rupees(r.price), esc(r.status) + ' · ' + esc(r.payment_status), wsBtn('Open', "openBooking('" + escJs(r.id) + "')")]), empty);
+}
+async function consoleShow(section){
+  ws.section = section;
+  wsEl('console-root').dataset.section = section;
+  document.querySelectorAll('#ws-side button').forEach(b => b.classList.toggle('on', b.dataset.s === section));
+  const box = wsEl('ws-main'), title = '<h2>' + section + '</h2>';
+  box.innerHTML = title + '<p class="empty-note">Loading…</p>';
+  try{
+    if(['Today','Bookings','Calendar','Customers'].includes(section)) await loadRows();
+    const html = await wsViews[section]();
+    if(ws.section === section){ box.innerHTML = title + html; if(section === 'Bookings') filterBookings(); }
+  }catch(err){ box.innerHTML = title + '<p class="empty-note">Could not load this. ' + esc(err.message || '') + '</p>' + wsBtn('Try again', "consoleShow('" + section + "')"); }
+}
+const must2 = async q => (await must(q)).data;
+const wsViews = {
+  Today(){
+    const today = localDate(new Date()), live = ws.rows.filter(r => ['confirmed','completed'].includes(r.status));
+    const kpi = (k, v) => '<div class="ws-card">' + k + '<b class="big">' + v + '</b></div>';
+    const waiting = ws.rows.filter(r => r.status === 'pending');
+    return '<div class="ws-kpis">' + kpi('Sessions today', live.filter(r => r.booking_date === today).length) + kpi('Awaiting reply', waiting.length)
+      + kpi('Revenue this month', rupees(live.filter(r => r.booking_date.slice(0,7) === today.slice(0,7)).reduce((t, r) => t + Number(r.price), 0)))
+      + kpi('Unpaid', rupees(live.filter(r => r.payment_status === 'unpaid').reduce((t, r) => t + Number(r.price), 0))) + '</div>'
+      + '<h3>Needs a reply</h3>' + bookingTable(waiting, 'Nothing waiting.') + '<h3>Today’s sessions</h3>' + bookingTable(live.filter(r => r.booking_date === today), 'No sessions today.');
+  },
+  Bookings(){
+    return '<input class="auth-input" id="ws-q" placeholder="Search customer, studio, date or status" aria-label="Search bookings" oninput="filterBookings()">'
+      + wsBtn('Export CSV', 'exportWorkspace()') + '<div id="ws-list"></div>';
+  },
+  Calendar(){
+    const start = new Date(); start.setDate(start.getDate() + ws.week * 7);
+    const days = Array.from({ length:7 }, (_, i) => new Date(start.getFullYear(), start.getMonth(), start.getDate() + i));
+    return wsBtn('← Previous', 'ws.week--; consoleShow(\'Calendar\')') + wsBtn('Next →', 'ws.week++; consoleShow(\'Calendar\')') + '<div class="ws-cal">'
+      + days.map(d => '<div class="ws-card"><b>' + d.toLocaleDateString('en-IN', { weekday:'short', day:'numeric', month:'short' }) + '</b>'
+        + ws.rows.filter(r => r.booking_date === localDate(d) && ['pending','confirmed','completed'].includes(r.status)).sort((a, b) => a.time_slot.localeCompare(b.time_slot))
+          .map(r => wsBtn(esc(r.time_slot) + ' ' + esc(r.customer) + (r.status === 'pending' ? ' ?' : ''), "openBooking('" + escJs(r.id) + "')")).join('') + '</div>').join('') + '</div>';
+  },
+  Customers(){
+    const m = {};
+    ws.rows.forEach(r => { const c = m[r.customer] || (m[r.customer] = { n:0, spent:0, last:r.booking_date }); c.n++; if(['confirmed','completed'].includes(r.status)) c.spent += Number(r.price); });
+    return wsTable(['Customer','Bookings','Booked value','Latest session'], Object.entries(m).sort((a, b) => b[1].spent - a[1].spent).map(([name, c]) => [esc(name), c.n, rupees(c.spent), esc(c.last)]), 'No customers yet.');
+  },
+  async Studios(){
+    const list = await must2(sb.rpc('admin_list_studios'));
+    return wsTable(['Studio','Owner','Bookings','Verified',''], list.map(s => [esc(s.title), esc(s.owner_email || 'Unassigned'), s.bookings_count, s.verified ? 'Yes' : 'No',
+      wsBtn(s.verified ? 'Unverify' : 'Verify', "setVerified('" + escJs(s.id) + "'," + !s.verified + ")") + wsBtn('Assign owner', "closeConsole(); openAssignOwnerModal('" + escJs(s.id) + "','" + escJs(s.title) + "')") + wsBtn('Manage', "closeConsole(); goToStudioDashboard('" + escJs(s.id) + "')")]), 'No studios.');
+  },
+  async Reviews(){
+    const mine = ws.founder ? studios : studios.filter(s => s.id === profile.ownedStudioId);
+    const all = await Promise.all(mine.map(async s => (await must2(sb.rpc('studio_reviews', { p_studio_id: s.id }))).map(r => [esc(s.name), esc(r.name), r.rating + ' ★', esc(r.comment)])));
+    return wsTable(['Studio','By','Rating','Review'], all.flat(), 'No reviews yet.');
+  },
+  async Applications(){
+    const list = await must2(sb.from('studio_applications').select('id, studio_name, area, phone, status, profiles(email)').order('created_at', { ascending:false }));
+    return wsTable(['Studio','Area','Phone','Email','Status',''], list.map(a => [esc(a.studio_name), esc(a.area), esc(a.phone), esc(a.profiles && a.profiles.email), esc(a.status),
+      a.status === 'new' ? wsBtn('Approve', "wsDecide('" + escJs(a.id) + "',true)") + wsBtn('Reject', "wsDecide('" + escJs(a.id) + "',false)") : '']), 'No applications.');
+  },
+  async Support(){
+    const list = await must2(sb.from('feedback').select('id, message, resolved, created_at, profiles(email)').order('resolved').order('created_at', { ascending:false }).limit(200));
+    return wsTable(['From','Message','Sent',''], list.map(f => [esc(f.profiles && f.profiles.email), esc(f.message), new Date(f.created_at).toLocaleDateString('en-IN'), f.resolved ? 'Resolved' : wsBtn('Mark resolved', "resolveTicket('" + escJs(f.id) + "')")]), 'No reports.');
+  },
+  Announcements(){
+    return '<input class="auth-input" id="ws-ann-title" maxlength="80" placeholder="Title" aria-label="Title"><input class="auth-input" id="ws-ann-body" maxlength="500" placeholder="Message" aria-label="Message">' + wsBtn('Send to all users', 'wsAnnounce()');
+  },
+  async Activity(){
+    const list = await must2(sb.from('audit_log').select('*').order('id', { ascending:false }).limit(100));
+    return wsTable(['When','What','Change'], list.map(a => [new Date(a.created_at).toLocaleString('en-IN'), esc(a.action), esc(a.detail)]), 'Changes to bookings and studios will appear here.');
+  },
+  Settings(){
+    return '<div class="ws-card">' + (ws.founder ? 'Users, studio owner access and reports are in the classic dashboard.' : 'Listing details, photos, time slots and blocked dates are in the classic dashboard.') + '<br>' + wsBtn('Open classic dashboard', 'closeConsole()') + '</div>';
+  }
+};
+function wsFiltered(){ const q = (wsEl('ws-q') ? wsEl('ws-q').value : '').toLowerCase(); return ws.rows.filter(r => [r.customer, r.studio, r.booking_date, r.status, r.payment_status].join(' ').toLowerCase().includes(q)); }
+function filterBookings(){ wsEl('ws-list').innerHTML = bookingTable(wsFiltered(), 'No bookings match.'); }
+function exportWorkspace(){ boards.ws = wsFiltered(); const keep = filtered; filtered = () => boards.ws; exportBoard('ws'); filtered = keep; }
+function openBooking(id){
+  const r = ws.rows.find(x => x.id === id), act = (label, patch) => wsBtn(label, "changeBooking('" + escJs(id) + "','" + patch + "')");
+  wsEl('console-root').dataset.section = 'detail';
+  wsEl('ws-main').innerHTML = '<h2>Booking ' + esc(id.slice(0,8).toUpperCase()) + '</h2><div class="ws-card">'
+    + [['Customer', r.customer], ['Studio', r.studio], ['Session', r.booking_date + ' at ' + r.time_slot], ['Price', rupees(r.price)], ['Status', r.status], ['Payment', r.payment_status]].map(([k, v]) => '<p>' + k + ': <b>' + esc(v) + '</b></p>').join('')
+    + (r.status === 'pending' ? act('Accept', 'confirmed') + act('Decline', 'declined') : '') + (r.status === 'confirmed' ? act('Cancel booking', 'cancelled') : '')
+    + (r.payment_status === 'unpaid' && ['confirmed','completed'].includes(r.status) ? act('Mark paid', 'paid') : '') + wsBtn('Back', "consoleShow('" + ws.section + "')") + '</div>';
+}
+async function wsRun(query, done, section){
+  const { error } = await query;
+  if(error){ showToast('That did not save: ' + error.message, 'error'); return; }
+  showToast(done); consoleShow(section || ws.section);
+}
+function changeBooking(id, to){
+  if((to === 'declined' || to === 'cancelled') && !wsEl('console-root').dataset.armed){
+    wsEl('console-root').dataset.armed = '1'; showToast('Tap again to confirm.'); setTimeout(() => delete wsEl('console-root').dataset.armed, 4000); return;
+  }
+  delete wsEl('console-root').dataset.armed;
+  const from = ws.rows.find(x => x.id === id).status;
+  const patch = to === 'paid' ? { payment_status:'paid', paid_at:new Date().toISOString() } : { status:to };
+  wsRun(sb.from('bookings').update(patch).eq('id', id).eq('status', from).select('id').single(), 'Saved.');
+}
+function setVerified(id, on){ wsRun(sb.from('studios').update({ verified:on }).eq('id', id).select('id').single(), 'Saved.'); }
+function wsDecide(id, ok){ wsRun(ok ? sb.rpc('admin_approve_application', { p_id:id }) : sb.from('studio_applications').update({ status:'rejected' }).eq('id', id), ok ? 'Approved. Verify the studio to publish it.' : 'Rejected.'); }
+function resolveTicket(id){ wsRun(sb.from('feedback').update({ resolved:true }).eq('id', id), 'Resolved.'); }
+function wsAnnounce(){ wsRun(sb.rpc('send_announcement', { p_title:wsEl('ws-ann-title').value, p_body:wsEl('ws-ann-body').value }), 'Sent.'); }
+[['screen-founder-dashboard', true], ['screen-studio-dashboard', false]].forEach(([id, founder]) => {
+  const screen = wsEl(id); let was = false;
+  const button = document.createElement('button'); button.className = 'apply-btn'; button.textContent = 'Open workspace'; button.style.cssText = 'margin:12px 16px;width:calc(100% - 32px)';
+  button.onclick = () => openConsole(founder);
+  screen.querySelector('.board').before(button);
+  new MutationObserver(() => { const on = screen.classList.contains('active'); if(on && !was) setTimeout(() => openConsole(founder), 50); if(!on) closeConsole(); was = on; })
+    .observe(screen, { attributes:true, attributeFilter:['class'] });
+});
+</script>
 <script>
 // Makes the browser's (and phone's) Back button move between app screens and popups.
 (function(){
-  const POPUPS = ['info-overlay', 'switch-account-overlay'];
+  const POPUPS = ['console-root', 'info-overlay', 'switch-account-overlay'];
   const screen = () => { const el = document.querySelector('.screen.active'); return el ? el.id.slice(7) : ''; };
-  const popup = () => POPUPS.find(id => document.getElementById(id).classList.contains('open')) || '';
+  const popup = () => { const id = POPUPS.find(id => document.getElementById(id).classList.contains('open')) || ''; return id === 'console-root' ? id + '/' + document.getElementById(id).dataset.section : id; };
   const view = () => screen() + '|' + popup();
   let stack = [view()];
   let skip = 0;
@@ -7623,8 +7771,10 @@ if(BACKEND_ENABLED){
   }
 
   function show(target){
-    const [name, open] = target.split('|');
+    const [name, popupKey] = target.split('|');
+    const [open, section] = (popupKey || '').split('/');
     POPUPS.forEach(id => document.getElementById(id).classList.toggle('open', id === open));
+    if(section && document.getElementById('console-root').dataset.section !== section) consoleShow(section);
     if(screen() === name) return;
     document.querySelectorAll('.screen').forEach(s => s.classList.toggle('active', s.id === 'screen-' + name));
     document.getElementById('app-root').classList.toggle('showing-detail', name === 'detail');
@@ -7649,8 +7799,8 @@ if(BACKEND_ENABLED){
   });
 
   const watcher = new MutationObserver(changed);
-  document.querySelectorAll('.screen, #info-overlay, #switch-account-overlay')
-    .forEach(el => watcher.observe(el, { attributes: true, attributeFilter: ['class'] }));
+  document.querySelectorAll('.screen, #console-root, #info-overlay, #switch-account-overlay')
+    .forEach(el => watcher.observe(el, { attributes: true, attributeFilter: ['class', 'data-section'] }));
 })();
 </script>
 </body>
