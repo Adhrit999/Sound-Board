@@ -4558,6 +4558,7 @@
 
     openSubpage('booking-review');
     document.getElementById('booking-review-page-body').innerHTML = body;
+    addBookingOptions(d, slot);
   }
 
   async function confirmBooking(studioId, slot, dateIso){
@@ -4577,7 +4578,8 @@
       studioId: d.id,
       studioName: d.name,
       slot: slot,
-      price: d.price,
+      price: d.price * chosenHours(),
+      hours: chosenHours(),
       date: scheduledDate.toISOString(),
       bookedAt: now.toISOString(),
       note: noteVal,
@@ -4599,7 +4601,9 @@
           user_id: profile.supabaseUserId,
           booking_date: localDate(scheduledDate),
           time_slot: slot,
-          price: d.price,
+          price: d.price * booking.hours,
+          hours: booking.hours,
+          customer_note: noteVal || null,
           status: 'pending',
         }).select('id').single();
         if(error) throw error;
@@ -7026,17 +7030,18 @@
   async function syncBookings(){
     if(!BACKEND_ENABLED || !profile.supabaseUserId) return false;
     const { data, error } = await sb.from('bookings')
-      .select('id, studio_id, booking_date, time_slot, price, status, created_at, payment_status')
+      .select('id, studio_id, booking_date, time_slot, price, status, created_at, payment_status, hours')
       .eq('user_id', profile.supabaseUserId).order('created_at');
     if(error || !data) return false;
     let changed = false;
     data.forEach(row => {
       let b = profile.bookings.find(x => x.id === row.id);
+      if(b) b.hours = row.hours;
       const date = new Date(row.booking_date + 'T00:00:00').toISOString();
       if(!b){
         const s = studios.find(x => x.id === row.studio_id);
         b = { id: row.id, studioId: row.studio_id, studioName: s ? s.name : 'Studio', slot: row.time_slot,
-              price: Number(row.price), date: date, bookedAt: row.created_at, note: '', status: row.status, timeline: [] };
+              price: Number(row.price), hours: row.hours, date: date, bookedAt: row.created_at, note: '', status: row.status, timeline: [] };
         profile.bookings.push(b);
         changed = true;
         return;
@@ -7196,6 +7201,7 @@
 
       return '<div class="booking-row" style="flex-direction:column; align-items:stretch; gap:8px;">'
         + reviewForm(b) + payButton(b)
+        + '<div style="font-size:11px; color:var(--text-faint);">' + bookingRef(b) + ' · ' + (b.hours || 1) + ' hr</div>'
         + '<div style="display:flex; justify-content:space-between; align-items:flex-start; cursor:pointer;" onclick="openBookingDetail(\'' + b.id + '\')">'
         + '<div><div class="b-name">' + b.studioName + '</div><div class="b-meta">' + dateStr + ' · ' + esc(b.slot) + '</div>'
         + (b.note ? '<div style="font-size:11px; color:var(--text-faint); margin-top:3px; font-style:italic;">📝 ' + esc(b.note.slice(0, 60)) + (b.note.length > 60 ? '…' : '') + '</div>' : '')
@@ -7710,7 +7716,7 @@ function openBooking(id){
   const r = ws.rows.find(x => x.id === id), act = (label, patch) => wsBtn(label, "changeBooking('" + escJs(id) + "','" + patch + "')");
   wsEl('console-root').dataset.section = 'detail';
   wsEl('ws-main').innerHTML = '<h2>Booking ' + esc(id.slice(0,8).toUpperCase()) + '</h2><div class="ws-card">'
-    + [['Customer', r.customer], ['Studio', r.studio], ['Session', r.booking_date + ' at ' + r.time_slot], ['Price', rupees(r.price)], ['Status', r.status], ['Payment', r.payment_status]].map(([k, v]) => '<p>' + k + ': <b>' + esc(v) + '</b></p>').join('')
+    + [['Customer', r.customer], ['Studio', r.studio], ['Session', r.booking_date + ' at ' + r.time_slot + ' · ' + r.hours + ' hr'], ['Customer note', r.note || 'None'], ['Price', rupees(r.price)], ['Status', r.status], ['Payment', r.payment_status]].map(([k, v]) => '<p>' + k + ': <b>' + esc(v) + '</b></p>').join('')
     + (r.status === 'pending' ? act('Accept', 'confirmed') + act('Decline', 'declined') : '') + (r.status === 'confirmed' ? act('Cancel booking', 'cancelled') : '')
     + (r.payment_status === 'unpaid' && ['confirmed','completed'].includes(r.status) ? act('Mark paid', 'paid') : '') + wsBtn('Back', "consoleShow('" + ws.section + "')") + '</div>';
 }
@@ -7740,6 +7746,35 @@ function wsAnnounce(){ wsRun(sb.rpc('send_announcement', { p_title:wsEl('ws-ann-
   new MutationObserver(() => { const on = screen.classList.contains('active'); if(on && !was) setTimeout(() => openConsole(founder), 50); if(!on) closeConsole(); was = on; })
     .observe(screen, { attributes:true, attributeFilter:['class'] });
 });
+</script>
+<script>
+// Session length, price breakdown, cancellation policy and booking reference.
+function chosenHours(){ const el = document.getElementById('booking-hours'); return el ? Number(el.value) : 1; }
+function bookingRef(b){ return String(b.id).startsWith('bk_') ? '' : 'Ref SB-' + String(b.id).slice(0, 8).toUpperCase(); }
+function addBookingOptions(d, slot){
+  const button = document.getElementById('confirm-booking-btn');
+  const start = Number(slot.split(':')[0]), lastEnd = Math.min(24, Math.max(...d.slots.map(x => Number(x.split(':')[0]))) + 1);
+  const max = Math.max(1, Math.min(4, lastEnd - start));
+  const box = document.createElement('div');
+  box.style.cssText = 'font-size:12.5px; margin-bottom:14px; line-height:1.6;';
+  box.innerHTML = '<label for="booking-hours">How long?</label><select class="auth-input" id="booking-hours">'
+    + Array.from({ length:max }, (_, i) => '<option value="' + (i + 1) + '">' + (i + 1) + (i ? ' hours' : ' hour') + '</option>').join('')
+    + '</select><div id="booking-total" style="display:flex; justify-content:space-between; font-weight:700;"></div>'
+    + '<p style="color:var(--text-faint); font-size:11.5px;"><b>Cancellation:</b> free while the request is pending. Once confirmed, you can cancel or reschedule up to 12 hours before the session. Pay at the studio.</p>';
+  button.before(box);
+  const total = () => { document.getElementById('booking-total').innerHTML = '<span>Total: ₹' + Number(d.price) + ' × ' + chosenHours() + ' hr</span><span>₹' + d.price * chosenHours() + '</span>'; };
+  document.getElementById('booking-hours').onchange = total; total();
+}
+const showConfirmation = openBookingConfirmation;
+openBookingConfirmation = function(booking){
+  showConfirmation(booking);
+  const page = document.getElementById('screen-booking-confirmation');
+  page.querySelector('.booking-ref')?.remove();
+  const line = document.createElement('p');
+  line.className = 'booking-ref'; line.style.cssText = 'text-align:center; font-size:13px; margin:12px;';
+  line.textContent = [bookingRef(booking), (booking.hours || 1) + ' hr', '₹' + booking.price].filter(Boolean).join(' · ');
+  (page.querySelector('.content') || page).append(line);
+};
 </script>
 <script>
 // Makes the browser's (and phone's) Back button move between app screens and popups.
