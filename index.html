@@ -7752,7 +7752,7 @@ const wsViews = {
       + s.slots.map(t => '<label class="ws-card">' + esc(t) + '<input class="auth-input ws-price" type="number" min="1" max="100000" data-slot="' + esc(t) + '" value="' + esc(own.slot_prices[t] || '') + '"></label>').join('') + '</div>' + wsBtn('Save prices', 'savePrices()')
       + '<h3>Closed every week on</h3><div class="ws-card">' + ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'].map((day, i) => '<label style="margin-right:12px; white-space:nowrap;"><input type="checkbox" class="ws-day" value="' + i + '"' + (own.closed_days.includes(i) ? ' checked' : '') + '> ' + day + '</label>').join('') + '</div>' + wsBtn('Save closed days', 'saveClosedDays()')
       + '<h3>Coupon codes</h3><input class="auth-input" id="ws-code" maxlength="20" placeholder="Code, e.g. JAM10" aria-label="Coupon code"><input class="auth-input" id="ws-pct" type="number" min="1" max="50" placeholder="Percent off (1 to 50)" aria-label="Percent off"><input class="auth-input" id="ws-max" type="number" min="1" placeholder="Total uses allowed (optional)" aria-label="Usage limit"><input class="auth-input" id="ws-exp" type="date" aria-label="Expiry date (optional)">' + (ws.founder ? '<select class="auth-input" id="ws-scope" aria-label="Where the code works"><option value="one">This studio only</option><option value="all">All studios</option></select>' : '') + '' + wsBtn('Create code', 'addCoupon()')
-      + wsTable(['Code','Off','Applies to','Expires','Used',''], codes.map(c => [esc(c.code), c.percent + '%', esc(c.studio_id ? (studios.find(x => x.id === c.studio_id) || {}).name : 'All studios'), esc(c.expires || 'Never'), c.uses_count + (c.max_uses ? ' of ' + c.max_uses : ''), wsBtn(c.active ? 'Turn off' : 'Turn on', "toggleCoupon('" + escJs(c.id) + "'," + !c.active + ")")]), 'No codes yet.');
+      + wsTable(['Code','Off','Applies to','Expires','Used',''], codes.map(c => [esc(c.code), c.percent + '%', esc(c.studio_id ? (studios.find(x => x.id === c.studio_id) || {}).name : 'All studios'), esc(c.expires || 'Never'), c.uses_count + (c.max_uses ? ' of ' + c.max_uses : ''), wsBtn(c.active ? 'Turn off' : 'Turn on', "toggleCoupon('" + escJs(c.id) + "'," + !c.active + ")") + (c.show_on_home === undefined ? '' : wsBtn(c.show_on_home ? 'Hide from Home' : 'Show on Home', "offerToggle('" + escJs(c.id) + "'," + !c.show_on_home + ")"))]), 'No codes yet.');
   },
   Reports(){
     const month = ws.month || localDate(new Date()).slice(0,7);
@@ -8023,6 +8023,61 @@ async function joinWaitlist(){
   if(error && error.code !== '23505'){ showToast('Could not set the alert. You can have up to 10.', 'error'); return; }
   showToast('We will notify you in the app if it frees up.');
 }
+</script>
+<style>
+.screen{transform:translateY(6px);transition:opacity .2s cubic-bezier(.16,1,.3,1),transform .2s cubic-bezier(.16,1,.3,1)}
+.screen.active{transform:translateY(0)}
+@keyframes sb-in{from{opacity:0;transform:translateY(6px)}}
+#ws-main>*,#console-root.open,#info-overlay.open>*,#switch-account-overlay.open>*{animation:sb-in .2s cubic-bezier(.16,1,.3,1)}
+.recent-card,.studio-card,.offer-card,.slot,.apply-btn,.reset-btn,.chip-opt,.ws-btn,.side-extra button{transition:transform .2s cubic-bezier(.16,1,.3,1),box-shadow .2s,border-color .2s,background-color .2s}
+@media(hover:hover){.recent-card:hover,.studio-card:hover,.offer-card:hover,.slot:hover,.apply-btn:hover,.ws-btn:hover{transform:translateY(-2px);box-shadow:0 6px 18px rgba(0,0,0,.25),0 0 0 1px rgba(46,196,171,.35)}}
+.recent-card:active,.studio-card:active,.offer-card:active,.slot:active,.apply-btn:active,.reset-btn:active,.chip-opt:active,.ws-btn:active{transform:scale(.98)}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+<script>
+// Platform settings, real offers on Home, and the workspace Settings tab.
+(function(){
+  let platform = null;
+  async function load(){
+    if(!BACKEND_ENABLED) return;
+    const set = await sb.from('platform_settings').select('*').eq('id', 1).maybeSingle();
+    platform = set.data;
+    if(platform && !platform.sample_banner) document.getElementById('demo-banner').style.display = 'none';
+    const { data } = await sb.rpc('public_offers');
+    const box = document.getElementById('offers-section');
+    if(!data || !data.length){ box.style.display = 'none'; return; }
+    box.innerHTML = '<div class="section-head"><h2>Offers</h2></div><div class="offer-row">' + data.map(o =>
+      '<div class="offer-card" role="button" tabindex="0" onclick="' + (o.studio_id ? "openDetail('" + escJs(o.studio_id) + "')" : "nav('studios')") + '"><div class="offer-pct">' + Number(o.percent)
+      + '% OFF</div><div class="offer-name">' + esc(o.studio || 'All studios') + ' · code ' + esc(o.code) + '</div></div>').join('') + '</div>';
+    box.style.display = '';
+  }
+  const subpage = window.openSettingsSubpage;
+  window.openSettingsSubpage = function(title, body){
+    const extra = platform && platform.support_email && ['About','Help','Help & Support','Privacy','Privacy Policy'].includes(title) ? '<p style="font-size:13px; margin-top:14px;">Contact: ' + esc(platform.support_email) + '</p>' : '';
+    return subpage.call(this, title, body + extra);
+  };
+  wsViews.Settings = async function(){
+    if(!ws.founder) return '<h3>Listing details and photos</h3><p class="empty-note">Name, description, address, phone, time slots and photos.</p>' + wsBtn('Edit listing', 'editListing()')
+      + '<h3>Opening days and prices</h3>' + wsBtn('Open Pricing & Coupons', "consoleShow('Pricing')")
+      + '<h3>Cancellation policy</h3><p class="empty-note">The same for every studio: free while pending; once confirmed, up to 12 hours before the session.</p>';
+    const set = await sb.from('platform_settings').select('*').eq('id', 1).single();
+    const health = await sb.rpc('system_health');
+    const platformCard = set.error ? '<p class="empty-note">These need the phase 20 database update.</p>'
+      : '<label><input type="checkbox" id="ws-banner"' + (set.data.sample_banner ? ' checked' : '') + '> Show the “sample studios” banner</label>'
+        + '<input class="auth-input" id="ws-email" type="email" placeholder="Support email shown to users" aria-label="Support email" value="' + esc(set.data.support_email || '') + '">' + wsBtn('Save', 'savePlatform()');
+    const run = health.data;
+    return '<h3>Platform</h3>' + platformCard
+      + '<h3>System health</h3><p class="empty-note">' + (health.error ? 'Not available yet.' : run ? 'Booking housekeeping last ran ' + esc(new Date(run.last_run).toLocaleString('en-IN')) + ' (' + esc(run.status) + ').' : 'No runs recorded yet.') + '</p>'
+      + '<h3>Data backup</h3><p class="empty-note">Contains customer details. Keep it private.</p>' + wsBtn('Download backup', 'downloadBackup()');
+  };
+  window.savePlatform = async function(){
+    await wsRun(sb.from('platform_settings').update({ sample_banner: wsEl('ws-banner').checked, support_email: wsEl('ws-email').value.trim() }).eq('id', 1).select('id').single(), 'Saved.');
+    load();
+  };
+  window.editListing = function(){ closeConsole(); setTimeout(openEditStudioListing, 150); };
+  window.offerToggle = function(id, on){ wsRun(sb.from('coupons').update({ show_on_home: on }).eq('id', id).select('id').single(), on ? 'Shown on Home.' : 'Removed from Home.'); };
+  load();
+})();
 </script>
 <script>
 // Sidebar shortcuts, and a history entry (#founder, #studio, #staff) for the workspaces.
