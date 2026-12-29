@@ -4580,6 +4580,7 @@
       slot: slot,
       price: d.price * chosenHours(),
       hours: chosenHours(),
+      coupon: (document.getElementById('booking-coupon')?.value || '').trim(),
       date: scheduledDate.toISOString(),
       bookedAt: now.toISOString(),
       note: noteVal,
@@ -4604,9 +4605,11 @@
           price: d.price * booking.hours,
           hours: booking.hours,
           customer_note: noteVal || null,
+          coupon_code: booking.coupon || null,
           status: 'pending',
-        }).select('id').single();
+        }).select('id, price').single();
         if(error) throw error;
+        if(inserted) booking.price = Number(inserted.price);
         if(inserted) booking.id = inserted.id; // use the real row id from here on
 
       } catch(err){
@@ -4646,7 +4649,7 @@
       + '</div>'
       + '<div class="booking-row" style="border-top:1px solid var(--border); padding-top:14px;">'
       + '<div><div class="b-name">' + booking.studioName + '</div><div class="b-meta">' + dateStr + ' · ' + booking.slot + '</div></div>'
-      + '<div class="b-price">₹' + booking.price + '/hr</div>'
+      + '<div class="b-price">₹' + booking.price + '</div>'
       + '</div>'
       + '<div style="display:flex; gap:10px; margin-top:16px;">'
       + '<button class="reset-btn" style="flex:1;" onclick="addBookingToGoogleCalendar(\'' + booking.id + '\')">📅 Google Calendar</button>'
@@ -4665,7 +4668,7 @@
     const [h, m] = (booking.slot.match(/\d+/g) || [10, 0]);
     const start = new Date(base);
     start.setHours(parseInt(h, 10), parseInt(m || 0, 10), 0, 0);
-    const end = new Date(start.getTime() + 60 * 60 * 1000); // 1hr default session
+    const end = new Date(start.getTime() + (booking.hours || 1) * 60 * 60 * 1000);
     return { start, end };
   }
   function toIcsDate(dt){
@@ -7206,7 +7209,7 @@
         + '<div><div class="b-name">' + b.studioName + '</div><div class="b-meta">' + dateStr + ' · ' + esc(b.slot) + '</div>'
         + (b.note ? '<div style="font-size:11px; color:var(--text-faint); margin-top:3px; font-style:italic;">📝 ' + esc(b.note.slice(0, 60)) + (b.note.length > 60 ? '…' : '') + '</div>' : '')
         + '<div style="font-size:10px; color:var(--text-faint); font-family:\'JetBrains Mono\',monospace; margin-top:3px;">' + b.id + '</div></div>'
-        + '<div style="text-align:right;"><div class="b-price">₹' + b.price + '/hr</div>'
+        + '<div style="text-align:right;"><div class="b-price">₹' + b.price + '</div>'
         + '<div style="font-size:10.5px; font-weight:600; color:' + statusColor + '; margin-top:3px;">' + statusLabel + '</div></div>'
         + '</div>'
         + '<div style="display:flex; gap:14px; flex-wrap:wrap;">' + actions + '</div>'
@@ -7261,7 +7264,7 @@
       + '<div class="b-name" style="font-size:16px;">' + b.studioName + '</div>'
       + '<div class="b-meta" style="margin-top:4px;">' + dateStr + ' · ' + esc(b.slot) + '</div>'
       + '<div style="display:flex; justify-content:space-between; align-items:center; margin-top:12px;">'
-      + '<div class="b-price">₹' + b.price + '/hr</div>'
+      + '<div class="b-price">₹' + b.price + '</div>'
       + '<div style="font-size:11px; font-weight:600; color:' + statusColor + ';">' + statusLabel + '</div>'
       + '</div>'
       + '<div style="font-size:10px; color:var(--text-faint); font-family:\'JetBrains Mono\',monospace; margin-top:8px;">Booking ID: ' + b.id + '</div>'
@@ -7625,7 +7628,7 @@ const wsTable = (head, body, empty) => body.length ? '<div class="ws-wrap"><tabl
 async function openConsole(founder){
   if(!BACKEND_ENABLED || !profile.supabaseUserId || (!founder && !profile.ownedStudioId)) return;
   ws.founder = founder; ws.week = 0;
-  const names = founder ? ['Today','Bookings','Calendar','Studios','Customers','Reviews','Applications','Support','Announcements','Activity','Settings'] : ['Today','Bookings','Calendar','Customers','Reviews','Settings'];
+  const names = founder ? ['Today','Bookings','Calendar','Studios','Pricing','Reports','Customers','Reviews','Applications','Support','Announcements','Activity','Settings'] : ['Today','Bookings','Calendar','Pricing','Reports','Customers','Reviews','Settings'];
   wsEl('ws-side').innerHTML = names.map(n => '<button data-s="' + n + '" onclick="consoleShow(\'' + n + '\')">' + n + '</button>').join('') + '<button onclick="closeConsole()">← Exit</button>';
   wsEl('console-root').classList.add('open');
   await consoleShow('Today');
@@ -7646,7 +7649,7 @@ async function consoleShow(section){
   const box = wsEl('ws-main'), title = '<h2>' + section + '</h2>';
   box.innerHTML = title + '<p class="empty-note">Loading…</p>';
   try{
-    if(['Today','Bookings','Calendar','Customers'].includes(section)) await loadRows();
+    if(['Today','Bookings','Calendar','Customers','Reports'].includes(section)) await loadRows();
     const html = await wsViews[section]();
     if(ws.section === section){ box.innerHTML = title + html; if(section === 'Bookings') filterBookings(); }
   }catch(err){ box.innerHTML = title + '<p class="empty-note">Could not load this. ' + esc(err.message || '') + '</p>' + wsBtn('Try again', "consoleShow('" + section + "')"); }
@@ -7705,10 +7708,46 @@ const wsViews = {
     const list = await must2(sb.from('audit_log').select('*').order('id', { ascending:false }).limit(100));
     return wsTable(['When','What','Change'], list.map(a => [new Date(a.created_at).toLocaleString('en-IN'), esc(a.action), esc(a.detail)]), 'Changes to bookings and studios will appear here.');
   },
+  async Pricing(){
+    if(!ws.founder) ws.studio = profile.ownedStudioId;
+    if(!studios.some(s => s.id === ws.studio)) ws.studio = studios[0].id;
+    const s = studios.find(x => x.id === ws.studio);
+    const own = await must2(sb.from('studios').select('price_per_hour, slot_prices').eq('id', s.id).single());
+    const codes = await must2(sb.from('coupons').select('*').order('created_at', { ascending:false }));
+    const pick = ws.founder ? '<select class="auth-input" aria-label="Studio" onchange="ws.studio=this.value; consoleShow(\'Pricing\')">' + studios.map(x => '<option value="' + esc(x.id) + '"' + (x.id === s.id ? ' selected' : '') + '>' + esc(x.name) + '</option>').join('') + '</select>' : '';
+    return pick + '<h3>Price by time</h3><p class="empty-note">Leave a time blank to use the normal rate of ' + rupees(own.price_per_hour) + '.</p><div class="ws-kpis">'
+      + s.slots.map(t => '<label class="ws-card">' + esc(t) + '<input class="auth-input ws-price" type="number" min="1" max="100000" data-slot="' + esc(t) + '" value="' + esc(own.slot_prices[t] || '') + '"></label>').join('') + '</div>' + wsBtn('Save prices', 'savePrices()')
+      + '<h3>Coupon codes</h3><input class="auth-input" id="ws-code" maxlength="20" placeholder="Code, e.g. JAM10" aria-label="Coupon code"><input class="auth-input" id="ws-pct" type="number" min="1" max="50" placeholder="Percent off (1 to 50)" aria-label="Percent off"><input class="auth-input" id="ws-exp" type="date" aria-label="Expiry date (optional)">' + wsBtn('Create code', 'addCoupon()')
+      + wsTable(['Code','Off','Applies to','Expires',''], codes.map(c => [esc(c.code), c.percent + '%', esc(c.studio_id ? (studios.find(x => x.id === c.studio_id) || {}).name : 'All studios'), esc(c.expires || 'Never'), wsBtn(c.active ? 'Turn off' : 'Turn on', "toggleCoupon('" + escJs(c.id) + "'," + !c.active + ")")]), 'No codes yet.');
+  },
+  Reports(){
+    const month = ws.month || localDate(new Date()).slice(0,7);
+    const list = ws.rows.filter(r => r.booking_date.startsWith(month));
+    const sums = {};
+    list.forEach(r => { const x = sums[r.studio] || (sums[r.studio] = { n:0, cancelled:0, booked:0, paid:0 }); x.n++; if(r.status === 'cancelled') x.cancelled++; if(['confirmed','completed'].includes(r.status)){ x.booked += Number(r.price); if(r.payment_status === 'paid') x.paid += Number(r.price); } });
+    return '<input class="auth-input" type="month" aria-label="Month" value="' + esc(month) + '" onchange="ws.month=this.value; consoleShow(\'Reports\')">'
+      + wsTable(['Studio','Requests','Cancelled','Booked value','Paid'], Object.entries(sums).map(([n, x]) => [esc(n), x.n, x.cancelled, rupees(x.booked), rupees(x.paid)]), 'No bookings in this month.') + wsBtn('Download CSV', 'downloadReport()');
+  },
   Settings(){
     return '<div class="ws-card">' + (ws.founder ? 'Users, studio owner access and reports are in the classic dashboard.' : 'Listing details, photos, time slots and blocked dates are in the classic dashboard.') + '<br>' + wsBtn('Open classic dashboard', 'closeConsole()') + '</div>';
   }
 };
+function savePrices(){
+  const prices = {};
+  document.querySelectorAll('.ws-price').forEach(i => { if(i.value) prices[i.dataset.slot] = Number(i.value); });
+  wsRun(sb.from('studios').update({ slot_prices: prices }).eq('id', ws.studio).select('id').single(), 'Prices saved.');
+}
+function addCoupon(){
+  const code = wsEl('ws-code').value.trim().toUpperCase(), percent = Number(wsEl('ws-pct').value);
+  if(!/^[A-Z0-9]{3,20}$/.test(code) || !(percent >= 1 && percent <= 50)){ showToast('Use 3 to 20 letters or numbers, and 1 to 50 percent.', 'error'); return; }
+  wsRun(sb.from('coupons').insert({ code, percent, studio_id: ws.founder && !confirm('Limit this code to the selected studio?\nOK = this studio, Cancel = all studios') ? null : ws.studio, expires: wsEl('ws-exp').value || null }), 'Code created.');
+}
+function toggleCoupon(id, on){ wsRun(sb.from('coupons').update({ active:on }).eq('id', id).select('id').single(), 'Saved.'); }
+function downloadReport(){
+  const month = ws.month || localDate(new Date()).slice(0,7);
+  boards.ws = ws.rows.filter(r => r.booking_date.startsWith(month));
+  const keep = filtered; filtered = () => boards.ws; exportBoard('ws'); filtered = keep;
+}
 function wsFiltered(){ const q = (wsEl('ws-q') ? wsEl('ws-q').value : '').toLowerCase(); return ws.rows.filter(r => [r.customer, r.studio, r.booking_date, r.status, r.payment_status].join(' ').toLowerCase().includes(q)); }
 function filterBookings(){ wsEl('ws-list').innerHTML = bookingTable(wsFiltered(), 'No bookings match.'); }
 function exportWorkspace(){ boards.ws = wsFiltered(); const keep = filtered; filtered = () => boards.ws; exportBoard('ws'); filtered = keep; }
@@ -7762,8 +7801,22 @@ function addBookingOptions(d, slot){
     + '</select><div id="booking-total" style="display:flex; justify-content:space-between; font-weight:700;"></div>'
     + '<p style="color:var(--text-faint); font-size:11.5px;"><b>Cancellation:</b> free while the request is pending. Once confirmed, you can cancel or reschedule up to 12 hours before the session. Pay at the studio.</p>';
   button.before(box);
-  const total = () => { document.getElementById('booking-total').innerHTML = '<span>Total: ₹' + Number(d.price) + ' × ' + chosenHours() + ' hr</span><span>₹' + d.price * chosenHours() + '</span>'; };
-  document.getElementById('booking-hours').onchange = total; total();
+  const coupon = document.createElement('input');
+  coupon.className = 'auth-input'; coupon.id = 'booking-coupon'; coupon.maxLength = 20; coupon.placeholder = 'Coupon code (optional)'; coupon.setAttribute('aria-label', 'Coupon code');
+  document.getElementById('booking-total').before(coupon);
+  let run = 0;
+  const total = async () => {
+    const line = document.getElementById('booking-total'), mine = ++run;
+    let price = d.price * chosenHours(), problem = '';
+    if(BACKEND_ENABLED){
+      line.textContent = 'Checking price…';
+      const { data, error } = await sb.rpc('quote_booking', { p_studio: d.id, p_time: slot, p_hours: chosenHours(), p_code: coupon.value.trim() || null });
+      if(mine !== run) return;
+      if(error) problem = error.code === 'P0001' ? error.message : 'Could not check the price.'; else price = Number(data);
+    }
+    line.innerHTML = problem ? '<span style="color:var(--danger);">' + esc(problem) + '</span>' : '<span>Total for ' + chosenHours() + ' hr</span><span>₹' + price + '</span>';
+  };
+  document.getElementById('booking-hours').onchange = total; coupon.onchange = total; total();
 }
 const showConfirmation = openBookingConfirmation;
 openBookingConfirmation = function(booking){
@@ -7779,7 +7832,7 @@ openBookingConfirmation = function(booking){
 <script>
 // Makes the browser's (and phone's) Back button move between app screens and popups.
 (function(){
-  const POPUPS = ['console-root', 'info-overlay', 'switch-account-overlay'];
+  const POPUPS = ['info-overlay', 'switch-account-overlay'];
   const screen = () => { const el = document.querySelector('.screen.active'); return el ? el.id.slice(7) : ''; };
   const popup = () => { const id = POPUPS.find(id => document.getElementById(id).classList.contains('open')) || ''; return id === 'console-root' ? id + '/' + document.getElementById(id).dataset.section : id; };
   const view = () => screen() + '|' + popup();
@@ -7834,7 +7887,7 @@ openBookingConfirmation = function(booking){
   });
 
   const watcher = new MutationObserver(changed);
-  document.querySelectorAll('.screen, #console-root, #info-overlay, #switch-account-overlay')
+  document.querySelectorAll('.screen, #info-overlay, #switch-account-overlay')
     .forEach(el => watcher.observe(el, { attributes: true, attributeFilter: ['class', 'data-section'] }));
 })();
 </script>
