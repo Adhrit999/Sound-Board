@@ -7628,20 +7628,20 @@ const wsBtn = (label, call) => '<button class="ws-btn" onclick="' + call + '">' 
 const wsTable = (head, body, empty) => body.length ? '<div class="ws-wrap"><table><tr>' + head.map(x => '<th>' + x + '</th>').join('') + '</tr>' + body.map(r => '<tr>' + r.map(c => '<td>' + c + '</td>').join('') + '</tr>').join('') + '</table></div>' : '<p class="empty-note">' + empty + '</p>';
 async function openConsole(founder){
   if(!BACKEND_ENABLED || !profile.supabaseUserId || (!founder && !profile.ownedStudioId)) return;
-  ws.founder = founder; ws.week = 0;
-  const names = founder ? ['Today','Bookings','Calendar','Studios','Pricing','Reports','Customers','Reviews','Applications','Support','Announcements','Activity','Settings'] : ['Today','Bookings','Calendar','Pricing','Reports','Customers','Reviews','Settings'];
+  ws.founder = founder; ws.week = 0; ws.staff = false;
+  const names = founder ? ['Today','Bookings','Calendar','Studios','Pricing','Reports','Customers','Reviews','Applications','Support','Announcements','Activity','Team','Settings'] : ['Today','Bookings','Calendar','Pricing','Reports','Customers','Reviews','Team','Settings'];
   wsEl('ws-side').innerHTML = names.map(n => '<button data-s="' + n + '" onclick="consoleShow(\'' + n + '\')">' + n + '</button>').join('') + '<button onclick="closeConsole()">← Exit</button>';
   wsEl('console-root').classList.add('open');
   await consoleShow('Today');
 }
 function closeConsole(){ wsEl('console-root').classList.remove('open'); }
 async function loadRows(){
-  const { data, error } = await sb.rpc('dashboard_bookings', { p_studio_id: ws.founder ? null : profile.ownedStudioId });
+  const { data, error } = await sb.rpc('dashboard_bookings', { p_studio_id: ws.founder ? null : ws.staff ? ws.studio : profile.ownedStudioId });
   if(error) throw error;
   ws.rows = data;
 }
 function bookingTable(list, empty){
-  return wsTable(['Date','Time','Customer','Studio','Price','Status',''], list.map(r => [esc(r.booking_date), esc(r.time_slot), esc(r.customer), esc(r.studio), rupees(r.price), esc(r.status) + ' · ' + esc(r.payment_status), wsBtn('Open', "openBooking('" + escJs(r.id) + "')")]), empty);
+  return wsTable(['Date','Time','Customer','Studio'].concat(ws.staff ? [] : ['Price'], ['Status','']), list.map(r => [esc(r.booking_date), esc(r.time_slot), esc(r.customer), esc(r.studio)].concat(ws.staff ? [] : [rupees(r.price)], esc(r.status) + (ws.staff ? '' : ' · ' + esc(r.payment_status)), wsBtn('Open', "openBooking('" + escJs(r.id) + "')"))), empty);
 }
 async function consoleShow(section){
   ws.section = section;
@@ -7658,6 +7658,7 @@ async function consoleShow(section){
 const must2 = async q => (await must(q)).data;
 const wsViews = {
   Today(){
+    if(ws.staff) return '<h3>Needs a reply</h3>' + bookingTable(ws.rows.filter(r => r.status === 'pending'), 'Nothing waiting.') + '<h3>Today’s sessions</h3>' + bookingTable(ws.rows.filter(r => r.booking_date === localDate(new Date()) && r.status === 'confirmed'), 'No sessions today.');
     const today = localDate(new Date()), live = ws.rows.filter(r => ['confirmed','completed'].includes(r.status));
     const kpi = (k, v) => '<div class="ws-card">' + k + '<b class="big">' + v + '</b></div>';
     const waiting = ws.rows.filter(r => r.status === 'pending');
@@ -7730,6 +7731,19 @@ const wsViews = {
     return '<input class="auth-input" type="month" aria-label="Month" value="' + esc(month) + '" onchange="ws.month=this.value; consoleShow(\'Reports\')">'
       + wsTable(['Studio','Requests','Cancelled','Booked value','Paid'], Object.entries(sums).map(([n, x]) => [esc(n), x.n, x.cancelled, rupees(x.booked), rupees(x.paid)]), 'No bookings in this month.') + wsBtn('Download CSV', 'downloadReport()');
   },
+  async Team(){
+    const pick = studioPicker('Team');
+    const list = await must2(sb.rpc('list_staff', { p_studio: ws.studio }));
+    return pick + '<p class="empty-note">Staff see bookings, customer names and notes, accept or decline requests and block time. They cannot see money or edit the studio.</p>'
+      + '<input class="auth-input" id="ws-staff-email" type="email" placeholder="Their sign-in email" aria-label="Staff email">' + wsBtn('Add staff', 'addStaff()')
+      + wsTable(['Name','Email',''], list.map(m => [esc(m.name), esc(m.email), wsBtn('Remove', "removeStaff('" + escJs(m.user_id) + "')")]), 'No staff yet.');
+  },
+  async 'Block time'(){
+    const list = await must2(sb.from('studio_blocked_slots').select('*').eq('studio_id', ws.studio).gte('blocked_date', localDate(new Date())).order('blocked_date'));
+    return '<input class="auth-input" id="ws-block-date" type="date" min="' + localDate(new Date()) + '" aria-label="Date">'
+      + '<label>From (blank = whole day) <input class="auth-input" id="ws-block-from" type="time"></label><label>To <input class="auth-input" id="ws-block-to" type="time"></label>' + wsBtn('Block', 'blockTime()')
+      + wsTable(['Date','From','To',''], list.map(x => [esc(x.blocked_date), esc(x.start_time || 'All day'), esc(x.end_time || ''), wsBtn('Unblock', "unblockTime('" + escJs(x.id) + "')")]), 'Nothing blocked.');
+  },
   Settings(){
     return '<div class="ws-card">' + (ws.founder ? 'Users, studio owner access and reports are in the classic dashboard.' : 'Listing details, photos, time slots and blocked dates are in the classic dashboard.') + '<br>' + wsBtn('Open classic dashboard', 'closeConsole()') + (ws.founder ? wsBtn('Download data backup', 'downloadBackup()') : '') + '</div>';
   }
@@ -7739,6 +7753,39 @@ function savePrices(){
   document.querySelectorAll('.ws-price').forEach(i => { if(i.value) prices[i.dataset.slot] = Number(i.value); });
   wsRun(sb.from('studios').update({ slot_prices: prices }).eq('id', ws.studio).select('id').single(), 'Prices saved.');
 }
+function studioPicker(section){
+  if(!ws.founder) ws.studio = profile.ownedStudioId;
+  if(!studios.some(s => s.id === ws.studio)) ws.studio = studios[0].id;
+  return ws.founder ? '<select class="auth-input" aria-label="Studio" onchange="ws.studio=this.value; consoleShow(\'' + section + '\')">' + studios.map(x => '<option value="' + esc(x.id) + '"' + (x.id === ws.studio ? ' selected' : '') + '>' + esc(x.name) + '</option>').join('') + '</select>' : '';
+}
+function addStaff(){ wsRun(sb.rpc('add_staff', { p_studio: ws.studio, p_email: wsEl('ws-staff-email').value }), 'Staff added.'); }
+function removeStaff(id){ wsRun(sb.rpc('remove_staff', { p_studio: ws.studio, p_user: id }), 'Removed.'); }
+function blockTime(){
+  const date = wsEl('ws-block-date').value, from = wsEl('ws-block-from').value || null, to = wsEl('ws-block-to').value || null;
+  if(!date || (!from !== !to) || (from && from >= to)){ showToast('Pick a date, and either both times or neither.', 'error'); return; }
+  wsRun(sb.from('studio_blocked_slots').insert({ studio_id: ws.studio, blocked_date: date, start_time: from, end_time: to }), 'Blocked.');
+}
+function unblockTime(id){ wsRun(sb.from('studio_blocked_slots').delete().eq('id', id).select('id').single(), 'Unblocked.'); }
+async function openStaffWorkspace(studioId){
+  ws.founder = false; ws.staff = true; ws.studio = studioId; ws.week = 0;
+  wsEl('ws-side').innerHTML = ['Today','Bookings','Calendar','Block time'].map(n => '<button data-s="' + n + '" onclick="consoleShow(\'' + n + '\')">' + n + '</button>').join('') + '<button onclick="closeConsole()">← Exit</button>';
+  wsEl('console-root').classList.add('open');
+  await consoleShow('Today');
+}
+(function(){
+  const screen = wsEl('screen-settings'); let was = false;
+  new MutationObserver(async () => {
+    const on = screen.classList.contains('active');
+    if(on === was) return;
+    was = on;
+    if(!on){ if(ws.staff) closeConsole(); return; }
+    if(!BACKEND_ENABLED || !profile.supabaseUserId) return;
+    const { data } = await sb.rpc('my_staff_studios');
+    screen.querySelectorAll('.staff-entry').forEach(el => el.remove());
+    const anchor = screen.querySelector('[onclick="openStudioOwnerHub()"]');
+    (data || []).forEach(s => anchor.insertAdjacentHTML('afterend', '<div class="list-item staff-entry" role="button" tabindex="0" onclick="openStaffWorkspace(\'' + escJs(s.id) + '\')"><div class="list-icon">🎫</div><span>Staff: ' + esc(s.title) + '</span><span class="chev">›</span></div>'));
+  }).observe(screen, { attributes:true, attributeFilter:['class'] });
+})();
 function saveClosedDays(){
   const days = [...document.querySelectorAll('.ws-day:checked')].map(i => Number(i.value));
   if(days.length > 6){ showToast('A studio has to open at least one day.', 'error'); return; }
@@ -7780,9 +7827,9 @@ function openBooking(id){
   const r = ws.rows.find(x => x.id === id), act = (label, patch) => wsBtn(label, "changeBooking('" + escJs(id) + "','" + patch + "')");
   wsEl('console-root').dataset.section = 'detail';
   wsEl('ws-main').innerHTML = '<h2>Booking ' + esc(id.slice(0,8).toUpperCase()) + '</h2><div class="ws-card">'
-    + [['Customer', r.customer], ['Studio', r.studio], ['Session', r.booking_date + ' at ' + r.time_slot + ' · ' + r.hours + ' hr'], ['Customer note', r.note || 'None'], ['Price', rupees(r.price)], ['Status', r.status], ['Payment', r.payment_status]].map(([k, v]) => '<p>' + k + ': <b>' + esc(v) + '</b></p>').join('')
-    + (r.status === 'pending' ? act('Accept', 'confirmed') + act('Decline', 'declined') : '') + (r.status === 'confirmed' ? act('Cancel booking', 'cancelled') : '')
-    + (r.payment_status === 'unpaid' && ['confirmed','completed'].includes(r.status) ? act('Mark paid', 'paid') : '') + wsBtn('Back', "consoleShow('" + ws.section + "')") + '</div>';
+    + [['Customer', r.customer], ['Studio', r.studio], ['Session', r.booking_date + ' at ' + r.time_slot + ' · ' + r.hours + ' hr'], ['Customer note', r.note || 'None'], ['Status', r.status]].concat(ws.staff ? [] : [['Price', rupees(r.price)], ['Payment', r.payment_status]]).map(([k, v]) => '<p>' + k + ': <b>' + esc(v) + '</b></p>').join('')
+    + (r.status === 'pending' ? act('Accept', 'confirmed') + act('Decline', 'declined') : '') + (r.status === 'confirmed' && !ws.staff ? act('Cancel booking', 'cancelled') : '')
+    + (!ws.staff && r.payment_status === 'unpaid' && ['confirmed','completed'].includes(r.status) ? act('Mark paid', 'paid') : '') + wsBtn('Back', "consoleShow('" + ws.section + "')") + '</div>';
 }
 async function wsRun(query, done, section){
   const { error } = await query;
@@ -7796,6 +7843,7 @@ function changeBooking(id, to){
   delete wsEl('console-root').dataset.armed;
   const from = ws.rows.find(x => x.id === id).status;
   const patch = to === 'paid' ? { payment_status:'paid', paid_at:new Date().toISOString() } : { status:to };
+  if(ws.staff){ wsRun(sb.rpc('staff_decide', { p_booking:id, p_status:to }), 'Saved.', 'Bookings'); return; }
   wsRun(sb.from('bookings').update(patch).eq('id', id).eq('status', from).select('id').single(), 'Saved.');
 }
 function setVerified(id, on){ wsRun(sb.from('studios').update({ verified:on }).eq('id', id).select('id').single(), 'Saved.'); }
@@ -7892,6 +7940,45 @@ async function requestDeletion(btn){
   const { error } = await sb.from('feedback').insert({ message: 'ACCOUNT DELETION REQUEST' });
   if(error){ btn.disabled = false; showToast(error.code === 'P0001' ? error.message : 'Could not send the request.', 'error'); return; }
   btn.textContent = 'Request sent';
+}
+</script>
+<script>
+// With only a few studios, one full list beats several rows showing the same ones.
+const baseRenderHome = renderHome;
+renderHome = function(){
+  baseRenderHome();
+  const few = studios.length < 12, row = id => document.getElementById(id).closest('.section');
+  ['recommended-row','trending-row','new-studios-row'].forEach(id => row(id).style.display = few ? 'none' : '');
+  const nearby = row('nearby-row');
+  nearby.querySelector('h2').textContent = few ? 'All studios' : 'Nearby you';
+  if(few) document.getElementById('nearby-row').innerHTML = studios.map(buildHomeCard).join('');
+};
+renderHome();
+// A shared link (#studio=id) opens that studio once the person is in the app.
+(function(){
+  const wanted = new URLSearchParams(location.hash.slice(1)).get('studio');
+  if(!wanted) return;
+  let tries = 0;
+  const timer = setInterval(() => {
+    if(!document.getElementById('app-root').classList.contains('pre-auth') && studios.some(s => s.id === wanted)){ clearInterval(timer); openDetail(wanted); }
+    else if(++tries > 40) clearInterval(timer);
+  }, 250);
+})();
+// Alert me when a booked time frees up.
+const baseMarkTaken = markTakenSlots;
+markTakenSlots = async function(){
+  await baseMarkTaken();
+  const row = document.getElementById('slot-row');
+  document.getElementById('waitlist-box')?.remove();
+  const date = calendarState.selectedDate || todayMidnight(), now = new Date();
+  const booked = [...row.querySelectorAll('.slot.taken')].map(el => el.textContent).filter(t => { const [hh, mm] = t.split(':').map(Number); return new Date(date.getFullYear(), date.getMonth(), date.getDate(), hh, mm) > now; });
+  if(!booked.length || !BACKEND_ENABLED || !profile.supabaseUserId) return;
+  row.insertAdjacentHTML('afterend', '<div id="waitlist-box" style="display:flex; gap:8px; margin-top:8px;"><select class="auth-input" id="waitlist-time" aria-label="Booked time">' + booked.map(t => '<option>' + esc(t) + '</option>').join('') + '</select><button class="reset-btn" onclick="joinWaitlist()">Alert me if free</button></div>');
+};
+async function joinWaitlist(){
+  const { error } = await sb.from('waitlist').insert({ studio_id: currentDetailId, slot_date: localDate(calendarState.selectedDate || todayMidnight()), time_slot: document.getElementById('waitlist-time').value });
+  if(error && error.code !== '23505'){ showToast('Could not set the alert. You can have up to 10.', 'error'); return; }
+  showToast('We will notify you in the app if it frees up.');
 }
 </script>
 <script>
