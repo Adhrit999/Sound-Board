@@ -1542,7 +1542,7 @@
         <div class="recent-row" id="recommended-row"></div>
       </div>
 
-      <div class="section" style="margin-top:0;">
+      <div class="section" id="offers-section" style="margin-top:0;">
         <div class="section-head"><h2>Offers near you</h2><span class="see-all" onclick="openOffersModal()" role="button" tabindex="0">See all</span></div>
         <div class="offer-row">
           <div class="offer-card" onclick="openDetail('a1000000-0000-4000-8000-000000000005')" role="button" tabindex="0" aria-label="20% off Studio 21, Rehearsal"><div class="offer-pct">20% OFF</div><div class="offer-name">Studio 21 · Rehearsal</div></div>
@@ -1703,7 +1703,7 @@
           <div class="info-item"><div class="info-label">Address</div><div class="info-value" id="detail-address">—</div></div>
           <div class="info-item"><div class="info-label">Hours</div><div class="info-value" id="detail-hours">—</div></div>
           <div class="info-item"><div class="info-label">Capacity</div><div class="info-value" id="detail-capacity">—</div></div>
-          <div class="info-item"><div class="info-label">Cancellation</div><div class="info-value">Free up to 2 hours before</div></div>
+          <div class="info-item"><div class="info-label">Cancellation</div><div class="info-value">Free up to 12 hours before</div></div>
         </div>
 
         <div class="eyebrow">Equipment</div>
@@ -3161,6 +3161,7 @@
   }
   ensureSettings();
 
+  if('__VITE_SUPABASE_URL__'.startsWith('http')) document.getElementById('offers-section').style.display = 'none'; // sample offers: demo only
   const offersData = [
     { pct:'20% OFF', name:'Studio 21 · Rehearsal', studioId:'a1000000-0000-4000-8000-000000000005' },
     { pct:'₹200 OFF', name:'Cue Point · First booking', studioId:'a1000000-0000-4000-8000-000000000002' },
@@ -7533,7 +7534,7 @@ async function loadListings(){
   data.forEach(r => {
     let s = studios.find(x => x.id === r.id);
     if(!s){
-      s = Object.assign({}, studios[0], { id:r.id, rating:0, reviews:[], distanceKm:0, daysAgo:0, phone:'', hours:'', capacity:'', img:'', lat:null, lng:null, equipment:[], amenities:[], loc:clean(r.address), slots:['10:00','12:00','14:00','16:00','18:00','20:00'] });
+      s = Object.assign({}, studios[0], { id:r.id, rating:0, reviews:[], distanceKm:0, daysAgo:0, phone:'', hours:'', capacity:'', img:'', lat:null, lng:null, equipment:[], amenities:[], equip:[], chips:[], photos:[], loc:clean(r.address), slots:['10:00','12:00','14:00','16:00','18:00','20:00'] });
       studios.push(s);
     }
     Object.assign(s, { name:clean(r.title), about:clean(r.description), address:clean(r.address), price:Number(r.price),
@@ -7720,7 +7721,7 @@ const wsViews = {
     return pick + '<h3>Price by time</h3><p class="empty-note">Leave a time blank to use the normal rate of ' + rupees(own.price_per_hour) + '.</p><div class="ws-kpis">'
       + s.slots.map(t => '<label class="ws-card">' + esc(t) + '<input class="auth-input ws-price" type="number" min="1" max="100000" data-slot="' + esc(t) + '" value="' + esc(own.slot_prices[t] || '') + '"></label>').join('') + '</div>' + wsBtn('Save prices', 'savePrices()')
       + '<h3>Closed every week on</h3><div class="ws-card">' + ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'].map((day, i) => '<label style="margin-right:12px; white-space:nowrap;"><input type="checkbox" class="ws-day" value="' + i + '"' + (own.closed_days.includes(i) ? ' checked' : '') + '> ' + day + '</label>').join('') + '</div>' + wsBtn('Save closed days', 'saveClosedDays()')
-      + '<h3>Coupon codes</h3><input class="auth-input" id="ws-code" maxlength="20" placeholder="Code, e.g. JAM10" aria-label="Coupon code"><input class="auth-input" id="ws-pct" type="number" min="1" max="50" placeholder="Percent off (1 to 50)" aria-label="Percent off"><input class="auth-input" id="ws-max" type="number" min="1" placeholder="Total uses allowed (optional)" aria-label="Usage limit"><input class="auth-input" id="ws-exp" type="date" aria-label="Expiry date (optional)">' + wsBtn('Create code', 'addCoupon()')
+      + '<h3>Coupon codes</h3><input class="auth-input" id="ws-code" maxlength="20" placeholder="Code, e.g. JAM10" aria-label="Coupon code"><input class="auth-input" id="ws-pct" type="number" min="1" max="50" placeholder="Percent off (1 to 50)" aria-label="Percent off"><input class="auth-input" id="ws-max" type="number" min="1" placeholder="Total uses allowed (optional)" aria-label="Usage limit"><input class="auth-input" id="ws-exp" type="date" aria-label="Expiry date (optional)">' + (ws.founder ? '<select class="auth-input" id="ws-scope" aria-label="Where the code works"><option value="one">This studio only</option><option value="all">All studios</option></select>' : '') + '' + wsBtn('Create code', 'addCoupon()')
       + wsTable(['Code','Off','Applies to','Expires','Used',''], codes.map(c => [esc(c.code), c.percent + '%', esc(c.studio_id ? (studios.find(x => x.id === c.studio_id) || {}).name : 'All studios'), esc(c.expires || 'Never'), c.uses_count + (c.max_uses ? ' of ' + c.max_uses : ''), wsBtn(c.active ? 'Turn off' : 'Turn on', "toggleCoupon('" + escJs(c.id) + "'," + !c.active + ")")]), 'No codes yet.');
   },
   Reports(){
@@ -7812,7 +7813,7 @@ async function downloadBackup(){
 function addCoupon(){
   const code = wsEl('ws-code').value.trim().toUpperCase(), percent = Number(wsEl('ws-pct').value);
   if(!/^[A-Z0-9]{6,20}$/.test(code) || !(percent >= 1 && percent <= 50)){ showToast('Use 6 to 20 letters or numbers, and 1 to 50 percent.', 'error'); return; }
-  wsRun(sb.from('coupons').insert({ code, percent, studio_id: ws.founder && !confirm('Limit this code to the selected studio?\nOK = this studio, Cancel = all studios') ? null : ws.studio, expires: wsEl('ws-exp').value || null, max_uses: Number(wsEl('ws-max').value) || null }), 'Code created.');
+  wsRun(sb.from('coupons').insert({ code, percent, studio_id: ws.founder && wsEl('ws-scope').value === 'all' ? null : ws.studio, expires: wsEl('ws-exp').value || null, max_uses: Number(wsEl('ws-max').value) || null }), 'Code created.');
 }
 function toggleCoupon(id, on){ wsRun(sb.from('coupons').update({ active:on }).eq('id', id).select('id').single(), 'Saved.'); }
 function downloadReport(){
