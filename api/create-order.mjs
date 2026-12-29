@@ -11,10 +11,12 @@ export async function POST(request) {
   const user = await who.json();
   const { bookingId } = await request.json().catch(() => ({}));
   if (!/^[0-9a-f-]{36}$/i.test(bookingId || '')) return Response.json({ error: 'Bad booking.' }, { status: 400 });
-  const rows = await (await fetch(`${e.SUPABASE_URL}/rest/v1/bookings?id=eq.${bookingId}&user_id=eq.${user.id}&select=price,status,payment_status`, { headers: db })).json();
+  const rows = await (await fetch(`${e.SUPABASE_URL}/rest/v1/bookings?id=eq.${bookingId}&user_id=eq.${user.id}&select=price,status,payment_status,payment_order_id`, { headers: db })).json();
   const b = rows[0];
   if (!b || b.payment_status !== 'unpaid' || !['pending', 'confirmed'].includes(b.status))
     return Response.json({ error: 'This booking cannot be paid.' }, { status: 409 });
+  // Reuse the first order, so a second attempt cannot orphan a payment made on it.
+  if (b.payment_order_id) return Response.json({ keyId: e.RAZORPAY_KEY_ID, orderId: b.payment_order_id, amount: Math.round(Number(b.price) * 100) });
   const res = await fetch('https://api.razorpay.com/v1/orders', {
     method: 'POST',
     headers: { Authorization: 'Basic ' + Buffer.from(`${e.RAZORPAY_KEY_ID}:${e.RAZORPAY_KEY_SECRET}`).toString('base64'), 'Content-Type': 'application/json' },
@@ -22,6 +24,9 @@ export async function POST(request) {
   });
   const order = await res.json();
   if (!res.ok) return Response.json({ error: 'Could not start the payment.' }, { status: 502 });
-  await fetch(`${e.SUPABASE_URL}/rest/v1/bookings?id=eq.${bookingId}`, { method: 'PATCH', headers: db, body: JSON.stringify({ payment_order_id: order.id }) });
+  const saved = await fetch(`${e.SUPABASE_URL}/rest/v1/bookings?id=eq.${bookingId}&payment_order_id=is.null`, { method: 'PATCH', headers: db, body: JSON.stringify({ payment_order_id: order.id }) });
+  const rows2 = saved.ok ? await (await fetch(`${e.SUPABASE_URL}/rest/v1/bookings?id=eq.${bookingId}&select=payment_order_id`, { headers: db })).json() : [];
+  if (!rows2[0]?.payment_order_id) return Response.json({ error: 'Could not start the payment.' }, { status: 502 });
+  order.id = rows2[0].payment_order_id;
   return Response.json({ keyId: e.RAZORPAY_KEY_ID, orderId: order.id, amount: order.amount });
 }

@@ -13,7 +13,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600&display=swap" rel="stylesheet">
 <script src="https://accounts.google.com/gsi/client" async defer></script>
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.min.js"></script>
 <style>
   :root{
     --bg:#14120F;
@@ -4725,12 +4725,13 @@
     b.timeline.push({ label: 'Booking cancelled', at: new Date().toISOString() });
     saveProfile();
     updateStats();
-    showToast('Booking cancelled.');
+    if(!BACKEND_ENABLED || !profile.supabaseUserId) showToast('Booking cancelled.');
     renderBookingHistory(); // refresh the list in place, keeping search/filter state
 
     if(BACKEND_ENABLED && profile.supabaseUserId){
       try {
-        await must(sb.from('bookings').update({ status: 'cancelled' }).eq('id', id).eq('user_id', profile.supabaseUserId));
+        await must(sb.from('bookings').update({ status: 'cancelled' }).eq('id', id).eq('user_id', profile.supabaseUserId).select('id').single());
+        showToast('Booking cancelled.');
       } catch(err){ showToast(err && err.code === 'P0001' ? err.message : 'Cancellation did not reach the studio. Please try again.', 'error'); b.status = previousStatus; b.timeline.pop(); saveProfile(); updateStats(); renderBookingHistory(); }
     }
   }
@@ -4742,7 +4743,7 @@
     if(!b) return;
     const dateStr = new Date(b.date).toLocaleDateString('en-IN', { day:'numeric', month:'short' });
     const body = ''
-      + '<div style="font-size:12.5px; color:var(--text-dim); margin-bottom:16px; line-height:1.6;">Cancel your booking at <b>' + b.studioName + '</b> on ' + dateStr + ' · ' + b.slot + '?</div>'
+      + '<div style="font-size:12.5px; color:var(--text-dim); margin-bottom:16px; line-height:1.6;">Cancel your booking at <b>' + b.studioName + '</b> on ' + dateStr + ' · ' + esc(b.slot) + '?</div>'
       + '<button class="apply-btn" style="width:100%; background:var(--danger); color:#fff;" onclick="cancelBooking(\'' + id + '\')">Yes, Cancel Booking</button>'
       + '<button class="reset-btn" style="width:100%; margin-top:10px;" onclick="renderBookingHistory();">Never Mind</button>';
     openInfoModal('Cancel Booking?', body);
@@ -4759,8 +4760,8 @@
     const slotChips = d.slots.map(slot =>
       '<div class="chip-opt' + (slot === b.slot ? ' on' : '') + '" data-slot="' + slot + '" onclick="document.querySelectorAll(\'#reschedule-slots .chip-opt\').forEach(c=>c.classList.remove(\'on\')); this.classList.add(\'on\');">' + slot + '</div>'
     ).join('');
-    const dateVal = new Date(b.date).toISOString().slice(0, 10);
-    const todayVal = todayMidnight().toISOString().slice(0, 10);
+    const dateVal = localDate(new Date(b.date));
+    const todayVal = localDate(todayMidnight());
 
     const body = ''
       + '<div style="font-size:12px; color:var(--text-faint); margin-bottom:14px; line-height:1.5;">Pick a new date and time for your session at <b>' + b.studioName + '</b>. The studio will need to confirm the new slot.</div>'
@@ -4924,6 +4925,7 @@
   }
 
   function emailSignIn(){
+    if(BACKEND_ENABLED) return; // no password accounts on the live site
     const emailVal = document.getElementById('auth-email').value.trim();
     const passwordVal = document.getElementById('auth-password').value.trim();
     const errorEl = document.getElementById('auth-error');
@@ -5855,11 +5857,11 @@
       const verifiedBadge = s.verified
         ? '<span class="role-badge role-founder">Verified</span>'
         : '<span class="role-badge role-user">Unverified</span>';
-      const ownerLine = s.owner_email ? 'Owner: ' + s.owner_email : 'Owner: unassigned';
-      const titleEsc = s.title.replace(/'/g, "\\'");
+      const ownerLine = s.owner_email ? 'Owner: ' + esc(s.owner_email) : 'Owner: unassigned';
+      const titleEsc = escJs(s.title);
       return '<div class="user-row">'
-        + '<div class="ur-top"><div><div class="ur-email">#' + (i + 1) + ' ' + s.title + '</div>'
-        + '<div class="ur-meta">' + (s.address || 'No address') + ' · ' + s.bookings_count + ' bookings</div>'
+        + '<div class="ur-top"><div><div class="ur-email">#' + (i + 1) + ' ' + esc(s.title) + '</div>'
+        + '<div class="ur-meta">' + esc(s.address || 'No address') + ' · ' + s.bookings_count + ' bookings</div>'
         + '<div class="ur-meta">' + ownerLine + '</div></div>'
         + verifiedBadge + '</div>'
         + '<div class="ur-role-actions">'
@@ -6166,7 +6168,7 @@
     if(!pending.length){ container.innerHTML = '<div class="empty-note">Nothing waiting on review — every studio is verified.</div>'; return; }
     container.innerHTML = pending.map(s => ''
       + '<div class="user-row"><div class="ur-top">'
-      + '<div><div class="ur-email">' + s.title + '</div><div class="ur-meta">' + (s.address || 'No address') + '</div></div>'
+      + '<div><div class="ur-email">' + esc(s.title) + '</div><div class="ur-meta">' + esc(s.address || 'No address') + '</div></div>'
       + '<span class="cancel-link" style="color:var(--teal);" onclick="verifyStudioFromQueue(\'' + s.id + '\')">Verify</span>'
       + '</div></div>'
     ).join('');
@@ -6210,63 +6212,54 @@
     const container = document.getElementById('fd-analytics-top-studios');
     container.innerHTML = topStudios.length
       ? topStudios.map((st, i) => '<div class="user-row"><div class="ur-top">'
-        + '<div><div class="ur-email">#' + (i + 1) + ' ' + st.title + '</div><div class="ur-meta">' + st.bookings_count + ' bookings</div></div>'
+        + '<div><div class="ur-email">#' + (i + 1) + ' ' + esc(st.title) + '</div><div class="ur-meta">' + st.bookings_count + ' bookings</div></div>'
         + '</div></div>').join('')
       : '<div class="empty-note">No studio data yet.</div>';
   }
 
   // ---- FOUNDER: Revenue (same GMV figures as Overview, presented as
   // its own destination, plus an estimated per-studio breakdown) ----
-  function loadFounderRevenueSection(){
+  async function loadFounderRevenueSection(){
     if(!fdStatsCache) return;
     document.getElementById('fd-rev-lifetime').textContent = '₹' + Math.round(fdStatsCache.gmvLifetime).toLocaleString('en-IN');
     document.getElementById('fd-rev-30d').textContent = '₹' + Math.round(fdStatsCache.gmv30d).toLocaleString('en-IN');
-
-    const avgPrice = studios.length ? studios.reduce((sum, s) => sum + s.price, 0) / studios.length : 0;
-    const topEarning = [...fdStudiosCache]
-      .map(s => ({ ...s, estRevenue: s.bookings_count * avgPrice }))
-      .sort((a, b) => b.estRevenue - a.estRevenue)
-      .slice(0, 6);
-    const container = document.getElementById('fd-rev-top-studios');
-    container.innerHTML = topEarning.length
-      ? topEarning.map((st, i) => '<div class="user-row"><div class="ur-top">'
-        + '<div><div class="ur-email">#' + (i + 1) + ' ' + st.title + '</div><div class="ur-meta">' + st.bookings_count + ' bookings</div></div>'
-        + '<div class="ur-email" style="color:var(--teal);">₹' + Math.round(st.estRevenue).toLocaleString('en-IN') + '</div>'
-        + '</div></div>').join('')
-      : '<div class="empty-note">No studio data yet.</div>';
+    const box = document.getElementById('fd-rev-top-studios');
+    if(!BACKEND_ENABLED){ box.innerHTML = '<div class="empty-note">No studio data yet.</div>'; return; }
+    const { data } = await sb.rpc('dashboard_bookings', { p_studio_id: null });
+    const totals = {};
+    (data || []).filter(r => ['confirmed','completed'].includes(r.status)).forEach(r => { totals[r.studio] = (totals[r.studio] || 0) + Number(r.price); });
+    box.innerHTML = Object.entries(totals).sort((a, b) => b[1] - a[1]).slice(0, 6).map(([name, sum], i) => '<div class="user-row"><div class="ur-top"><div class="ur-email">#' + (i + 1) + ' ' + esc(name) + '</div><div class="ur-email" style="color:var(--teal);">₹' + Math.round(sum).toLocaleString('en-IN') + '</div></div></div>').join('') || '<div class="empty-note">No booked revenue yet.</div>';
   }
 
   // ---- FOUNDER: Activity Log — built from studios + bookings already
   // loaded (a real audit-log table on the backend would replace this
   // with genuine chronological events) ----
-  function loadFounderActivitySection(){
-    const container = document.getElementById('fd-activity-list');
-    const rand = fdSeededRandom('founder-activity-demo');
-    const verbs = ['New booking at', 'Profile updated for', 'New review on', 'Availability changed for'];
-    const rows = fdStudiosCache.slice(0, 10).map(s => ({
-      text: verbs[Math.floor(rand() * verbs.length)] + ' ' + s.title,
-      when: Math.floor(rand() * 46) + 1
-    }));
-    container.innerHTML = rows.length
-      ? rows.map(r => '<div class="user-row"><div class="ur-top">'
-        + '<div><div class="ur-email">' + esc(r.text) + '</div><div class="ur-meta">' + r.when + 'h ago</div></div>'
-        + '</div></div>').join('')
-      : '<div class="empty-note">No recent activity.</div>';
+  async function loadFounderActivitySection(){
+    const box = document.getElementById('fd-activity-list');
+    const { data } = BACKEND_ENABLED ? await sb.rpc('dashboard_bookings', { p_studio_id: null }) : { data: [] };
+    box.innerHTML = (data || []).slice(0, 20).map(r => '<div class="user-row"><div class="ur-top"><div><div class="ur-email">' + esc(r.customer) + ' · ' + esc(r.studio) + '</div><div class="ur-meta">Session ' + esc(r.booking_date) + ' ' + esc(r.time_slot) + ' · ' + esc(r.status) + '</div></div></div></div>').join('') || '<div class="empty-note">No bookings yet.</div>';
   }
 
   // ---- FOUNDER: Reports — pure client-side CSV export from whatever's
   // already loaded, no backend involved ----
-  function exportFounderReport(kind){
+  async function exportFounderReport(kind){
     let rows, filename;
     if(kind === 'studios'){
       rows = [['Name','Address','Verified','Status','Bookings'], ...fdStudiosCache.map(s => [s.title, s.address || '', s.verified ? 'Yes' : 'No', s.status || '', s.bookings_count])];
       filename = 'soundboard-studios.csv';
     } else {
-      const rand = fdSeededRandom('founder-users-export-demo');
-      rows = [['Email','Role','Joined'], ...(fdStudiosCache.length ? fdStudiosCache.map((s, i) => ['user' + i + '@example.com', 'user', new Date(Date.now() - Math.floor(rand()*9e9)).toISOString().slice(0,10)]) : [])];
+      if(!BACKEND_ENABLED){ showToast('Sign in to export users.', 'error'); return; }
+      const users = [];
+      for(let offset = 0; ; offset += 500){
+        const { data, error } = await sb.rpc('admin_list_users', { p_limit: 500, p_offset: offset });
+        if(error){ showToast('Could not export: ' + error.message, 'error'); return; }
+        users.push(...data);
+        if(data.length < 500) break;
+      }
+      rows = [['Email','Name','Role','Joined'], ...users.map(u => [u.email, u.full_name || '', u.role, String(u.created_at || '').slice(0,10)])];
       filename = 'soundboard-users.csv';
     }
-    const csv = rows.map(r => r.map(cell => '"' + String(cell).replace(/"/g, '""') + '"').join(',')).join('\n');
+    const csv = rows.map(r => r.map(cell => '"' + String(cell).replace(/^[=+\-@]/, "'$&").replace(/"/g, '""') + '"').join(',')).join('\n');
     const blob = new Blob([csv], { type: 'text/csv' });
     const a = document.createElement('a');
     a.href = URL.createObjectURL(blob);
@@ -6584,7 +6577,7 @@
       const dateStr = new Date(r.date).toLocaleDateString('en-IN', { day:'numeric', month:'short' });
       return '<div class="booking-row" data-request-id="' + r.id + '" style="flex-direction:column; align-items:stretch; gap:8px;">'
         + '<div style="display:flex; justify-content:space-between;">'
-        + '<div><div class="b-name">' + esc(r.customer) + '</div><div class="b-meta">' + dateStr + ' · ' + r.slot + '</div></div>'
+        + '<div><div class="b-name">' + esc(r.customer) + '</div><div class="b-meta">' + dateStr + ' · ' + esc(r.slot) + '</div></div>'
         + '<div class="b-price">₹' + r.price + '</div>'
         + '</div>'
         + '<div style="display:flex; gap:14px;">'
@@ -6620,7 +6613,7 @@
 
     if(BACKEND_ENABLED){
       try {
-        await must(sb.from('bookings').update({ status: newStatus }).eq('id', id));
+        await must(sb.from('bookings').update({ status: newStatus }).eq('id', id).eq('status', 'pending').select('id').single());
       } catch(err){
         showToast('Could not update the booking: ' + ((err && err.message) || 'reloading.'), 'error');
         loadPendingRequests(); // roll back the optimistic removal
@@ -6681,7 +6674,7 @@
         const dateStr = new Date(b.date).toLocaleDateString('en-IN', { day:'numeric', month:'short' });
         const statusColor = b.status === 'cancelled' ? 'var(--danger)' : b.status === 'completed' ? 'var(--text-faint)' : 'var(--teal)';
         return '<div class="booking-row"><div><div class="b-name">' + esc(b.customer) + '</div>'
-          + '<div class="b-meta">' + dateStr + ' · ' + b.slot + ' · <span style="color:' + statusColor + ';">' + (b.status || 'confirmed') + '</span></div></div>'
+          + '<div class="b-meta">' + dateStr + ' · ' + esc(b.slot) + ' · <span style="color:' + statusColor + ';">' + (b.status || 'confirmed') + '</span></div></div>'
           + '<div class="b-price">₹' + b.price + '</div></div>';
       }).join('')
       : '<div class="empty-note">No bookings match.</div>';
@@ -6796,7 +6789,7 @@
       return d.getFullYear() === year && d.getMonth() === month && d.getDate() === day;
     });
     document.getElementById('sd-cal-day-bookings').innerHTML = rows.length
-      ? rows.map(b => '<div class="booking-row"><div><div class="b-name">' + esc(b.customer) + '</div><div class="b-meta">' + b.slot + '</div></div><div class="b-price">₹' + b.price + '</div></div>').join('')
+      ? rows.map(b => '<div class="booking-row"><div><div class="b-name">' + esc(b.customer) + '</div><div class="b-meta">' + esc(b.slot) + '</div></div><div class="b-price">₹' + b.price + '</div></div>').join('')
       : '<div class="empty-note">No bookings this day.</div>';
   }
 
@@ -6894,6 +6887,7 @@
       + '<div class="filter-block"><div class="filter-label">Title</div><input id="owner-edit-title" class="auth-input" style="max-width:none; margin-bottom:0;" value="' + s.name.replace(/"/g, '&quot;') + '"></div>'
       + '<div class="filter-block"><div class="filter-label">Description</div><textarea id="owner-edit-about" class="auth-input" style="max-width:none; margin-bottom:0; min-height:70px; resize:vertical; font-family:\'Inter\',sans-serif;">' + s.about.replace(/</g, '&lt;') + '</textarea></div>'
       + '<div class="filter-block"><div class="filter-label">Price per hour (₹)</div><input id="owner-edit-price" type="number" class="auth-input" style="max-width:none; margin-bottom:0;" value="' + s.price + '"></div>'
+      + '<div class="filter-block"><div class="filter-label">Time slots</div><input id="owner-edit-slots" class="auth-input" style="max-width:none;" value="' + esc((s.slots || []).join(', ')) + '"></div>'
       + '<div class="filter-block"><div class="filter-label">Address</div><input id="owner-edit-address" class="auth-input" style="max-width:none; margin-bottom:0;" value="' + (s.address || '').replace(/"/g, '&quot;') + '"></div>'
       + '<div class="filter-block"><div class="filter-label">Phone</div><input id="owner-edit-phone" class="auth-input" style="max-width:none; margin-bottom:0;" value="' + (s.phone || '').replace(/"/g, '&quot;') + '"></div>'
       + '<div class="filter-block"><div class="filter-label">Hours</div><input id="owner-edit-hours" class="auth-input" style="max-width:none; margin-bottom:0;" value="' + (s.hours || '').replace(/"/g, '&quot;') + '"></div>'
@@ -6952,18 +6946,22 @@
       genres: [...document.querySelectorAll('#owner-edit-genres .chip-opt.on')].map(c => c.dataset.val)
     };
 
-    Object.assign(s, patch); // reflect immediately across the app (search, cards, detail)
+    const slotBox = document.getElementById('owner-edit-slots');
+    const slots = slotBox ? [...new Set(slotBox.value.split(',').map(x => x.trim()).filter(Boolean))].sort() : s.slots;
+    if(!slots.length || slots.some(x => !/^([01]\d|2[0-3]):[0-5]\d$/.test(x))){ showToast('Write time slots like 10:00, 14:00', 'error'); return; }
+    patch.slots = slots;
+    if(!BACKEND_ENABLED) Object.assign(s, patch);
 
     if(BACKEND_ENABLED){
       try {
         await must(sb.from('studios').update({
           title: patch.name, description: patch.about, price_per_hour: patch.price,
           address: patch.address, services: patch.services, genres: patch.genres,
-        }).eq('id', s.id));
+          phone: patch.phone, hours: patch.hours, capacity: patch.capacity, slots: patch.slots,
+        }).eq('id', s.id).select('id').single());
+        Object.assign(s, patch); cardCache.clear();
       } catch(err){
-        showToast('Saved locally, but the backend update failed — check your Supabase config.', 'error');
-        closeInfoModal();
-        render();
+        showToast('Could not save the listing. Please try again.', 'error');
         return;
       }
     }
@@ -7199,7 +7197,7 @@
       return '<div class="booking-row" style="flex-direction:column; align-items:stretch; gap:8px;">'
         + reviewForm(b) + payButton(b)
         + '<div style="display:flex; justify-content:space-between; align-items:flex-start; cursor:pointer;" onclick="openBookingDetail(\'' + b.id + '\')">'
-        + '<div><div class="b-name">' + b.studioName + '</div><div class="b-meta">' + dateStr + ' · ' + b.slot + '</div>'
+        + '<div><div class="b-name">' + b.studioName + '</div><div class="b-meta">' + dateStr + ' · ' + esc(b.slot) + '</div>'
         + (b.note ? '<div style="font-size:11px; color:var(--text-faint); margin-top:3px; font-style:italic;">📝 ' + esc(b.note.slice(0, 60)) + (b.note.length > 60 ? '…' : '') + '</div>' : '')
         + '<div style="font-size:10px; color:var(--text-faint); font-family:\'JetBrains Mono\',monospace; margin-top:3px;">' + b.id + '</div></div>'
         + '<div style="text-align:right;"><div class="b-price">₹' + b.price + '/hr</div>'
@@ -7255,7 +7253,7 @@
     const body = ''
       + '<div style="border-bottom:1px solid var(--border); padding-bottom:16px; margin-bottom:16px;">'
       + '<div class="b-name" style="font-size:16px;">' + b.studioName + '</div>'
-      + '<div class="b-meta" style="margin-top:4px;">' + dateStr + ' · ' + b.slot + '</div>'
+      + '<div class="b-meta" style="margin-top:4px;">' + dateStr + ' · ' + esc(b.slot) + '</div>'
       + '<div style="display:flex; justify-content:space-between; align-items:center; margin-top:12px;">'
       + '<div class="b-price">₹' + b.price + '/hr</div>'
       + '<div style="font-size:11px; font-weight:600; color:' + statusColor + ';">' + statusLabel + '</div>'
@@ -7525,12 +7523,14 @@ async function loadListings(){
   data.forEach(r => {
     let s = studios.find(x => x.id === r.id);
     if(!s){
-      s = Object.assign({}, studios[0], { id:r.id, rating:0, reviews:[], distanceKm:0, daysAgo:0, phone:'', hours:'', capacity:'', img:'' });
+      s = Object.assign({}, studios[0], { id:r.id, rating:0, reviews:[], distanceKm:0, daysAgo:0, phone:'', hours:'', capacity:'', img:'', lat:null, lng:null, equipment:[], amenities:[], loc:clean(r.address), slots:['10:00','12:00','14:00','16:00','18:00','20:00'] });
       studios.push(s);
     }
     Object.assign(s, { name:clean(r.title), about:clean(r.description), address:clean(r.address), price:Number(r.price),
       services:(r.services || []).map(clean), genres:(r.genres || []).map(clean), verified:r.verified, cover:r.cover });
     if(r.lat != null){ s.lat = r.lat; s.lng = r.lng; }
+    ['phone','hours','capacity'].forEach(k => { if(r[k]) s[k] = clean(r[k]); });
+    if(r.slots && r.slots.length) s.slots = r.slots.filter(x => /^\d\d:\d\d$/.test(x));
   });
   cardCache.clear(); render(); renderHome();
 }
@@ -7574,10 +7574,11 @@ async function loadApplications(){
       + '<button class="reset-btn" onclick="decide(\'' + escJs(a.id) + '\', \'' + escJs(email) + '\', true)">Approve</button><button class="reset-btn" onclick="decide(\'' + escJs(a.id) + '\', \'\', false)">Reject</button></div>'; }).join('') + '</div>' : '';
 }
 async function decide(id, email, ok){
-  if(ok){ const r = await sb.rpc('admin_add_to_whitelist', { p_email:email }); if(r.error){ showToast(r.error.message, 'error'); return; } }
-  const { error } = await sb.from('studio_applications').update({ status: ok ? 'approved' : 'rejected' }).eq('id', id);
+  if(ok){ const r = await sb.rpc('admin_approve_application', { p_id:id }); if(r.error){ showToast(r.error.message, 'error'); return; }
+    showToast('Approved. The studio is a draft until you verify it.'); await loadListings(); loadFounderStudiosSection(); loadApplications(); return; }
+  const { error } = await sb.from('studio_applications').update({ status: 'rejected' }).eq('id', id);
   if(error){ showToast(error.message, 'error'); return; }
-  showToast(ok ? 'Approved and added to the owner whitelist.' : 'Rejected.'); loadApplications();
+  showToast('Rejected.'); loadApplications();
 }
 (function(){
   const screen = document.getElementById('screen-founder-dashboard'); let was = false;
@@ -7585,6 +7586,12 @@ async function decide(id, email, ok){
     .observe(screen, { attributes:true, attributeFilter:['class'] });
 })();
 if('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
+</script>
+<script>
+// The email form never checked a password, so the live site offers Google sign-in only.
+if(BACKEND_ENABLED){
+  document.querySelectorAll('#continue-email-btn, #continue-email-btn ~ .auth-switch, #auth-welcome-view .auth-divider, .auth-card .auth-divider').forEach(el => el.style.display = 'none');
+}
 </script>
 <script>
 // Makes the browser's (and phone's) Back button move between app screens and popups.
