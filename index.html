@@ -7620,14 +7620,20 @@ if(BACKEND_ENABLED){
 .ws-side{border-right:1px solid var(--border);padding:16px 10px;overflow:auto;display:flex;flex-direction:column;gap:4px}
 .ws-side button{font:inherit;font-size:13px;text-align:left;background:none;border:0;color:var(--text-dim);padding:10px 12px;border-radius:10px;cursor:pointer;white-space:nowrap}
 .ws-side button.on{background:var(--surface-3);color:var(--text);font-weight:600}
-.ws-main{overflow:auto;padding:20px}.ws-main h2{margin:0 0 14px}
+.ws-main{overflow:auto;padding:28px}
+.ws-brand{display:flex;align-items:center;gap:10px;padding:4px 12px 8px}.ws-side h4{margin:16px 12px 4px;font-size:10.5px;letter-spacing:.12em;text-transform:uppercase;color:var(--text-faint)}
+.ws-side .ws-exit{margin-top:auto;position:sticky;bottom:-16px;background:var(--bg,#14110f);border-top:1px solid var(--border);border-radius:0;padding:14px 12px}
+.ws-sec{max-width:760px;display:flex;flex-direction:column;align-items:flex-start;gap:14px;padding:22px;margin-bottom:28px;border:1px solid var(--border);border-radius:14px;background:var(--surface)}
+.ws-sec>*{margin:0}.ws-sec>.auth-input,.ws-sec>.ws-kpis,.ws-sec>.ws-wrap,.ws-sec>.ws-card,.ws-sec>label{width:100%;box-sizing:border-box}.ws-sec .auth-input{margin:0}
+.ws-sec .empty-note{padding:0;text-align:left}.ws-sec label.ws-card{display:flex;flex-direction:column;gap:8px}
+.vu:has(+ .brand-name){height:18px}.vu + .brand-name{font-family:'Space Grotesk',sans-serif;font-size:16px;font-weight:700}.ws-main h2{margin:0 0 14px}
 .ws-main table{width:100%;border-collapse:collapse;font-size:12.5px}.ws-main th,.ws-main td{text-align:left;padding:10px 8px;border-bottom:1px solid var(--border)}
 .ws-wrap{overflow-x:auto;border:1px solid var(--border);border-radius:12px;padding:4px 10px;margin-bottom:14px}
 .ws-btn{font:inherit;font-size:12px;border:1px solid var(--border);background:var(--surface);color:var(--text);border-radius:8px;padding:7px 11px;cursor:pointer;margin:2px}
 .ws-kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-bottom:16px}
 .ws-card{border:1px solid var(--border);border-radius:12px;padding:12px;background:var(--surface);font-size:12.5px}.ws-card b.big{display:block;font-size:22px}
 .ws-cal{display:grid;grid-template-columns:repeat(7,minmax(105px,1fr));gap:6px;overflow-x:auto}
-@media(max-width:800px){#console-root.open{grid-template-columns:1fr;grid-template-rows:minmax(0,1fr) auto}.ws-side{order:2;flex-direction:row;border-right:0;border-top:1px solid var(--border);padding:8px 8px calc(8px + env(safe-area-inset-bottom))}.ws-main{padding:16px}}
+@media(max-width:800px){#console-root.open{grid-template-columns:1fr;grid-template-rows:minmax(0,1fr) auto}.ws-side h4,.ws-brand{display:none}.ws-side .ws-exit{position:static;margin:0;border:0}.ws-side{order:2;flex-direction:row;border-right:0;border-top:1px solid var(--border);padding:8px 8px calc(8px + env(safe-area-inset-bottom))}.ws-main{padding:16px}}
 </style>
 <div id="console-root" role="dialog" aria-label="Workspace"><nav class="ws-side" id="ws-side"></nav><main class="ws-main" id="ws-main"></main></div>
 <script>
@@ -7641,7 +7647,10 @@ async function openConsole(founder){
   if(!BACKEND_ENABLED || !profile.supabaseUserId || (!founder && !profile.ownedStudioId)) return;
   ws.founder = founder; ws.week = 0; ws.staff = false;
   const names = founder ? ['Today','Bookings','Calendar','Studios','Pricing','Reports','Customers','Reviews','Applications','Support','Announcements','Activity','Team','Settings'] : ['Today','Bookings','Calendar','Pricing','Reports','Customers','Reviews','Team','Settings'];
-  wsEl('ws-side').innerHTML = names.map(n => '<button data-s="' + n + '" onclick="consoleShow(\'' + n + '\')">' + n + '</button>').join('') + '<button onclick="closeConsole()">← Exit</button>';
+  const groups = [['Operations', ['Today','Bookings','Calendar']], ['Management', ['Studios','Pricing','Team','Applications']], ['Insights', ['Customers','Reports','Reviews','Support','Announcements','Activity']], ['System', ['Settings']]];
+  wsEl('ws-side').innerHTML = '<div class="ws-brand"><div class="vu on"><span></span><span></span><span></span><span></span></div><span class="brand-name">Sound Board</span></div>'
+    + groups.map(([title, list]) => '<h4>' + title + '</h4>' + list.filter(n => names.includes(n)).map(n => '<button data-s="' + n + '" onclick="consoleShow(\'' + n + '\')">' + (n === 'Pricing' ? 'Pricing & Coupons' : n) + '</button>').join('')).join('')
+    + '<button class="ws-exit" onclick="closeConsole()">← Exit Workspace</button>';
   wsEl('console-root').classList.add('open');
   await consoleShow('Today');
 }
@@ -7655,6 +7664,8 @@ function bookingTable(list, empty){
   return wsTable(['Date','Time','Customer','Studio'].concat(ws.staff ? [] : ['Price'], ['Status','']), list.map(r => [esc(r.booking_date), esc(r.time_slot), esc(r.customer), esc(r.studio)].concat(ws.staff ? [] : [rupees(r.price)], esc(r.status) + (ws.staff ? '' : ' · ' + esc(r.payment_status)), wsBtn('Open', "openBooking('" + escJs(r.id) + "')"))), empty);
 }
 async function consoleShow(section){
+  const turn = ws.turn = (ws.turn || 0) + 1; // only the newest request may draw
+  wsEl('ws-main').scrollTop = 0;
   ws.section = section;
   wsEl('console-root').dataset.section = section;
   document.querySelectorAll('#ws-side button').forEach(b => b.classList.toggle('on', b.dataset.s === section));
@@ -7663,8 +7674,17 @@ async function consoleShow(section){
   try{
     if(['Today','Bookings','Calendar','Customers','Reports'].includes(section)) await loadRows();
     const html = await wsViews[section]();
-    if(ws.section === section){ box.innerHTML = title + html; if(section === 'Bookings') filterBookings(); }
-  }catch(err){ box.innerHTML = title + '<p class="empty-note">Could not load this. ' + esc(err.message || '') + '</p>' + wsBtn('Try again', "consoleShow('" + section + "')"); }
+    if(ws.turn === turn){ box.innerHTML = title + html; wsCards(box); if(section === 'Bookings') filterBookings(); }
+  }catch(err){ if(ws.turn === turn) box.innerHTML = title + '<p class="empty-note">Could not load this. ' + esc(err.message || '') + '</p>' + wsBtn('Try again', "consoleShow('" + section + "')"); }
+}
+// Forms sit in padded cards, one per heading, instead of stretching across the screen.
+function wsCards(box){
+  if(!['Pricing','Team','Settings','Announcements','Block time'].includes(ws.section)) return;
+  let card = null;
+  [...box.children].slice(1).forEach(el => {
+    if(!card || el.tagName === 'H3'){ card = document.createElement('section'); card.className = 'ws-sec'; box.insertBefore(card, el); }
+    card.append(el);
+  });
 }
 const must2 = async q => (await must(q)).data;
 const wsViews = {
@@ -7888,9 +7908,12 @@ function addBookingOptions(d, slot){
   const coupon = document.createElement('input');
   coupon.className = 'auth-input'; coupon.id = 'booking-coupon'; coupon.maxLength = 20; coupon.placeholder = 'Coupon code (optional)'; coupon.setAttribute('aria-label', 'Coupon code');
   document.getElementById('booking-total').before(coupon);
+  const note = document.createElement('div'); note.setAttribute('role', 'status');
+  coupon.after(note);
   let run = 0;
   const total = async () => {
     const line = document.getElementById('booking-total'), mine = ++run;
+    note.innerHTML = '';
     let price = d.price * chosenHours(), problem = '';
     if(BACKEND_ENABLED){
       line.textContent = 'Checking price…';
@@ -7902,6 +7925,15 @@ function addBookingOptions(d, slot){
       button.disabled = !!(busy.data && busy.data.length);
       if(button.disabled){ line.innerHTML = '<span style="color:var(--danger);">Part of that time is taken. Choose fewer hours or another slot.</span>'; return; }
       if(error) problem = error.code === 'P0001' ? error.message : 'Could not check the price.'; else price = Number(data);
+    }
+    const code = coupon.value.trim().toUpperCase();
+    if(code && BACKEND_ENABLED && !problem){
+      const full = await sb.rpc('quote_booking', { p_studio: d.id, p_time: slot, p_hours: chosenHours(), p_code: null });
+      if(mine !== run) return;
+      const saved = Number(full.data) - price;
+      note.innerHTML = '<div style="display:flex; justify-content:space-between; gap:8px; align-items:center; margin:8px 0; padding:8px 12px; border-radius:999px; border:1px solid var(--teal); color:var(--teal);"><span>✓ Coupon ' + esc(code) + ' applied'
+        + (saved > 0 ? ' — ' + Math.round(saved / Number(full.data) * 100) + '% off (saved ₹' + saved + ')' : '') + '</span><button type="button" class="ws-btn">Remove</button></div>';
+      note.querySelector('button').onclick = () => { coupon.value = ''; total(); };
     }
     line.innerHTML = problem ? '<span style="color:var(--danger);">' + esc(problem) + '</span>' : '<span>Total for ' + chosenHours() + ' hr</span><span>₹' + price + '</span>';
   };
