@@ -24,6 +24,11 @@ const REQUIRED_VARS = ['VITE_SUPABASE_URL', 'VITE_SUPABASE_ANON_KEY', 'VITE_GOOG
 
 let html = fs.readFileSync(SRC, 'utf8');
 
+// Stop the deployment if any script in the page or the API has a syntax error,
+// so a broken upload never replaces the working site.
+for (const m of html.matchAll(/<script>([\s\S]*?)<\/script>/g)) new Function(m[1]);
+for (const f of fs.readdirSync(path.join(__dirname, 'api'))) require('child_process').execFileSync(process.execPath, ['--check', path.join(__dirname, 'api', f)]);
+
 let missing = [];
 for (const key of REQUIRED_VARS) {
   const value = process.env[key];
