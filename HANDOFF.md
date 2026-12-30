@@ -170,3 +170,11 @@ Opening hours per weekday, staff accounts with limited access (design the permis
 - Founder and studio workspace Calendar: week agenda and month grid (front end only, no SQL). Tested with sample rows at 390, 820 and 1366 px.
 - Not changed: classic studio dashboard calendar, wider spacing pass.
 - Open: spacing pass, personal coupons in chat, unpaid-booking reminder, series pricing, founder email role.
+
+## 30 December 2026: full-screen chat, profiles off, sessions (stage 4 started)
+- `phase39_chat_header_sessions.sql` is applied: `chat_header()`, `claim_session()`, `session_current()`; execute revoked on `public_profile` and `search_members`.
+- Owner decision: no member profiles until the community phase. Studios see a customer's verified status and attended/cancelled counts in chat and on the booking.
+- Latest login wins: checked every 15 s by the app. This is not enforced by database policies yet, so it is not a security boundary.
+- Chat tested with stubbed data at 390 and 1366 px. Not tested signed in.
+- Stage 3 still open: personal coupons in chat, unpaid-booking reminder, series cancellation pricing, founder email role, wider spacing pass, signed-in testing.
+- Stage 4 still open: staff permissions, server-side session enforcement, owner account protection.

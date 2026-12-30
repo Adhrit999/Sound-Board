@@ -1422,11 +1422,6 @@ dialog.ask div{display:flex;gap:12px}dialog.ask button{flex:1;width:auto;height:
         <div class="label">Messages</div>
         <div class="nav-indicator"></div>
       </div>
-      <div class="nav-item" data-screen="members" onclick="nav('members')" role="link" tabindex="0">
-        <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 11a4 4 0 100-8 4 4 0 000 8zM2 21c0-4 3-6 7-6s7 2 7 6M17 8h5M17 12h5"/></svg>
-        <div class="label">Profiles</div>
-        <div class="nav-indicator"></div>
-      </div>
       <div class="nav-item" data-screen="profile" onclick="nav('profile')" role="link" tabindex="0">
         <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="4"/><path d="M4 20c0-4.4 3.6-7 8-7s8 2.6 8 7"/></svg>
         <div class="label">Profile</div>
@@ -1944,10 +1939,6 @@ dialog.ask div{display:flex;gap:12px}dialog.ask button{flex:1;width:auto;height:
     <!-- ============ SETTINGS ============ -->
     <div class="screen" id="screen-messages">
      <div class="content"><div class="studios-head"><div class="page-title">Messages</div></div><div class="section"><div class="inbox-tabs"><button class="chip on" data-box="open">Open</button><button class="chip" data-box="closed">Closed</button><button class="chip" data-box="reports">Reports</button></div><div id="inbox" class="rows"></div></div></div>
-    </div>
-
-    <div class="screen" id="screen-members">
-     <div class="content"><div class="studios-head"><div class="page-title">Profiles</div></div><div class="section"><input class="auth-input" id="member-q" maxlength="20" autocomplete="off" placeholder="Search by username" aria-label="Search members"><div id="member-hits" class="rows"></div><button class="reset-btn" onclick="openMember(profile.supabaseUserId)">See my profile</button><label class="addon-row"><input type="checkbox" id="profile-public"> Let other members find and view my profile</label></div></div>
     </div>
 
     <div class="screen" id="screen-settings">
@@ -2492,11 +2483,6 @@ dialog.ask div{display:flex;gap:12px}dialog.ask button{flex:1;width:auto;height:
         <div class="label">Messages</div>
         <div class="nav-indicator"></div>
       </div>
-      <div class="nav-item" data-screen="members" onclick="nav('members')" role="link" tabindex="0">
-        <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 11a4 4 0 100-8 4 4 0 000 8zM2 21c0-4 3-6 7-6s7 2 7 6M17 8h5M17 12h5"/></svg>
-        <div class="label">Profiles</div>
-        <div class="nav-indicator"></div>
-      </div>
       <div class="nav-item" data-screen="profile" onclick="nav('profile')" role="link" tabindex="0">
       <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="4"/><path d="M4 20c0-4.4 3.6-7 8-7s8 2.6 8 7"/></svg>
       <div class="label">Profile</div>
@@ -3032,6 +3018,7 @@ dialog.ask div{display:flex;gap:12px}dialog.ask button{flex:1;width:auto;height:
   window.addEventListener('focus', restoreActiveScreenIfNeeded);
 
   function nav(screen){
+    if(!document.getElementById('screen-' + screen)) screen = 'home';
     window.viewTurn = (window.viewTurn || 0) + 1; closeInfoModal();
     document.getElementById('app-root').classList.remove('showing-detail');
     document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
@@ -3040,7 +3027,6 @@ dialog.ask div{display:flex;gap:12px}dialog.ask button{flex:1;width:auto;height:
     document.querySelectorAll('.nav-item[data-screen="' + screen + '"]').forEach(t => { t.classList.add('active'); t.setAttribute('aria-current', 'page'); });
     document.getElementById('screen-' + screen).scrollTop = 0;
     if(screen === 'messages') loadInbox();
-    if(screen === 'members') loadMembers();
     logPageView(screen);
     saveActiveScreen(screen);
     // A primary tab switch is a fresh context, not "going deeper" — clear
@@ -7262,7 +7248,7 @@ dialog.ask div{display:flex;gap:12px}dialog.ask button{flex:1;width:auto;height:
   }
 
   function reviewHtml(r){
-    return '<div class="review-item"><div class="review-top"><span class="review-name">' + esc(r.name) + '</span>' + (r.uid ? '<button type="button" class="who" aria-label="View profile" onclick="openMember(\'' + escJs(r.uid) + '\')">' + ((r.badges || []).map(n => medal(n, 24)).join('') || 'Badges') + '</button>' : '') + '<span class="rating">⭐ ' + Number(r.rating).toFixed(1) + '</span></div><p class="review-text">' + esc(r.text) + '</p></div>';
+    return '<div class="review-item"><div class="review-top"><span class="review-name">' + esc(r.name) + '</span>' + '' + '<span class="rating">⭐ ' + Number(r.rating).toFixed(1) + '</span></div><p class="review-text">' + esc(r.text) + '</p></div>';
   }
   async function loadReviews(studio){
     if(!BACKEND_ENABLED || !studio) return;
@@ -8159,6 +8145,7 @@ function openBooking(id){
     + (r.status === 'pending' ? act('Accept', 'confirmed') + act('Decline', 'declined') : '') + (r.status === 'confirmed' && !ws.staff ? act('Cancel booking', 'cancelled') : '')
     + (!ws.staff && r.payment_status === 'unpaid' && ['confirmed','completed'].includes(r.status) ? act('Mark paid', 'paid') : '') + (!ws.staff && r.payment_status === 'paid' ? act('Undo paid', 'unpaid') : '') + wsBtn('Message customer', "openChat('" + escJs(id) + "')") + wsBtn('Back', "consoleShow('" + ws.section + "')") + '</div>';
   if(!ws.staff) showStudioAdvance(id);
+  sb.rpc('chat_header', { p_booking:id }).then(({ data:h }) => { if(h && wsEl('console-root').dataset.section === 'detail') wsEl('ws-main').insertAdjacentHTML('beforeend', '<div class="ws-card">' + trustText(h) + '</div>'); });
   if(r.status === 'confirmed' && r.booking_date === localDate(new Date())) wsEl('ws-main').insertAdjacentHTML('beforeend', '<div class="ws-card"><label for="ws-pin">Customer\u2019s 4-digit PIN</label><input class="auth-input" id="ws-pin" inputmode="numeric" maxlength="4" autocomplete="off" onkeydown="if(event.key===\'Enter\') checkIn(\'' + escJs(id) + '\')">' + wsBtn('Check in', "checkIn('" + escJs(id) + "')") + (ws.founder ? '<span id="ws-unlock" hidden>' + wsBtn('Reset wrong-PIN lock', "wsRun(sb.rpc('reset_checkin', { p_booking:'" + escJs(id) + "' }), 'Lock reset. The customer still has to give their PIN.')") + '</span>' : '') + '</div>');
   sb.from('bookings').select('addons, booking_date, time_slot, hours, price, status, studios(title)').eq('id', id).single().then(({ data }) => {
     if(data && data.status === 'confirmed') wsEl('ws-main').insertAdjacentHTML('beforeend', '<div class="ws-card"><a class="ws-btn" target="_blank" rel="noopener" href="' + waLink(id, data) + '">Send via WhatsApp</a></div>');
@@ -8410,7 +8397,7 @@ async function celebrate(earned){
   document.body.append(o);
   await sb.from('profiles').update({ seen_badges: [...seen, name] }).eq('id', uid);
 }
-async function openMember(id){ showMember({ p_user: id }); }
+
 if(BACKEND_ENABLED) setTimeout(showProfileExtras, 2500);
 (() => {
   const home = document.getElementById('screen-home'); let was = false;
@@ -8678,40 +8665,61 @@ function sheet(title){
   document.body.append(d); d.showModal();
   return d.querySelector('article');
 }
-async function openChat(id){
-  const body = sheet('Messages');
-  body.innerHTML = '<p class="empty-note">Phone numbers, links and abusive words are blocked. Sound Board can review messages. The chat closes 24 hours after the session.</p><div class="chat-log" aria-live="polite">Loading…</div>'
-    + '<div class="chat-send"><input class="auth-input" maxlength="300" placeholder="Write a message" aria-label="Message"><button class="apply-btn">Send</button></div>';
-  body.insertAdjacentHTML('beforeend', '<button class="reset-btn report-btn">Report a problem</button>');
-  body.querySelector('.report-btn').onclick = () => swapSheet(body, () => openReport(id));
-  const log = body.querySelector('.chat-log'), box = body.querySelector('.chat-send'), input = box.querySelector('input'), send = box.querySelector('button');
-  const mine = profile.supabaseUserId; let seen = '';
+async function openChat(first){
+  const body = sheet('Messages'); body.closest('dialog').classList.add('chatx');
+  body.innerHTML = '<aside class="cx-list"></aside><div class="cx-main"><header><button type="button" class="cx-who"><i></i><span><strong>Loading…</strong><small></small></span></button><button class="reset-btn cx-report">Report</button></header><div class="cx-trust" hidden></div><div class="chat-log" aria-live="polite"></div><div class="chat-send"><input class="auth-input" maxlength="300" placeholder="Message" aria-label="Message"><button class="apply-btn">Send</button></div></div>';
+  const q = c => body.querySelector(c), log = q('.chat-log'), box = q('.chat-send'), input = q('input'), send = box.querySelector('button'), who = q('.cx-who'), trust = q('.cx-trust');
+  const mine = profile.supabaseUserId; let id = first, seen = '', head = null;
+  q('.cx-report').onclick = () => swapSheet(body, () => openReport(id));
+  who.onclick = () => {
+    if(!head) return;
+    if(head.as_studio){ trust.hidden = !trust.hidden; return; }
+    const studio = head.studio_id; swapSheet(body, () => { closeConsole(); openDetail(studio); });
+  };
   async function load(){
-    const [list, open] = await Promise.all([sb.from('booking_messages').select('id, sender_id, from_studio, body, created_at').eq('booking_id', id).order('id'), sb.rpc('chat_open', { p_booking:id })]);
+    const at = id;
+    const [list, open] = await Promise.all([sb.from('booking_messages').select('id, sender_id, from_studio, body, created_at').eq('booking_id', at).order('id'), sb.rpc('chat_open', { p_booking:at })]);
+    if(at !== id) return;
     if(list.error || open.error){ if(!seen) log.textContent = 'Could not load messages.'; return; }
     box.hidden = !open.data;
     const key = list.data.length + '|' + open.data;
     if(key === seen) return;
     seen = key;
-    log.innerHTML = (list.data.map(m => '<div class="msg' + (m.sender_id === mine ? ' me' : '') + '"><small>' + (m.sender_id === mine ? 'You' : m.from_studio ? 'Studio' : 'Customer') + ' · ' + esc(new Date(m.created_at).toLocaleString('en-IN', { day:'numeric', month:'short', hour:'numeric', minute:'2-digit' })) + '</small>' + esc(m.body) + '</div>').join('') || '<p class="empty-note">No messages yet.</p>')
-      + (open.data ? '' : '<p class="empty-note">This chat is closed.</p>');
+    log.innerHTML = (list.data.map(m => '<div class="msg' + (m.sender_id === mine ? ' me' : '') + '">' + esc(m.body) + '<small>' + esc(new Date(m.created_at).toLocaleString('en-IN', { day:'numeric', month:'short', hour:'numeric', minute:'2-digit' })) + '</small></div>').join('') || '<p class="empty-note">Say hello. Phone numbers, links and abuse are blocked.</p>') + (open.data ? '' : '<p class="empty-note">This chat is closed.</p>');
     log.scrollTop = log.scrollHeight;
   }
+  async function pick(next){
+    id = next; seen = ''; head = null; log.textContent = ''; trust.hidden = true;
+    body.querySelectorAll('.cx-list button').forEach(b => b.classList.toggle('on', b.dataset.id === id));
+    load();
+    const { data:h } = await sb.rpc('chat_header', { p_booking:next });
+    if(!h || next !== id) return;
+    head = h; const name = h.as_studio ? h.customer : h.studio;
+    who.querySelector('i').textContent = name.charAt(0).toUpperCase();
+    who.querySelector('strong').textContent = name;
+    who.querySelector('small').textContent = h.as_studio ? (h.verified ? 'Verified customer · tap for history' : 'Not verified yet · tap for history') : 'View studio page';
+    trust.innerHTML = trustText(h);
+  }
   async function post(){
-    const text = input.value.trim();
+    const text = input.value.trim(), at = id;
     if(!text){ showToast('Write a message first.', 'error'); return; }
     if(send.disabled) return;
     send.disabled = true;
-    const { data, error } = await sb.rpc('send_message', { p_booking:id, p_body:text });
+    const { data, error } = await sb.rpc('send_message', { p_booking:at, p_body:text });
     send.disabled = false;
     if(error || data){ showToast(data || 'Could not send it. Try again.', 'error'); return; }
     input.value = ''; load();
   }
   send.onclick = post;
   input.onkeydown = e => { if(e.key === 'Enter') post(); };
-  await load();
+  sb.rpc('my_chats').then(({ data }) => (data || []).forEach(c => {
+    const b = rowButton('<span><strong>' + esc(c.studio) + '</strong><small>' + esc(c.booking_date + ' · ' + c.time_slot) + '</small><small>' + esc(c.last_body || 'No messages yet') + '</small></span>', () => pick(c.booking_id));
+    b.dataset.id = c.booking_id; b.classList.toggle('on', c.booking_id === id); q('.cx-list').append(b);
+  }));
+  pick(first);
   const timer = setInterval(() => { if(!body.isConnected) clearInterval(timer); else if(!document.hidden) load(); }, 5000);
 }
+function trustText(h){ return '<b>' + (h.verified ? 'Verified customer' : 'Not verified yet') + '</b> · ' + Number(h.attended) + ' attended · ' + Number(h.cancelled) + ' cancelled'; }
 function loadQr(){
   if(window.QRCode) return Promise.resolve();
   return new Promise((done, fail) => {
@@ -8794,17 +8802,6 @@ function askUsername(){
   const input = body.querySelector('input');
   body.querySelector('button').onclick = async () => { if(await claimUsername(input.value.trim())){ renderProfileUI(); body.closest('dialog').close(); } };
 }
-async function showMember(who){
-  if(!BACKEND_ENABLED || !profile.supabaseUserId){ showToast('Sign in to view profiles.', 'error'); return; }
-  const { data:m, error } = await sb.rpc('public_profile', who);
-  if(error){ showToast('Could not load that profile.', 'error'); return; }
-  if(!m){ showToast('No member found, or their profile is hidden.', 'error'); return; }
-  const chips = list => list.length ? '<div style="display:flex; flex-wrap:wrap; gap:6px;">' + list.map(x => '<span class="chip">' + esc(x) + '</span>').join('') + '</div>' : '<p class="empty-note">None yet.</p>';
-  const body = sheet(m.username || m.name);
-  body.innerHTML = '<p>' + esc(m.name) + (m.verified ? ' · <b style="color:var(--teal);">Verified</b>' : '') + '</p><h4>Genres</h4>' + chips(m.genres) + '<h4>Studios attended</h4>' + chips(m.studios)
-    + '<h4>Achievements</h4><div class="badges">' + ((m.badges || []).map(n => '<div class="badge">' + medal(n, 48) + '<b>' + esc(n) + '</b></div>').join('') || '<p class="empty-note">None yet.</p>') + '</div>'
-    + '<h4>Reviews</h4>' + (m.reviews.map(r => '<p><b>' + esc(r.studio) + '</b> · ' + Number(r.rating) + ' ★<br>' + esc(r.comment) + '</p>').join('') || '<p class="empty-note">None yet.</p>');
-}
 async function decidePhoto(id, ok){
   if(!ok && !await askYesNo('Delete this photo?', 'The studio will need to upload another.')) return;
   wsRun(ok ? sb.from('studio_photos').update({ approved:true }).eq('id', id).select('id').single() : sb.from('studio_photos').delete().eq('id', id).select('id').single(), ok ? 'Approved.' : 'Deleted.');
@@ -8880,28 +8877,6 @@ async function loadInbox(){
   chats = data; drawInbox();
 }
 document.querySelectorAll('.inbox-tabs button').forEach(t => t.onclick = () => { box = t.dataset.box; document.querySelectorAll('.inbox-tabs button').forEach(x => x.classList.toggle('on', x === t)); drawInbox(); });
-async function loadMembers(){
-  if(!BACKEND_ENABLED || !profile.supabaseUserId) return;
-  const { data } = await sb.rpc('my_status');
-  document.getElementById('profile-public').checked = !data || data.public;
-}
-let typing, asked = 0;
-document.getElementById('member-q').oninput = e => {
-  clearTimeout(typing);
-  const q = e.target.value.trim(), hits = document.getElementById('member-hits'), turn = ++asked;
-  if(!q){ hits.textContent = ''; return; }
-  typing = setTimeout(async () => {
-    if(!BACKEND_ENABLED || !profile.supabaseUserId){ hits.textContent = 'Sign in to search members.'; return; }
-    const { data, error } = await sb.rpc('search_members', { p_q:q });
-    if(turn !== asked) return;
-    hits.textContent = error ? 'Search failed. Try again.' : data.length ? '' : 'No member found.';
-    (data || []).forEach(m => hits.append(rowButton('<strong>' + esc(m.username) + '</strong>' + (m.verified ? '<small>Verified</small>' : ''), () => showMember({ p_username:m.username }))));
-  }, 250);
-};
-document.getElementById('profile-public').onchange = async e => {
-  const { error } = await sb.from('profiles').update({ profile_public:e.target.checked }).eq('id', profile.supabaseUserId);
-  showToast(error ? 'That did not save.' : 'Saved.', error ? 'error' : undefined);
-};
 </script>
 <style>
 /* Calendar */
@@ -8922,6 +8897,48 @@ document.getElementById('profile-public').onchange = async e => {
 .cl-cell.now{border-color:var(--amber)}.cl-cell b{align-self:flex-end;background:var(--amber);color:#161310;border-radius:99px;min-width:22px;padding:1px 6px;font-size:12px}
 @media(max-width:600px){.cl-day{grid-template-columns:48px minmax(0,1fr);gap:10px;padding:12px}.cl-item{flex-wrap:wrap;gap:6px 12px;padding:10px}.cl-month{gap:3px}.cl-cell{min-height:52px;padding:5px}}
 </style>
+<style>
+/* Full screen chat */
+dialog.sheet.chatx{width:100vw;max-width:100vw;height:100dvh;max-height:100dvh;border:0;border-radius:0;overflow:hidden;background:var(--bg,#14110f)}
+.chatx section{display:flex!important;flex-direction:column;height:100%;box-sizing:border-box;padding:calc(14px + env(safe-area-inset-top)) 0 env(safe-area-inset-bottom)!important}.chatx h3{padding:0 20px;font-size:20px}
+.chatx article{flex:1;min-height:0;display:grid;grid-template-columns:320px minmax(0,1fr);border-top:1px solid var(--border);margin-top:4px}
+.cx-list{overflow:auto;border-right:1px solid var(--border);padding:10px;display:flex;flex-direction:column;gap:6px}.cx-list .row-btn{flex:none;padding:12px 14px}.cx-list .row-btn.on{border-color:var(--amber);background:var(--surface-3)}
+.cx-main{display:flex;flex-direction:column;min-height:0;min-width:0}.cx-main header{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:10px 18px;border-bottom:1px solid var(--border)}
+.cx-who{display:flex;gap:12px;align-items:center;background:none;border:0;color:var(--text);font:inherit;text-align:left;cursor:pointer;min-width:0}.cx-who i{width:42px;height:42px;flex:none;border-radius:50%;background:var(--amber);color:#161310;display:grid;place-items:center;font-style:normal;font-weight:700}.cx-who small{display:block;color:var(--text-faint)}
+.cx-main .cx-report{width:auto;margin:0}.cx-trust{padding:10px 18px;border-bottom:1px solid var(--border);color:var(--amber)}.cx-trust[hidden]{display:none}
+.chatx .chat-log{flex:1;min-height:0;max-height:none;margin:0;padding:18px}.chatx .msg{max-width:min(72%,520px);font-size:14px;border-radius:16px 16px 16px 4px}.chatx .msg.me{border-radius:16px 16px 4px 16px;background:var(--amber);color:#161310;border:0}.chatx .msg.me small{color:#3d3120}
+.chatx .chat-send{padding:12px 18px;border-top:1px solid var(--border)}.chatx .chat-send .auth-input{border-radius:99px;height:46px}.chatx .chat-send .apply-btn{border-radius:99px}
+@media(max-width:700px){.chatx article{grid-template-columns:minmax(0,1fr)}.cx-list{display:none}}
+/* Dashboards, matching the calendar */
+#console-root .ws-main h2{font-family:'Space Grotesk',sans-serif;font-size:24px}
+#console-root .ws-main .ws-card{border-radius:18px;background:var(--surface-2);padding:20px;line-height:1.7}#console-root .ws-main .ws-card .ws-card{padding:0;background:none}
+#console-root .ws-kpis .ws-card{border-left:3px solid var(--amber)}
+#console-root .ws-wrap{border:1px solid var(--border);border-radius:18px;background:var(--surface-2);padding:8px 20px}
+#console-root .ws-main tbody tr:hover{background:var(--surface-3)}
+#console-root .ws-main .ws-btn{min-height:40px;border-radius:12px}#console-root .ws-main .ws-btn:hover{border-color:var(--amber)}
+#console-root .ws-main .auth-input{border-radius:12px;min-height:44px}
+</style>
+<script>
+// One signed-in device per account: the latest login wins.
+(function(){
+  if(!BACKEND_ENABLED) return;
+  let mine = '';
+  setInterval(async () => {
+    const id = profile.supabaseUserId; if(!id || document.hidden) return;
+    if(mine !== id){
+      // Claim once per login, not on every reload of an older one.
+      const { data } = await sb.auth.getSession(); if(!data.session) return;
+      const stamp = JSON.parse(atob(data.session.access_token.split('.')[1].replace(/-/g,'+').replace(/_/g,'/'))).session_id;
+      let done = ''; try { done = localStorage.getItem('sb_claimed'); } catch(e){}
+      if(done !== stamp){ const res = await sb.rpc('claim_session'); if(res.error) return; try { localStorage.setItem('sb_claimed', stamp); } catch(e){} }
+      mine = id; return;
+    }
+    const { data, error } = await sb.rpc('session_current');
+    if(!error && data === false){ mine = ''; await sb.auth.signOut({ scope:'local' }); try { sessionStorage.setItem('sb_kicked', '1'); } catch(e){} location.reload(); }
+  }, 15000);
+  try { if(sessionStorage.getItem('sb_kicked')){ sessionStorage.removeItem('sb_kicked'); setTimeout(() => showToast('You were signed out because this account logged in on another device.', 'error'), 800); } } catch(e){}
+})();
+</script>
 <script>
 // Makes the browser's (and phone's) Back button move between app screens and popups.
 (function(){
