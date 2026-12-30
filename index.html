@@ -1417,6 +1417,16 @@ dialog.ask div{display:flex;gap:12px}dialog.ask button{flex:1;width:auto;height:
         <div class="label">Studios</div>
         <div class="nav-indicator"></div>
       </div>
+      <div class="nav-item" data-screen="messages" onclick="nav('messages')" role="link" tabindex="0">
+        <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 5h16v11H9l-5 4z"/></svg>
+        <div class="label">Messages</div>
+        <div class="nav-indicator"></div>
+      </div>
+      <div class="nav-item" data-screen="members" onclick="nav('members')" role="link" tabindex="0">
+        <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 11a4 4 0 100-8 4 4 0 000 8zM2 21c0-4 3-6 7-6s7 2 7 6M17 8h5M17 12h5"/></svg>
+        <div class="label">Profiles</div>
+        <div class="nav-indicator"></div>
+      </div>
       <div class="nav-item" data-screen="profile" onclick="nav('profile')" role="link" tabindex="0">
         <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="4"/><path d="M4 20c0-4.4 3.6-7 8-7s8 2.6 8 7"/></svg>
         <div class="label">Profile</div>
@@ -1932,6 +1942,14 @@ dialog.ask div{display:flex;gap:12px}dialog.ask button{flex:1;width:auto;height:
     </div>
 
     <!-- ============ SETTINGS ============ -->
+    <div class="screen" id="screen-messages">
+     <div class="content"><div class="studios-head"><div class="page-title">Messages</div></div><div class="section"><div class="inbox-tabs"><button class="chip on" data-box="open">Open</button><button class="chip" data-box="closed">Closed</button></div><div id="inbox" class="rows"></div></div></div>
+    </div>
+
+    <div class="screen" id="screen-members">
+     <div class="content"><div class="studios-head"><div class="page-title">Profiles</div></div><div class="section"><input class="auth-input" id="member-q" maxlength="20" autocomplete="off" placeholder="Search by username" aria-label="Search members"><div id="member-hits" class="rows"></div><button class="reset-btn" onclick="openMember(profile.supabaseUserId)">See my profile</button><label class="addon-row"><input type="checkbox" id="profile-public"> Let other members find and view my profile</label></div></div>
+    </div>
+
     <div class="screen" id="screen-settings">
      <div class="content">
       <div class="studios-head">
@@ -1960,7 +1978,6 @@ dialog.ask div{display:flex;gap:12px}dialog.ask button{flex:1;width:auto;height:
       <div class="section">
         <div class="eyebrow">Community</div>
         <div style="border:1px solid var(--border); border-radius:var(--radius-md); overflow:hidden; margin-top:6px;">
-          <div class="list-item" onclick="openMembers()"><div class="list-icon">👥</div><span>Member profiles</span><span class="chev">›</span></div>
         </div>
       </div>
 
@@ -2470,7 +2487,17 @@ dialog.ask div{display:flex;gap:12px}dialog.ask button{flex:1;width:auto;height:
       <div class="label">Studios</div>
       <div class="nav-indicator"></div>
     </div>
-    <div class="nav-item" data-screen="profile" onclick="nav('profile')" role="link" tabindex="0">
+    <div class="nav-item" data-screen="messages" onclick="nav('messages')" role="link" tabindex="0">
+        <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 5h16v11H9l-5 4z"/></svg>
+        <div class="label">Messages</div>
+        <div class="nav-indicator"></div>
+      </div>
+      <div class="nav-item" data-screen="members" onclick="nav('members')" role="link" tabindex="0">
+        <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 11a4 4 0 100-8 4 4 0 000 8zM2 21c0-4 3-6 7-6s7 2 7 6M17 8h5M17 12h5"/></svg>
+        <div class="label">Profiles</div>
+        <div class="nav-indicator"></div>
+      </div>
+      <div class="nav-item" data-screen="profile" onclick="nav('profile')" role="link" tabindex="0">
       <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="4"/><path d="M4 20c0-4.4 3.6-7 8-7s8 2.6 8 7"/></svg>
       <div class="label">Profile</div>
       <div class="nav-indicator"></div>
@@ -3012,6 +3039,8 @@ dialog.ask div{display:flex;gap:12px}dialog.ask button{flex:1;width:auto;height:
     document.querySelectorAll('.nav-item').forEach(n => { n.classList.remove('active'); n.removeAttribute('aria-current'); });
     document.querySelectorAll('.nav-item[data-screen="' + screen + '"]').forEach(t => { t.classList.add('active'); t.setAttribute('aria-current', 'page'); });
     document.getElementById('screen-' + screen).scrollTop = 0;
+    if(screen === 'messages') loadInbox();
+    if(screen === 'members') loadMembers();
     logPageView(screen);
     saveActiveScreen(screen);
     // A primary tab switch is a fresh context, not "going deeper" — clear
@@ -8777,27 +8806,65 @@ async function showMember(who){
     + '<h4>Achievements</h4><div class="badges">' + ((m.badges || []).map(n => '<div class="badge">' + medal(n, 48) + '<b>' + esc(n) + '</b></div>').join('') || '<p class="empty-note">None yet.</p>') + '</div>'
     + '<h4>Reviews</h4>' + (m.reviews.map(r => '<p><b>' + esc(r.studio) + '</b> · ' + Number(r.rating) + ' ★<br>' + esc(r.comment) + '</p>').join('') || '<p class="empty-note">None yet.</p>');
 }
-async function openMembers(){
-  if(!BACKEND_ENABLED || !profile.supabaseUserId){ showToast('Sign in to view profiles.', 'error'); return; }
-  const { data:st } = await sb.rpc('my_status');
-  const body = sheet('Member profiles');
-  body.innerHTML = '<label>Find a member by username</label><input class="auth-input" maxlength="20" autocomplete="off" aria-label="Username"><button class="apply-btn">View profile</button>'
-    + '<p style="margin-top:16px;"><button class="reset-btn" id="my-profile">See my profile</button></p>'
-    + '<label class="addon-row"><input type="checkbox" id="profile-public"' + (!st || st.public ? ' checked' : '') + '> Let other members view my profile</label>';
-  const input = body.querySelector('input');
-  // One popup at a time, so Back stays predictable.
-  const go = who => { const d = body.closest('dialog'); d.addEventListener('close', () => setTimeout(() => showMember(who), 60), { once:true }); d.close(); };
-  body.querySelector('.apply-btn').onclick = () => { const name = input.value.trim(); if(!name){ showToast('Type a username first.', 'error'); return; } go({ p_username:name }); };
-  body.querySelector('#my-profile').onclick = () => go({ p_user:profile.supabaseUserId });
-  body.querySelector('#profile-public').onchange = async e => {
-    const { error } = await sb.from('profiles').update({ profile_public:e.target.checked }).eq('id', profile.supabaseUserId);
-    showToast(error ? 'That did not save.' : 'Saved.', error ? 'error' : undefined);
-  };
-}
 async function decidePhoto(id, ok){
   if(!ok && !await askYesNo('Delete this photo?', 'The studio will need to upload another.')) return;
   wsRun(ok ? sb.from('studio_photos').update({ approved:true }).eq('id', id).select('id').single() : sb.from('studio_photos').delete().eq('id', id).select('id').single(), ok ? 'Approved.' : 'Deleted.');
 }
+</script>
+<style>
+.rows{display:flex;flex-direction:column;gap:10px;margin:16px 0}
+.row-btn{display:flex;justify-content:space-between;align-items:center;gap:14px;width:100%;padding:16px 18px;border:1px solid var(--border);border-radius:14px;background:var(--surface-2);color:var(--text);text-align:left;cursor:pointer;font:inherit}
+.row-btn:hover{border-color:var(--amber)}.row-btn small{display:block;margin-top:4px;color:var(--text-faint);overflow-wrap:anywhere}
+.row-btn b.new{color:var(--amber);font-size:11px;flex:none}
+.inbox-tabs{display:flex;gap:8px}.inbox-tabs .chip.on{border-color:var(--amber);color:var(--amber)}
+</style>
+<script>
+// Messages tab and live member search.
+let box = 'open', chats = [];
+const seenKey = c => 'sb_seen_' + c.booking_id;
+function rowButton(html, onClick){ const b = document.createElement('button'); b.className = 'row-btn'; b.innerHTML = html; b.onclick = onClick; return b; }
+function drawInbox(){
+  const list = document.getElementById('inbox'), shown = chats.filter(c => c.is_open === (box === 'open'));
+  list.textContent = shown.length ? '' : (box === 'open' ? 'No open chats. A chat starts with a booking.' : 'No closed chats.');
+  shown.forEach(c => {
+    let seen = 0; try { seen = Number(localStorage.getItem(seenKey(c))); } catch(e){}
+    const fresh = c.last_id && !c.last_mine && c.last_id > seen;
+    list.append(rowButton('<span><strong>' + esc(c.studio) + '</strong>' + (c.as_studio ? ' · customer' : '') + '<small>' + esc(c.booking_date + ' at ' + c.time_slot) + '</small><small>' + esc(c.last_body || 'No messages yet') + '</small></span>' + (fresh ? '<b class="new">NEW</b>' : ''), () => {
+      try { localStorage.setItem(seenKey(c), c.last_id || 0); } catch(e){}
+      drawInbox(); openChat(c.booking_id);
+    }));
+  });
+}
+async function loadInbox(){
+  const list = document.getElementById('inbox');
+  if(!BACKEND_ENABLED || !profile.supabaseUserId){ list.textContent = 'Sign in to see your messages.'; return; }
+  const { data, error } = await sb.rpc('my_chats');
+  if(error){ list.textContent = 'Could not load your messages.'; return; }
+  chats = data; drawInbox();
+}
+document.querySelectorAll('.inbox-tabs button').forEach(t => t.onclick = () => { box = t.dataset.box; document.querySelectorAll('.inbox-tabs button').forEach(x => x.classList.toggle('on', x === t)); drawInbox(); });
+async function loadMembers(){
+  if(!BACKEND_ENABLED || !profile.supabaseUserId) return;
+  const { data } = await sb.rpc('my_status');
+  document.getElementById('profile-public').checked = !data || data.public;
+}
+let typing, asked = 0;
+document.getElementById('member-q').oninput = e => {
+  clearTimeout(typing);
+  const q = e.target.value.trim(), hits = document.getElementById('member-hits'), turn = ++asked;
+  if(!q){ hits.textContent = ''; return; }
+  typing = setTimeout(async () => {
+    if(!BACKEND_ENABLED || !profile.supabaseUserId){ hits.textContent = 'Sign in to search members.'; return; }
+    const { data, error } = await sb.rpc('search_members', { p_q:q });
+    if(turn !== asked) return;
+    hits.textContent = error ? 'Search failed. Try again.' : data.length ? '' : 'No member found.';
+    (data || []).forEach(m => hits.append(rowButton('<strong>' + esc(m.username) + '</strong>' + (m.verified ? '<small>Verified</small>' : ''), () => showMember({ p_username:m.username }))));
+  }, 250);
+};
+document.getElementById('profile-public').onchange = async e => {
+  const { error } = await sb.from('profiles').update({ profile_public:e.target.checked }).eq('id', profile.supabaseUserId);
+  showToast(error ? 'That did not save.' : 'Saved.', error ? 'error' : undefined);
+};
 </script>
 <script>
 // Makes the browser's (and phone's) Back button move between app screens and popups.

@@ -155,3 +155,8 @@ Opening hours per weekday, staff accounts with limited access (design the permis
 - Word filter on reviews, usernames and studio text. Studio photos need founder approval (Workspace > Settings). Audio samples are not moderated; pictures are not scanned automatically.
 - Checked: booking limits, weekly booking, usernames and profile in rolled-back transactions; popups with a stubbed backend. Not tested signed in on the live site, photo upload or approval.
 - Next, stage 4: staff permissions (view, editor), one session per account, studio owner account protection (2FA, alerts).
+
+## 30 December 2026: stage 3 fixes, part 1 (Messages and Profiles tabs)
+- `phase37_inbox_search.sql` is applied: `search_members()`, `my_chats()`.
+- New sidebar tabs: Messages (open/closed, NEW marker stored per browser) and Profiles (search as you type). Member search removed from Settings.
+- Still open from the owner's list, before stage 4: chat reports with screenshots, chat on the studio side as a full view, personal coupons in chat, QR opening the chat automatically without a UTR step, unpaid-booking expiry, founder and studio calendar rebrand, spacing pass, series pricing, founder email role.
