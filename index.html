@@ -1383,6 +1383,15 @@ dialog.ask{width:min(360px,calc(100vw - 32px));margin:auto;padding:0;border:1px 
 dialog.ask::backdrop{background:rgba(0,0,0,.65)}
 dialog.ask form{padding:24px}dialog.ask h3{margin:0 0 8px}dialog.ask p{margin:0 0 20px;color:var(--text-dim);font-size:13px;line-height:1.6}
 dialog.ask div{display:flex;gap:12px}dialog.ask button{flex:1;width:auto;height:46px;margin:0}
+.ws-kpis>.ws-card+.ws-card{margin-top:0}
+.ws-card>.ws-btn{margin:8px 8px 0 0}
+.unlock .apply-btn{flex:none;position:relative}
+.gear-row{padding:0 20px}
+.medal{--m:var(--teal)}.medal .hex{fill:var(--m);fill-opacity:.2;stroke:var(--m)}.medal .ico{stroke:var(--m)}
+.confetti{position:absolute;top:-12px;width:8px;height:14px;animation:fall 2.6s ease-in forwards}@keyframes fall{to{transform:translateY(105vh) rotate(720deg)}}
+#pin-strip{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(84px + env(safe-area-inset-bottom));z-index:50;display:flex;gap:14px;align-items:center;white-space:nowrap;padding:12px 20px;border:0;border-radius:999px;background:var(--amber);color:#15120c;font:600 13px Inter,sans-serif;cursor:pointer}
+#pin-strip b{font-size:22px;letter-spacing:6px}body.on-home #pin-strip{display:none}
+@media (prefers-reduced-motion:reduce){.confetti{display:none}}
 </style>
 </head>
 <body>
@@ -1627,7 +1636,7 @@ dialog.ask div{display:flex;gap:12px}dialog.ask button{flex:1;width:auto;height:
       <div class="search-row">
         <div class="search-bar">
           <svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg>
-          <input id="search-input" type="text" placeholder="Search studios, areas, gear..." oninput="filterStudios(this.value)" onfocus="this.blur(); openSearchPage();" onblur="setTimeout(hideSearchSuggestions, 150)" onkeydown="if(event.key==='Enter') commitSearchHistory(this.value)" readonly>
+          <input id="search-input" type="text" placeholder="Search studios, areas, gear..." autocomplete="off" oninput="filterStudios(this.value); renderSearchSuggestions(this.value); document.getElementById('search-clear-btn').style.display = this.value ? 'flex' : 'none'" onfocus="renderSearchSuggestions(this.value)" onblur="setTimeout(hideSearchSuggestions, 150)" onkeydown="if(event.key==='Enter') commitSearchHistory(this.value)">
           <div class="mic-btn" id="mic-btn" style="display:none;" onclick="startVoiceSearch()" role="button" tabindex="0" aria-label="Search by voice">🎤</div>
           <div class="search-clear-btn" id="search-clear-btn" style="display:none;" onclick="clearSearchOnly()">✕</div>
         </div>
@@ -8232,7 +8241,8 @@ const ICONS = { most:'M32 18l4 9 10 1-7 7 2 10-9-5-9 5 2-10-7-7 10-1z', series:'
   hrs:'M32 19a14 14 0 1 0 .1 0M32 25v9l7 4', long:'M35 17L22 35h9l-2 12 13-18h-9z', night:'M40 41a15 15 0 0 1-12-23 15 15 0 1 0 18 19 15 15 0 0 1-6 4z', early:'M20 40h24M24 40a8 8 0 0 1 16 0M32 20v6M20 28l4 3M44 28l-4 3', revs:'M20 22h24v18H32l-8 6v-6h-4z' };
 function medal(name, size){
   const b = BADGES.find(x => x[0] === name);
-  return b ? '<svg class="medal" width="' + size + '" height="' + size + '" viewBox="0 0 64 64" role="img" aria-label="' + name + '"><title>' + name + '</title><path class="hex" d="M32 3l25 14.5v29L32 61 7 46.5v-29z"/><path class="ico" d="' + ICONS[b[2]] + '"/></svg>' : '';
+  const level = { 'Regular Face':0, 'Studio Loyal':1, 'Resident Artist':2, 'Scene Hopper':0, 'City Scout':1, 'Scene Legend':2, 'Warm-Up Set':0, 'EP Grind':1, 'Album Marathon':2 }[name];
+  return b ? '<svg style="' + (level === undefined ? '' : '--m:' + ['#cd8b52','#c9d1d9','var(--amber)'][level]) + '" class="medal" width="' + size + '" height="' + size + '" viewBox="0 0 64 64" role="img" aria-label="' + name + '"><title>' + name + '</title><path class="hex" d="M32 3l25 14.5v29L32 61 7 46.5v-29z"/><path class="ico" d="' + ICONS[b[2]] + '"/></svg>' : '';
 }
 function passCard(b){
   return '<div class="pass"><div><small>YOUR CHECK-IN PIN</small><div class="pin">' + [...String(b.checkin_pin)].map(c => '<i>' + esc(c) + '</i>').join('') + '</div></div><div class="pass-info"><b>' + esc(clean(b.studios.title)) + '</b><span>' + esc(b.booking_date + ' at ' + b.time_slot) + '</span><span>Show this at the studio</span><a class="ws-btn" target="_blank" rel="noopener" href="' + waLink(b.id, b) + '">Send via WhatsApp</a></div></div>';
@@ -8244,7 +8254,7 @@ function slotBox(id, screenId){
 }
 let myFeatured = [];
 async function showProfileExtras(){
-  if(!BACKEND_ENABLED || !profile.supabaseUserId) return;
+  if(!BACKEND_ENABLED || !profile.supabaseUserId){ document.getElementById('pin-strip')?.remove(); return; }
   const uid = profile.supabaseUserId;
   const [mine, pub] = await Promise.all([
     sb.from('bookings').select('id, studio_id, booking_date, time_slot, hours, price, status, addons, checkin_pin, series_id, created_at, studios(title)').eq('user_id', uid),
@@ -8253,6 +8263,13 @@ async function showProfileExtras(){
   const now = localDate(new Date());
   const next = mine.data.filter(b => b.status === 'confirmed' && b.booking_date >= now).sort((a, b) => (a.booking_date + a.time_slot).localeCompare(b.booking_date + b.time_slot))[0];
   slotBox('home-pass', 'screen-home').innerHTML = next ? passCard(next) : '';
+  document.getElementById('pin-strip')?.remove();
+  if(next && next.booking_date === now){
+    const strip = document.createElement('button'); strip.id = 'pin-strip';
+    strip.innerHTML = 'Today ' + esc(next.time_slot) + ' · PIN <b>' + esc(next.checkin_pin) + '</b>';
+    strip.onclick = () => nav('home');
+    document.body.append(strip);
+  }
   const { earned, featured, progress } = pub.data;
   myFeatured = featured;
   slotBox('profile-extras', 'screen-profile').innerHTML = (next ? passCard(next) : '')
@@ -8266,16 +8283,21 @@ async function featureBadge(name){
   if(error){ showToast('Could not save your badge.', 'error'); return; }
   showProfileExtras();
 }
-function celebrate(earned){
-  const key = 'sb_badges_' + profile.supabaseUserId;
-  let seen = []; try { seen = JSON.parse(localStorage.getItem(key)) || []; } catch(e){}
-  const fresh = earned.filter(x => !seen.includes(x));
-  if(!fresh.length || document.querySelector('.unlock')) return;
-  try { localStorage.setItem(key, JSON.stringify([...seen, fresh[0]])); } catch(e){ return; }
+async function celebrate(earned){
+  const free = () => document.getElementById('screen-home').classList.contains('active') && !document.getElementById('console-root').classList.contains('open') && !document.querySelector('.unlock');
+  if(!free()) return;
+  const uid = profile.supabaseUserId, key = 'sb_badges_' + uid;
+  const { data, error } = await sb.from('profiles').select('seen_badges').eq('id', uid).single();
+  if(error || !free()) return;
+  let local = []; try { local = JSON.parse(localStorage.getItem(key)) || []; } catch(e){}
+  const seen = [...new Set([...data.seen_badges, ...local])], name = earned.find(x => !seen.includes(x));
+  if(!name) return;
   const o = document.createElement('div'); o.className = 'unlock'; o.setAttribute('role', 'dialog');
-  o.innerHTML = '<div class="rays"></div>' + medal(fresh[0], 140) + '<h2>Achievement unlocked</h2><p>' + fresh[0] + '</p><button class="apply-btn">Nice</button>';
+  o.innerHTML = '<div class="rays"></div>' + Array.from({ length:36 }, (_, i) => '<i class="confetti" style="left:' + (i * 37 % 100) + '%;animation-delay:' + (i % 9) / 10 + 's;background:' + ['var(--amber)','var(--teal)','#f4efe6'][i % 3] + '"></i>').join('')
+    + medal(name, 140) + '<h2>Achievement unlocked</h2><p>' + name + '</p><button class="apply-btn">Nice</button>';
   o.querySelector('button').onclick = () => { o.remove(); celebrate(earned); };
   document.body.append(o);
+  await sb.from('profiles').update({ seen_badges: [...seen, name] }).eq('id', uid);
 }
 async function openMember(id){
   const { data, error } = await sb.rpc('public_badges', { p_user: id });
@@ -8283,6 +8305,13 @@ async function openMember(id){
   openInfoModal(esc(data.name), '<div class="badges">' + (data.earned.map(n => '<div class="badge">' + medal(n, 56) + '<b>' + n + '</b></div>').join('') || '<p class="pin-note">No badges yet.</p>') + '</div>');
 }
 if(BACKEND_ENABLED) setTimeout(showProfileExtras, 2500);
+(() => {
+  const home = document.getElementById('screen-home'); let was = false;
+  const check = () => { const on = home.classList.contains('active'); document.body.classList.toggle('on-home', on); if(on && !was) showProfileExtras(); was = on; };
+  new MutationObserver(check).observe(home, { attributes:true, attributeFilter:['class'] });
+  check();
+  document.addEventListener('visibilitychange', () => { if(!document.hidden) showProfileExtras(); });
+})();
 (() => {
   const input = document.getElementById('top-search');
   const x = document.createElement('button'); x.type = 'button'; x.textContent = '✕'; x.setAttribute('aria-label', 'Clear search'); x.className = 'top-x'; x.hidden = true;
@@ -8455,7 +8484,8 @@ async function joinWaitlist(){
         + (on ? ' checked' : '') + ' onchange="toggleShortcut(\'' + k + '\')"> ' + esc(o[1]) + '</label>'
         + (on && list.indexOf(o[0]) > 0 ? '<button class="reset-btn" aria-label="Move up" onclick="moveShortcut(\'' + k + '\')">↑</button>' : '') + '</div>'; }).join('');
   }
-  window.editShortcuts = () => openSettingsSubpage('Your shortcuts', '<p class="empty-note">Tick what you want in the sidebar. Use ↑ to reorder.</p><div id="sc-list">' + rows() + '</div>');
+  window.editShortcuts = () => openSettingsSubpage('Your shortcuts', '<p class="empty-note">Tick what you want in the sidebar. Use ↑ to reorder.</p><button class="reset-btn" onclick="clearShortcuts()">Clear all</button><div id="sc-list">' + rows() + '</div>');
+  window.clearShortcuts = () => store([]);
   window.toggleShortcut = k => { const l = mine(); store(l.includes(k) ? l.filter(x => x !== k) : l.concat(k)); };
   window.moveShortcut = k => { const l = mine(), i = l.indexOf(k); if(i > 0){ [l[i - 1], l[i]] = [l[i], l[i - 1]]; store(l); } };
   function draw(){
