@@ -199,3 +199,9 @@ Opening hours per weekday, staff accounts with limited access (design the permis
 - `phase42_confirm_advance_title.sql` added to the repo. Already live, do not rerun.
 - Checked: stubbed-backend browser test at 390, 820 and 1366 px; no duplicate IDs or missing click handlers. Not tested signed in on the live site.
 - Rule: inside a popup with several inputs, select by class or container, never `querySelector('input')`.
+
+## 30 December 2026: one login at a time, server side
+- `phase43_session_enforcement.sql` is applied: a PostgREST pre-request check refuses a session older than the one that last claimed the account. Storage upload and delete are covered too. Realtime and `api/` are not.
+- Rule tests passed in a rolled-back transaction. No live request had been seen after applying when this was written: open the site signed in and confirm it loads.
+- If everything fails to load, run the UNDO lines at the top of the SQL file.
+- Stage 4 still open: owner account protection (2FA, login alerts).
