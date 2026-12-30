@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Sound Board</title>
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="icon" href="icon-192.png">
+<link rel="icon" href="icon-192.png?v=2">
 <meta name="theme-color" content="#161310">
 <style>@media (min-width:1024px){#studio-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(340px,1fr));gap:14px}}
 .finder{display:flex;gap:8px;flex-wrap:wrap;margin:0 20px 12px}.finder>*{flex:1;min-width:110px;width:auto;margin:0}</style>
@@ -1595,7 +1595,7 @@
       <div class="finder">
         <input class="auth-input" type="date" id="free-date" aria-label="Date">
         <select class="auth-input" id="free-time" aria-label="Time"></select>
-        <button class="reset-btn" onclick="findFree()">Find free studios</button>
+        <button class="reset-btn" onclick="findFree()">Check availability</button>
         <button class="reset-btn" onclick="listStudio()">List your studio</button>
       </div>
       <div class="search-row">
@@ -7138,6 +7138,7 @@
   async function submitReview(id){
     const b = profile.bookings.find(x => x.id === id);
     if(!b) return;
+    if(!document.getElementById('rv-text-' + id).value.trim()){ showToast('Write a few words about the session first.', 'error'); return; }
     const { error } = await sb.from('reviews').insert({ booking_id: b.id, studio_id: b.studioId, user_id: profile.supabaseUserId,
       rating: Number(document.getElementById('rv-rating-' + id).value), comment: document.getElementById('rv-text-' + id).value.trim() });
     if(error && error.code !== '23505'){ showToast('Could not post the review: ' + error.message, 'error'); return; }
@@ -7635,8 +7636,35 @@ if(BACKEND_ENABLED){
 .ws-cal{display:grid;grid-template-columns:repeat(7,minmax(105px,1fr));gap:6px;overflow-x:auto}
 @media(max-width:800px){#console-root.open{grid-template-columns:1fr;grid-template-rows:minmax(0,1fr) auto}.ws-side h4,.ws-brand{display:none}.ws-side .ws-exit{position:static;margin:0;border:0}.ws-side{order:2;flex-direction:row;border-right:0;border-top:1px solid var(--border);padding:8px 8px calc(8px + env(safe-area-inset-bottom))}.ws-main{padding:16px}}
 </style>
-<div id="console-root" role="dialog" aria-label="Workspace"><nav class="ws-side" id="ws-side"></nav><main class="ws-main" id="ws-main"></main></div>
+<style>
+.vu{width:24px!important;height:24px!important;flex:none;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='12 10 56 60' fill='%23F0A63C'%3E%3Crect x='15' y='28.0' width='6' height='24' rx='3'/%3E%3Crect x='26' y='20.0' width='6' height='40' rx='3'/%3E%3Crect x='37' y='12.0' width='6' height='56' rx='3'/%3E%3Crect x='48' y='20.0' width='6' height='40' rx='3'/%3E%3Crect x='59' y='28.0' width='6' height='24' rx='3'/%3E%3C/svg%3E") center/contain no-repeat}.vu span{display:none!important}
+.vu,.brand-name{cursor:pointer!important}
+select{appearance:none;-webkit-appearance:none;cursor:pointer!important;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' fill='none' stroke='%23F0A63C' stroke-width='2'%3E%3Cpath d='M1 1l5 5 5-5'/%3E%3C/svg%3E")!important;background-repeat:no-repeat!important;background-position:right 14px center!important;padding-right:38px!important}
+input[type=checkbox],input[type=radio]{appearance:none;-webkit-appearance:none;width:18px;height:18px;flex:none;border:1.5px solid var(--amber-dim);border-radius:5px;background:var(--surface-2);display:inline-grid;place-content:center;vertical-align:middle;margin:0 8px 0 0}
+input[type=radio]{border-radius:50%}
+input[type=checkbox]:checked,input[type=radio]:checked{background:var(--amber);border-color:var(--amber)}
+input[type=checkbox]:checked::after{content:"";width:4px;height:9px;border:solid #161310;border-width:0 2px 2px 0;transform:translateY(-1px) rotate(45deg)}
+input[type=radio]:checked::after{content:"";width:7px;height:7px;border-radius:50%;background:#161310}
+input:focus-visible,select:focus-visible{outline:2px solid var(--amber);outline-offset:2px}
+input[type=date],input[type=time],label:has(input[type=checkbox]),label:has(input[type=radio]){cursor:pointer!important}
+p+button,p+.reset-btn,button+p{margin-top:12px}
+.cal-bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;width:100%}.cal-bar .auth-input{width:auto!important;margin:0}.cal-bar .ws-btn{margin:0;padding:10px 14px}
+.ws-cal{width:100%}.ws-cal>.ws-card{min-height:96px;display:flex;flex-direction:column;gap:6px}
+#ws-menu{display:none}
+@media(max-width:1100px){
+#console-root.open{grid-template-columns:1fr!important;grid-template-rows:auto minmax(0,1fr)!important}
+#ws-menu{display:block;justify-self:start;margin:calc(10px + env(safe-area-inset-top)) 16px 0;padding:10px 14px}
+#console-root .ws-side{position:fixed;top:0;bottom:0;left:0;width:250px;z-index:2;order:0;flex-direction:column;overflow:auto;background:var(--bg,#14110f);border:0;border-right:1px solid var(--border);padding:calc(16px + env(safe-area-inset-top)) 10px 16px;transform:translateX(-105%);transition:transform .2s}
+#console-root.menu .ws-side{transform:none;box-shadow:0 0 0 100vmax rgba(0,0,0,.55)}
+.ws-side h4{display:block!important}.ws-brand{display:flex!important}.ws-side button{flex:none}}
+</style>
+<div id="console-root" role="dialog" aria-label="Workspace"><nav class="ws-side" id="ws-side"></nav><button class="ws-btn" id="ws-menu" onclick="event.stopPropagation(); this.parentNode.classList.toggle('menu')">☰ Menu</button><main class="ws-main" id="ws-main"></main></div>
 <script>
+document.addEventListener('click', e => {
+  const root = document.getElementById('console-root');
+  if(e.target.closest('.vu, .brand-name')){ root.classList.remove('open', 'menu'); nav('home'); return; }
+  if(!e.target.closest('#ws-side') || e.target.closest('button')) root.classList.remove('menu');
+});
 // Founder and studio workspaces. The database enforces who may read or change each thing.
 const ws = { founder:false, rows:[], section:'Today', week:0 };
 const wsEl = id => document.getElementById(id);
@@ -7703,10 +7731,15 @@ const wsViews = {
       + wsBtn('Export CSV', 'exportWorkspace()') + '<div id="ws-list"></div>';
   },
   Calendar(){
-    const start = new Date(); start.setDate(start.getDate() + ws.week * 7);
-    const days = Array.from({ length:7 }, (_, i) => new Date(start.getFullYear(), start.getMonth(), start.getDate() + i));
-    return wsBtn('← Previous', 'ws.week--; consoleShow(\'Calendar\')') + wsBtn('Next →', 'ws.week++; consoleShow(\'Calendar\')') + '<div class="ws-cal">'
-      + days.map(d => '<div class="ws-card"><b>' + d.toLocaleDateString('en-IN', { weekday:'short', day:'numeric', month:'short' }) + '</b>'
+    const month = ws.view === 'month', base = ws.date ? new Date(ws.date + 'T00:00') : new Date();
+    const first = month ? new Date(base.getFullYear(), base.getMonth(), 1) : base;
+    const count = month ? new Date(base.getFullYear(), base.getMonth() + 1, 0).getDate() : 7;
+    const days = Array.from({ length:count }, (_, i) => new Date(first.getFullYear(), first.getMonth(), first.getDate() + i));
+    return '<div class="cal-bar">' + wsBtn('‹', 'calStep(-1)')
+      + '<input class="auth-input" type="date" aria-label="Jump to date" value="' + localDate(base) + '" onchange="if(this.value){ ws.date=this.value; consoleShow(\'Calendar\') }">'
+      + wsBtn('›', 'calStep(1)') + wsBtn('Today', "ws.date=''; consoleShow('Calendar')")
+      + '<select class="auth-input" aria-label="View" onchange="ws.view=this.value; consoleShow(\'Calendar\')"><option value="week">7 days</option><option value="month"' + (month ? ' selected' : '') + '>Month</option></select></div>'
+      + '<div class="ws-cal">' + days.map(d => '<div class="ws-card"><b>' + d.toLocaleDateString('en-IN', { weekday:'short', day:'numeric', month:'short' }) + '</b>'
         + ws.rows.filter(r => r.booking_date === localDate(d) && ['pending','confirmed','completed'].includes(r.status)).sort((a, b) => a.time_slot.localeCompare(b.time_slot))
           .map(r => wsBtn(esc(r.time_slot) + ' ' + esc(r.customer) + (r.status === 'pending' ? ' ?' : ''), "openBooking('" + escJs(r.id) + "')")).join('') + '</div>').join('') + '</div>';
   },
@@ -7779,6 +7812,11 @@ const wsViews = {
     return '<div class="ws-card">' + (ws.founder ? 'Users, studio owner access and reports are in the classic dashboard.' : 'Listing details, photos, time slots and blocked dates are in the classic dashboard.') + '<br>' + wsBtn('Open classic dashboard', 'closeConsole()') + (ws.founder ? wsBtn('Download data backup', 'downloadBackup()') : '') + '</div>';
   }
 };
+function calStep(n){
+  const d = ws.date ? new Date(ws.date + 'T00:00') : new Date();
+  if(ws.view === 'month') d.setMonth(d.getMonth() + n, 1); else d.setDate(d.getDate() + 7 * n);
+  ws.date = localDate(d); consoleShow('Calendar');
+}
 function savePrices(){
   const prices = {};
   document.querySelectorAll('.ws-price').forEach(i => { if(i.value) prices[i.dataset.slot] = Number(i.value); });
@@ -7789,7 +7827,12 @@ function studioPicker(section){
   if(!studios.some(s => s.id === ws.studio)) ws.studio = studios[0].id;
   return ws.founder ? '<select class="auth-input" aria-label="Studio" onchange="ws.studio=this.value; consoleShow(\'' + section + '\')">' + studios.map(x => '<option value="' + esc(x.id) + '"' + (x.id === ws.studio ? ' selected' : '') + '>' + esc(x.name) + '</option>').join('') + '</select>' : '';
 }
-function addStaff(){ wsRun(sb.rpc('add_staff', { p_studio: ws.studio, p_email: wsEl('ws-staff-email').value }), 'Staff added.'); }
+function addStaff(){
+  const email = wsEl('ws-staff-email').value.trim();
+  if(!email){ showToast('Enter the staff member\u2019s email first.', 'error'); return; }
+  if(!/^\S+@\S+\.\S+$/.test(email)){ showToast('That email address looks incomplete.', 'error'); return; }
+  wsRun(sb.rpc('add_staff', { p_studio: ws.studio, p_email: email }), 'Staff added.');
+}
 function removeStaff(id){ wsRun(sb.rpc('remove_staff', { p_studio: ws.studio, p_user: id }), 'Removed.'); }
 function blockTime(){
   const date = wsEl('ws-block-date').value, from = wsEl('ws-block-from').value || null, to = wsEl('ws-block-to').value || null;
