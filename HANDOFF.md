@@ -89,3 +89,53 @@ Opening hours per weekday, staff accounts with limited access (design the permis
 **With the owner**
 - Short, plain answers. They upload through the GitHub website: give a ZIP of only the changed files and say whether to run any SQL.
 - Say what was and wasn't tested.
+
+## 30 December 2026: weekly repeat bookings
+- `phase23_weekly_repeat.sql` is applied. `book_series()` makes 2 or 4 bookings in one transaction; `studios.recurring_discount_pct` (0 to 25) is set in the workspace under Pricing. A series counts as one toward the 3-booking limit; one active series per user; discount and coupon never stack.
+- Database self-test passed (rolled back). Screen not tested in a browser.
+- Known gap: cancelling weeks keeps the discount on the remaining ones.
+- Next: add-ons, then VIP and loyalty, then Part B (gear filters, audio, "From ₹X/hr", achievements). Owner also wants: premium checkboxes and alignment, calendar clean-up, filter/sort, fuller List Your Studio page, search suggestions and history, phone menu for dashboards. Check which the earlier batches already fixed.
+
+## 30 December 2026: add-ons, studio loyalty, discount gap
+- `phase24_addons_loyalty.sql` is applied and its database self-test passed (rolled back).
+- Add-ons and the loyalty switch are set in the workspace under Pricing. Loyalty: 5% after 5 completed sessions at that studio, 10% after 15; discounts never stack; add-ons are not discounted.
+- A series cut below 2 weeks by the customer loses its repeat discount (unpaid bookings only).
+- Cards show "From ₹X" when a time is cheaper than the base rate. Premium checkbox styling added.
+- Not browser tested. Next: VIP, check-in PIN, WhatsApp button, then Part B and the UI list.
+
+## 30 December 2026: PIN, WhatsApp, gear, achievements
+- `phase25_pin_gear.sql` is applied. Confirmed bookings get a 4-digit PIN. Gear is set under Pricing and filtered by chips on Studios. 15 badges on Profile. Not browser tested.
+- Left: VIP (grant/revoke, 15% off, limit 8, 8-week series), audio previews, then the owner's UI list: calendar, filter/sort and custom shortcuts, search suggestions and history with remove, List Your Studio details, blank-input checks on every button, phone menu for dashboards, logo and favicon match, logo goes home, spacing, black-and-gold everywhere, dropdown arrows, pointer cursor on text fields. Check which earlier batches already fixed.
+
+## 30 December 2026: VIP and room samples
+- `phase26_vip_audio.sql` is applied (VIP protection test passed). VIP is granted in the founder workspace under Settings, by email: 15% off, 8 upcoming bookings, 8-week series. Audio samples are uploaded under Pricing (bucket `studio-audio`). Upload and playback not tested.
+- Removing a sample leaves the file in storage.
+- UI list checked in code only: logo to Home, search history removal, custom filters, phone menu are present. Spacing, arrows, cursors and logo/favicon match need a look on screen.
+- All of Part A and Part B is now built. Next: browser testing on phone and laptop.
+
+## 30 December 2026: screenshot fixes and badges
+- Live migration `phase27_badges_reviews` (SQL in `phase27_badges_reviews.sql`): featured_badges, public_badges(), studio_reviews_v2(), review text required, one blank review deleted.
+- PIN pass on Home and Profile, medal badges with unlock animation, up to 2 shown on reviews, tap for member badges. Gear chips behind a Gear button. Not browser tested.
+- Confirmations (cancel, decline, delete account, remove sample, revoke VIP) use one Yes/No popup, `askYesNo()`. Use it for any new confirmation.
+
+## 30 December 2026: screenshot fixes, check-in, security
+- `phase28_seen_badges.sql`: achievement popup on Home only, once per account. PIN strip, Studios search dropdown, Clear all in shortcuts.
+- `phase29_check_in.sql` then `phase30_security.sql`: PINs in `booking_pins` (customer only), studio types the PIN (`check_in_v2`, 5 tries), owners cannot edit customer booking details, no self-reviews, founder-only studio delete, staff notices.
+- Owner guard and staff notices not tested with real owner or staff accounts.
+
+## 30 December 2026: whole-site audit
+- `phase31_hardening.sql` applied: booking time, horizon and published checks; page view limits; reviews readable only by writer and founder; founder check-in unlock; search paths and trigger grants. Webhook checks the amount.
+- Checked: database policies and Supabase advisors, escaping, API files, headless load in demo mode at 390 and 1366 px (no script errors or overflow). Signed-in screens not browser tested.
+- Open: no backups or test database (cost/plan), payments never run, PostGIS sits in `public`, leaked password protection off (Google sign-in only).
+
+## 30 December 2026: commission tracking
+- `phase33_commission.sql` applied. Workspace > Commission: 10% of completed sessions per half month, founder marks received and sets a free period; owners read only. Studios cannot cancel a started session. PIN card never shows "null".
+- Not tested signed in. Vercel Hobby does not allow commercial use: move hosting or go Pro before launch.
+
+## 30 December 2026: stage 1 fixes (branch `fix/stage-1`)
+- `phase34_stage1_fixes.sql` is applied to the live database: empty-PIN check-in closed, blank announcements rejected, gear limited to the app's list.
+- Front end, on the branch until merged: wrong-PIN lock reset shows only when locked, all of today's PINs listed, undo for manual "paid", Studio Dashboard hidden from customers, blank username and announcement rejected, picture and gear escaped, workspace alignment. Webhook checks currency and captured status.
+- Checked: build, headless load at 390 and 1366 px in demo mode (no script errors). Signed-in screens not tested.
+- Reviewed, no change: PIN race (the booking row lock already makes attempts run one at a time).
+- Next, stage 2: advance payment by UPI QR, booking-limited chat. Stage 3: verification and public profiles (includes reviewer IDs exposed by `studio_reviews_v2`), moderation. Stage 4: staff permissions, one session per account.
+- Open: partial series pricing, founder email auto-role. Hosting stays on Vercel (owner decision).

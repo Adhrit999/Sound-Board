@@ -9,7 +9,7 @@ export async function POST(request) {
   if (given.length !== expected.length || !timingSafeEqual(given, expected)) return new Response('bad signature', { status: 401 });
   const event = JSON.parse(raw);
   const p = event.payload?.payment?.entity;
-  if (event.event !== 'payment.captured' || !p?.order_id) return new Response('ignored');
+  if (event.event !== 'payment.captured' || !p?.order_id || p.status !== 'captured' || p.currency !== 'INR' || !Number.isInteger(p.amount)) return new Response('ignored');
   const res = await fetch(`${e.SUPABASE_URL}/rest/v1/bookings?payment_order_id=eq.${encodeURIComponent(p.order_id)}&payment_status=eq.unpaid&price=eq.${Number(p.amount) / 100}`, {
     method: 'PATCH',
     headers: { apikey: e.SUPABASE_SERVICE_ROLE_KEY, Authorization: `Bearer ${e.SUPABASE_SERVICE_ROLE_KEY}`, 'Content-Type': 'application/json' },

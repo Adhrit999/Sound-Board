@@ -1389,7 +1389,7 @@ dialog.ask div{display:flex;gap:12px}dialog.ask button{flex:1;width:auto;height:
 .gear-row{padding:0 20px}
 .medal{--m:var(--teal)}.medal .hex{fill:var(--m);fill-opacity:.2;stroke:var(--m)}.medal .ico{stroke:var(--m)}
 .confetti{position:absolute;top:-12px;width:8px;height:14px;animation:fall 2.6s ease-in forwards}@keyframes fall{to{transform:translateY(105vh) rotate(720deg)}}
-#pin-strip{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(84px + env(safe-area-inset-bottom));z-index:50;display:flex;gap:14px;align-items:center;white-space:nowrap;padding:12px 20px;border:0;border-radius:999px;background:var(--amber);color:#15120c;font:600 13px Inter,sans-serif;cursor:pointer}
+#pin-strip{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(84px + env(safe-area-inset-bottom));z-index:50;display:flex;flex-direction:column;gap:4px;align-items:center;white-space:nowrap;max-width:calc(100% - 24px);overflow-x:auto;padding:12px 20px;border:0;border-radius:28px;background:var(--amber);color:#15120c;font:600 13px Inter,sans-serif;cursor:pointer}
 #pin-strip b{font-size:22px;letter-spacing:6px}body.on-home #pin-strip{display:none}
 @media (prefers-reduced-motion:reduce){.confetti{display:none}}
 </style>
@@ -1957,10 +1957,10 @@ dialog.ask div{display:flex;gap:12px}dialog.ask button{flex:1;width:auto;height:
         </div>
       </div>
 
-      <div class="section">
+      <div class="section" id="owner-section" style="display:none;">
         <div class="eyebrow">For Studio Owners</div>
         <div style="border:1px solid var(--border); border-radius:var(--radius-md); overflow:hidden; margin-top:6px;">
-          <div class="list-item" onclick="openStudioOwnerHub()"><div class="list-icon">🏢</div><span>Studio Dashboard</span><span class="chev">›</span></div>
+          <div class="list-item" id="owner-entry" onclick="openStudioOwnerHub()"><div class="list-icon">🏢</div><span>Studio Dashboard</span><span class="chev">›</span></div>
         </div>
       </div>
 
@@ -2897,7 +2897,7 @@ dialog.ask div{display:flex;gap:12px}dialog.ask button{flex:1;width:auto;height:
   async function sendAnnouncement(btn){
     const title = document.getElementById('fd-ann-title');
     const message = document.getElementById('fd-ann-body');
-    if(!BACKEND_ENABLED || !title.value.trim()){ showToast('Add a title first.', 'error'); return; }
+    if(!BACKEND_ENABLED || !title.value.trim() || !message.value.trim()){ showToast('Add a title and a message first.', 'error'); return; }
     btn.disabled = true;
     const { data, error } = await sb.rpc('send_announcement', { p_title: title.value, p_body: message.value });
     btn.disabled = false;
@@ -5172,7 +5172,7 @@ dialog.ask div{display:flex;gap:12px}dialog.ask button{flex:1;width:auto;height:
       const displayName = a.username || a.name || 'Musician';
       const initials = displayName.trim().charAt(0).toUpperCase() || 'U';
       const avatarHtml = a.picture
-        ? '<img src="' + a.picture + '" alt="" loading="lazy" style="width:100%; height:100%; object-fit:cover;">'
+        ? '<img src="' + esc(a.picture) + '" alt="" loading="lazy" style="width:100%; height:100%; object-fit:cover;">'
         : initials;
       return '<div class="account-row" onclick="switchToAccount(\'' + key + '\')">'
         + '<div class="account-row-avatar">' + avatarHtml + '</div>'
@@ -5398,7 +5398,7 @@ dialog.ask div{display:flex;gap:12px}dialog.ask button{flex:1;width:auto;height:
     const displayName = profile.username || profile.name || 'Musician';
     const initials = displayName.trim().charAt(0).toUpperCase() || 'U';
     const avatarHtml = profile.picture
-      ? '<img src="' + profile.picture + '" alt="" loading="lazy" style="width:100%; height:100%; border-radius:inherit; object-fit:cover; cursor:pointer;">'
+      ? '<img src="' + esc(profile.picture) + '" alt="" loading="lazy" style="width:100%; height:100%; border-radius:inherit; object-fit:cover; cursor:pointer;">'
       : initials;
 
     const homeAvatar = document.getElementById('home-avatar');
@@ -5447,6 +5447,10 @@ dialog.ask div{display:flex;gap:12px}dialog.ask button{flex:1;width:auto;height:
     // Postgres itself. In demo mode (no backend), profile.role is never
     // set to 'founder', so this section stays hidden — which is correct,
     // since there's no real founder identity to check in demo mode.
+    const isOwner = profile.role === 'founder' || profile.role === 'studio_owner';
+    const ownerSection = document.getElementById('owner-section');
+    document.getElementById('owner-entry').style.display = isOwner ? '' : 'none';
+    ownerSection.style.display = isOwner || ownerSection.querySelector('.staff-entry') ? '' : 'none';
     const founderSection = document.getElementById('founder-section');
     if(founderSection){
       founderSection.style.display = profile.role === 'founder' ? 'block' : 'none';
@@ -5604,11 +5608,10 @@ dialog.ask div{display:flex;gap:12px}dialog.ask button{flex:1;width:auto;height:
 
   function saveEditProfile(){
     const val = document.getElementById('edit-profile-username').value.trim();
-    if(val){
-      profile.username = val;
-      saveProfile();
-      renderProfileUI();
-    }
+    if(!val){ showToast('Enter a username first.', 'error'); return; }
+    profile.username = val;
+    saveProfile();
+    renderProfileUI();
     closeSubpage();
     showToast('Profile updated.');
   }
@@ -7592,10 +7595,18 @@ function drawRows(key){
   const list = filtered(key);
   document.getElementById(key + '-rows').innerHTML = list.length ? '<table><tr><th>Date</th><th>Time</th><th>Customer</th><th>Studio</th><th>Price</th><th>Status</th><th>Payment</th></tr>'
     + list.map(r => '<tr><td>' + esc(r.booking_date) + '</td><td>' + esc(r.time_slot) + '</td><td>' + esc(r.customer) + '</td><td>' + esc(r.studio) + '</td><td>₹' + Number(r.price) + '</td><td>' + esc(r.status) + '</td><td>'
-    + (r.payment_status === 'unpaid' && ['confirmed','completed'].includes(r.status) ? '<button class="reset-btn" onclick="markPaid(\'' + key + '\',\'' + escJs(r.id) + '\')">Mark paid</button>' : esc(r.payment_status)) + '</td></tr>').join('') + '</table>'
+    + (r.payment_status === 'unpaid' && ['confirmed','completed'].includes(r.status) ? '<button class="reset-btn" onclick="markPaid(\'' + key + '\',\'' + escJs(r.id) + '\')">Mark paid</button>' : esc(r.payment_status) + (r.payment_status === 'paid' ? ' <button class="reset-btn" onclick="undoPaid(\'' + key + '\',\'' + escJs(r.id) + '\')">Undo</button>' : '')) + '</td></tr>').join('') + '</table>'
     : '<div class="empty-note">No bookings match.</div>';
 }
+async function undoPaid(key, id){
+  if(!await askYesNo('Undo paid?', 'This booking will show as unpaid again.')) return;
+  const { error } = await sb.from('bookings').update({ payment_status:'unpaid', paid_at:null }).eq('id', id).eq('payment_status', 'paid').is('payment_id', null).select('id').single();
+  if(error){ showToast('Could not undo it: ' + error.message, 'error'); return; }
+  boards[key].find(r => r.id === id).payment_status = 'unpaid';
+  drawRows(key);
+}
 async function markPaid(key, id){
+  if(!await askYesNo('Mark as paid?', 'Only do this once the money has reached you.')) return;
   const { error } = await sb.from('bookings').update({ payment_status:'paid', paid_at: new Date().toISOString() }).eq('id', id);
   if(error){ showToast('Could not mark it paid: ' + error.message, 'error'); return; }
   boards[key].find(r => r.id === id).payment_status = 'paid';
@@ -7650,7 +7661,7 @@ async function loadListings(){
     if(r.slots && r.slots.length) s.slots = r.slots.filter(x => /^\d\d:\d\d$/.test(x));
   });
   const rates = await sb.from('studios').select('id, slot_prices, gear_tags, audio_urls');
-  (rates.data || []).forEach(r => { const s = studios.find(x => x.id === r.id); if(s) s.low = Math.min(...Object.values(r.slot_prices || {}).map(Number)); if(s) s.gear = r.gear_tags; if(s) s.audio = r.audio_urls; });
+  (rates.data || []).forEach(r => { const s = studios.find(x => x.id === r.id); if(s) s.low = Math.min(...Object.values(r.slot_prices || {}).map(Number)); if(s) s.gear = (r.gear_tags || []).map(clean); if(s) s.audio = r.audio_urls; });
   cardCache.clear(); render(); renderHome();
 }
 if(BACKEND_ENABLED) loadListings();
@@ -7761,7 +7772,8 @@ html{color-scheme:dark;scrollbar-color:var(--surface-3,#2E291F) transparent}
 #top-search:focus-visible{outline:none}.topbar-search:focus-within{border-color:var(--amber)}
 #top-suggest{position:absolute;left:0;right:0;top:calc(100% + 6px);z-index:60;max-height:60vh;overflow:auto;text-align:left}
 .sh-x{background:none;border:0;color:var(--text-faint);padding:0 8px;line-height:1;cursor:pointer}
-.ws-main>*{max-width:960px;margin-left:auto;margin-right:auto}.ws-sec{max-width:960px}
+.ws-main{padding-inline:max(16px,calc((100% - 960px) / 2))}.ws-main>*{max-width:960px}.ws-sec{max-width:960px}
+.ws-cal>.ws-card{margin-top:0}
 .ws-main .empty-note{color:var(--text-dim)}
 .ws-sec>.ws-btn{align-self:flex-start;margin:0;padding:11px 22px;font-weight:700;background:var(--amber);border-color:var(--amber);color:#161310}
 .ws-btn.danger,.ws-sec>.ws-btn.danger{background:transparent;border-color:var(--danger);color:var(--danger)}
@@ -8045,6 +8057,7 @@ async function openStaffWorkspace(studioId){
     const { data } = await sb.rpc('my_staff_studios');
     screen.querySelectorAll('.staff-entry').forEach(el => el.remove());
     const anchor = screen.querySelector('[onclick="openStudioOwnerHub()"]');
+    if((data || []).length) document.getElementById('owner-section').style.display = '';
     (data || []).forEach(s => anchor.insertAdjacentHTML('afterend', '<div class="list-item staff-entry" role="button" tabindex="0" onclick="openStaffWorkspace(\'' + escJs(s.id) + '\')"><div class="list-icon">🎫</div><span>Staff: ' + esc(s.title) + '</span><span class="chev">›</span></div>'));
   }).observe(screen, { attributes:true, attributeFilter:['class'] });
 })();
@@ -8092,8 +8105,8 @@ function openBooking(id){
   wsEl('ws-main').innerHTML = '<h2>Booking ' + esc(id.slice(0,8).toUpperCase()) + '</h2><div class="ws-card">'
     + [['Customer', r.customer], ['Studio', r.studio], ['Session', r.booking_date + ' at ' + r.time_slot + ' · ' + r.hours + ' hr'], ['Customer note', r.note || 'None'], ['Status', r.status]].concat(ws.staff ? [] : [['Price', rupees(r.price)], ['Payment', r.payment_status]]).map(([k, v]) => '<p>' + k + ': <b>' + esc(v) + '</b></p>').join('')
     + (r.status === 'pending' ? act('Accept', 'confirmed') + act('Decline', 'declined') : '') + (r.status === 'confirmed' && !ws.staff ? act('Cancel booking', 'cancelled') : '')
-    + (!ws.staff && r.payment_status === 'unpaid' && ['confirmed','completed'].includes(r.status) ? act('Mark paid', 'paid') : '') + wsBtn('Back', "consoleShow('" + ws.section + "')") + '</div>';
-  if(r.status === 'confirmed' && r.booking_date === localDate(new Date())) wsEl('ws-main').insertAdjacentHTML('beforeend', '<div class="ws-card"><label for="ws-pin">Customer\u2019s 4-digit PIN</label><input class="auth-input" id="ws-pin" inputmode="numeric" maxlength="4" autocomplete="off" onkeydown="if(event.key===\'Enter\') checkIn(\'' + escJs(id) + '\')">' + wsBtn('Check in', "checkIn('" + escJs(id) + "')") + (ws.founder ? wsBtn('Unlock check-in', "wsRun(sb.rpc('reset_checkin', { p_booking:'" + escJs(id) + "' }), 'Unlocked.')") : '') + '</div>');
+    + (!ws.staff && r.payment_status === 'unpaid' && ['confirmed','completed'].includes(r.status) ? act('Mark paid', 'paid') : '') + (!ws.staff && r.payment_status === 'paid' ? act('Undo paid', 'unpaid') : '') + wsBtn('Back', "consoleShow('" + ws.section + "')") + '</div>';
+  if(r.status === 'confirmed' && r.booking_date === localDate(new Date())) wsEl('ws-main').insertAdjacentHTML('beforeend', '<div class="ws-card"><label for="ws-pin">Customer\u2019s 4-digit PIN</label><input class="auth-input" id="ws-pin" inputmode="numeric" maxlength="4" autocomplete="off" onkeydown="if(event.key===\'Enter\') checkIn(\'' + escJs(id) + '\')">' + wsBtn('Check in', "checkIn('" + escJs(id) + "')") + (ws.founder ? '<span id="ws-unlock" hidden>' + wsBtn('Reset wrong-PIN lock', "wsRun(sb.rpc('reset_checkin', { p_booking:'" + escJs(id) + "' }), 'Lock reset. The customer still has to give their PIN.')") + '</span>' : '') + '</div>');
   sb.from('bookings').select('addons, booking_date, time_slot, hours, price, status, studios(title)').eq('id', id).single().then(({ data }) => {
     if(data && data.status === 'confirmed') wsEl('ws-main').insertAdjacentHTML('beforeend', '<div class="ws-card"><a class="ws-btn" target="_blank" rel="noopener" href="' + waLink(id, data) + '">Send via WhatsApp</a></div>');
     if(data && data.addons.length) wsEl('ws-main').insertAdjacentHTML('beforeend', '<div class="ws-card">Add-ons: ' + esc(data.addons.map(a => a.name + ' (₹' + a.amount + ')').join(', ')) + '</div>');
@@ -8103,7 +8116,10 @@ async function checkIn(id){
   const pin = wsEl('ws-pin').value.trim();
   if(!/^\d{4}$/.test(pin)){ showToast('Enter the 4-digit PIN.', 'error'); return; }
   const { data, error } = await sb.rpc('check_in_v2', { p_booking: id, p_pin: pin });
-  if(error || data){ showToast(data || 'Could not check in.', 'error'); return; }
+  if(error || data){
+    if(/^Too many/.test(data || '') && wsEl('ws-unlock')) wsEl('ws-unlock').hidden = false;
+    showToast(data || 'Could not check in.', 'error'); return;
+  }
   showToast('Checked in.'); wsEl('ws-pin').closest('.ws-card').textContent = 'Checked in \u2713';
 }
 async function wsRun(query, done, section){
@@ -8115,6 +8131,11 @@ async function changeBooking(id, to){
   if(to === 'cancelled' && !await askYesNo('Cancel this booking?', 'The customer loses this time slot.')) return;
   if(to === 'declined' && !await askYesNo('Decline this request?', 'The customer will be told it was declined.')) return;
   const from = ws.rows.find(x => x.id === id).status;
+  if(to === 'paid' && !await askYesNo('Mark as paid?', 'Only do this once the money has reached you.')) return;
+  if(to === 'unpaid'){
+    if(!await askYesNo('Undo paid?', 'This booking will show as unpaid again.')) return;
+    wsRun(sb.from('bookings').update({ payment_status:'unpaid', paid_at:null }).eq('id', id).eq('payment_status', 'paid').is('payment_id', null).select('id').single(), 'Marked unpaid.'); return;
+  }
   const patch = to === 'paid' ? { payment_status:'paid', paid_at:new Date().toISOString() } : { status:to };
   if(ws.staff){ wsRun(sb.rpc('staff_decide', { p_booking:id, p_status:to }), 'Saved.', 'Bookings'); return; }
   wsRun(sb.from('bookings').update(patch).eq('id', id).eq('status', from).select('id').single(), 'Saved.');
@@ -8122,7 +8143,9 @@ async function changeBooking(id, to){
 function setVerified(id, on){ wsRun(sb.from('studios').update({ verified:on }).eq('id', id).select('id').single(), 'Saved.'); }
 function wsDecide(id, ok){ wsRun(ok ? sb.rpc('admin_approve_application', { p_id:id }) : sb.from('studio_applications').update({ status:'rejected' }).eq('id', id), ok ? 'Approved. Verify the studio to publish it.' : 'Rejected.'); }
 function resolveTicket(id){ wsRun(sb.from('feedback').update({ resolved:true }).eq('id', id), 'Resolved.'); }
-function wsAnnounce(){ wsRun(sb.rpc('send_announcement', { p_title:wsEl('ws-ann-title').value, p_body:wsEl('ws-ann-body').value }), 'Sent.'); }
+function wsAnnounce(){
+  if(!wsEl('ws-ann-title').value.trim() || !wsEl('ws-ann-body').value.trim()){ showToast('Add a title and a message first.', 'error'); return; }
+  wsRun(sb.rpc('send_announcement', { p_title:wsEl('ws-ann-title').value, p_body:wsEl('ws-ann-body').value }), 'Sent.'); }
 [['screen-founder-dashboard', true], ['screen-studio-dashboard', false]].forEach(([id, founder]) => {
   const screen = wsEl(id); let was = false;
   const button = document.createElement('button'); button.className = 'apply-btn'; button.textContent = 'Open workspace'; button.style.cssText = 'margin:12px 16px;width:calc(100% - 32px)';
@@ -8302,9 +8325,10 @@ async function showProfileExtras(){
   const next = mine.data.filter(b => b.status === 'confirmed' && b.booking_date >= now).sort((a, b) => (a.booking_date + a.time_slot).localeCompare(b.booking_date + b.time_slot))[0];
   slotBox('home-pass', 'screen-home').innerHTML = next ? passCard(next) : '';
   document.getElementById('pin-strip')?.remove();
-  if(next && next.booking_date === now && !next.checked_in_at){
+  const today = mine.data.filter(b => b.status === 'confirmed' && b.booking_date === now && !b.checked_in_at).sort((a, b) => a.time_slot.localeCompare(b.time_slot));
+  if(today.length){
     const strip = document.createElement('button'); strip.id = 'pin-strip';
-    strip.innerHTML = 'Today ' + esc(next.time_slot) + ' · PIN <b>' + esc(next.checkin_pin) + '</b>';
+    strip.innerHTML = today.map(b => '<span>Today ' + esc(b.time_slot) + ' · ' + esc(b.studios ? b.studios.title : 'Studio') + ' · PIN <b>' + esc(b.checkin_pin) + '</b></span>').join('');
     strip.onclick = () => nav('home');
     document.body.append(strip);
   }
