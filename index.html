@@ -7955,17 +7955,22 @@ const wsViews = {
       + wsBtn('Export CSV', 'exportWorkspace()') + '<div id="ws-list"></div>';
   },
   Calendar(){
-    const month = ws.view === 'month', base = ws.date ? new Date(ws.date + 'T00:00') : new Date();
+    const month = ws.view === 'month', base = ws.date ? new Date(ws.date + 'T00:00') : new Date(), today = localDate(new Date());
     const first = month ? new Date(base.getFullYear(), base.getMonth(), 1) : base;
     const count = month ? new Date(base.getFullYear(), base.getMonth() + 1, 0).getDate() : 7;
     const days = Array.from({ length:count }, (_, i) => new Date(first.getFullYear(), first.getMonth(), first.getDate() + i));
-    return '<div class="cal-bar">' + wsBtn('‹', 'calStep(-1)')
-      + '<input class="auth-input" type="date" aria-label="Jump to date" value="' + localDate(base) + '" onchange="if(this.value){ ws.date=this.value; consoleShow(\'Calendar\') }">'
-      + wsBtn('›', 'calStep(1)') + wsBtn('Today', "ws.date=''; consoleShow('Calendar')")
-      + '<select class="auth-input" aria-label="View" onchange="ws.view=this.value; consoleShow(\'Calendar\')"><option value="week">7 days</option><option value="month"' + (month ? ' selected' : '') + '>Month</option></select></div>'
-      + '<div class="ws-cal">' + days.map(d => '<div class="ws-card"><b>' + d.toLocaleDateString('en-IN', { weekday:'short', day:'numeric', month:'short' }) + '</b>'
-        + ws.rows.filter(r => r.booking_date === localDate(d) && ['pending','confirmed','completed'].includes(r.status)).sort((a, b) => a.time_slot.localeCompare(b.time_slot))
-          .map(r => wsBtn(esc(r.time_slot) + ' ' + esc(r.customer) + (r.status === 'pending' ? ' ?' : ''), "openBooking('" + escJs(r.id) + "')")).join('') + '</div>').join('') + '</div>';
+    const on = d => ws.rows.filter(r => r.booking_date === localDate(d) && ['pending','confirmed','completed'].includes(r.status)).sort((a, b) => a.time_slot.localeCompare(b.time_slot));
+    const all = days.flatMap(on), waiting = all.filter(r => r.status === 'pending').length;
+    const fmt = (d, o) => d.toLocaleDateString('en-IN', o);
+    const title = month ? fmt(first, { month:'long', year:'numeric' }) : fmt(first, { day:'numeric', month:'short' }) + ' – ' + fmt(days[6], { day:'numeric', month:'short', year:'numeric' });
+    const head = '<div class="cl-head"><div><h2>' + title + '</h2><p>' + all.length + ' sessions · ' + all.reduce((n, r) => n + Number(r.hours), 0) + ' hours · <b>' + waiting + ' waiting for approval</b></p></div>'
+      + '<div class="cl-tools">' + wsBtn('‹', 'calStep(-1)') + wsBtn('Today', "ws.date=''; consoleShow('Calendar')") + wsBtn('›', 'calStep(1)')
+      + wsBtn(month ? 'Week view' : 'Month view', "ws.view='" + (month ? 'week' : 'month') + "'; consoleShow('Calendar')")
+      + '<input class="auth-input" type="date" aria-label="Jump to date" value="' + localDate(base) + '" onchange="if(this.value){ ws.date=this.value; consoleShow(\'Calendar\') }"></div></div>';
+    if(month) return head + '<div class="cl-month">' + ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'].map(n => '<small>' + n + '</small>').join('') + '<span></span>'.repeat(first.getDay())
+      + days.map(d => { const n = on(d).length; return '<button type="button" class="cl-cell' + (localDate(d) === today ? ' now' : '') + '" onclick="ws.view=\'week\'; ws.date=\'' + localDate(d) + '\'; consoleShow(\'Calendar\')" aria-label="' + fmt(d, { day:'numeric', month:'long' }) + ', ' + n + ' sessions"><span>' + d.getDate() + '</span>' + (n ? '<b>' + n + '</b>' : '') + '</button>'; }).join('') + '</div>';
+    return head + '<div class="cl-week">' + days.map(d => '<section class="cl-day' + (localDate(d) === today ? ' now' : '') + '"><div class="cl-date"><small>' + fmt(d, { weekday:'short' }) + '</small><strong>' + d.getDate() + '</strong></div><div class="cl-list">'
+      + (on(d).map(r => '<button type="button" class="cl-item ' + esc(r.status) + '" onclick="openBooking(\'' + escJs(r.id) + '\')"><time>' + esc(r.time_slot) + '</time><span><strong>' + esc(r.customer) + '</strong><small>' + esc(r.studio) + ' · ' + Number(r.hours) + ' hr</small></span><em>' + esc(r.status) + '</em></button>').join('') || '<p>No sessions</p>') + '</div></section>').join('') + '</div>';
   },
   Customers(){
     const m = {};
@@ -8898,6 +8903,25 @@ document.getElementById('profile-public').onchange = async e => {
   showToast(error ? 'That did not save.' : 'Saved.', error ? 'error' : undefined);
 };
 </script>
+<style>
+/* Calendar */
+.cl-head{display:flex;flex-wrap:wrap;gap:16px;justify-content:space-between;align-items:flex-end;margin-bottom:20px}
+.cl-head h2{margin:0;font-family:'Space Grotesk',sans-serif;font-size:24px}.cl-head p{margin:6px 0 0;color:var(--text-dim);font-size:13px}.cl-head p b{color:var(--amber)}
+.cl-tools{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.cl-tools .ws-btn,.cl-tools .auth-input{margin:0;width:auto;height:40px;padding:0 14px}
+.cl-week{border:1px solid var(--border);border-radius:18px;overflow:hidden;background:var(--surface-2)}
+.cl-day{display:grid;grid-template-columns:72px minmax(0,1fr);gap:16px;padding:18px}.cl-day+.cl-day{border-top:1px solid var(--border)}
+.cl-date{text-align:center}.cl-date small{display:block;text-transform:uppercase;letter-spacing:.12em;font-size:10px;color:var(--text-faint)}.cl-date strong{font-size:28px;font-family:'Space Grotesk',sans-serif}
+.cl-day.now .cl-date strong,.cl-day.now .cl-date small{color:var(--amber)}
+.cl-list{display:flex;flex-direction:column;gap:8px;justify-content:center}.cl-list>p{margin:0;color:var(--text-faint);font-size:13px}
+.cl-item{display:flex;gap:16px;align-items:center;width:100%;padding:12px 16px;border:1px solid var(--border);border-left:3px solid var(--amber);border-radius:12px;background:var(--surface-3);color:var(--text);font:inherit;text-align:left;cursor:pointer}
+.cl-item.pending{border-left-style:dashed}.cl-item:hover{border-color:var(--amber)}
+.cl-item time{font-weight:700;color:var(--amber);flex:none}.cl-item span{flex:1;min-width:0;overflow-wrap:anywhere}.cl-item small{display:block;color:var(--text-faint);font-size:12px}
+.cl-item em{font-style:normal;font-size:10px;letter-spacing:.08em;text-transform:uppercase;color:var(--text-dim)}
+.cl-month{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px}.cl-month>small{text-align:center;color:var(--text-faint);font-size:11px;padding-bottom:4px}
+.cl-cell{min-height:72px;display:flex;flex-direction:column;justify-content:space-between;align-items:flex-start;padding:8px;border:1px solid var(--border);border-radius:12px;background:var(--surface-2);color:var(--text);font:inherit;cursor:pointer}
+.cl-cell.now{border-color:var(--amber)}.cl-cell b{align-self:flex-end;background:var(--amber);color:#161310;border-radius:99px;min-width:22px;padding:1px 6px;font-size:12px}
+@media(max-width:600px){.cl-day{grid-template-columns:48px minmax(0,1fr);gap:10px;padding:12px}.cl-item{flex-wrap:wrap;gap:6px 12px;padding:10px}.cl-month{gap:3px}.cl-cell{min-height:52px;padding:5px}}
+</style>
 <script>
 // Makes the browser's (and phone's) Back button move between app screens and popups.
 (function(){

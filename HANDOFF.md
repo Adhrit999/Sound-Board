@@ -165,3 +165,8 @@ Opening hours per weekday, staff accounts with limited access (design the permis
 - `phase38_reports_advance.sql` is applied: `chat_reports`, `file_report()`, private bucket `report-proof`; `confirm_advance` no longer needs a UTR (`claim_advance` is now unused).
 - A live booking sends a first chat message and opens the QR. Report button in each chat; Messages > Reports.
 - Not tested signed in. Open: unpaid-booking expiry, personal coupons in chat, calendar rebrand, spacing, series pricing, founder email role.
+
+## 30 December 2026: workspace calendar redesign
+- Founder and studio workspace Calendar: week agenda and month grid (front end only, no SQL). Tested with sample rows at 390, 820 and 1366 px.
+- Not changed: classic studio dashboard calendar, wider spacing pass.
+- Open: spacing pass, personal coupons in chat, unpaid-booking reminder, series pricing, founder email role.
