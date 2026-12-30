@@ -7812,13 +7812,42 @@ const wsTable = (head, body, empty) => body.length ? '<div class="ws-wrap"><tabl
 async function openConsole(founder){
   if(!BACKEND_ENABLED || !profile.supabaseUserId || (!founder && !profile.ownedStudioId)) return;
   ws.founder = founder; ws.week = 0; ws.staff = false;
-  const names = founder ? ['Today','Bookings','Calendar','Studios','Pricing','Reports','Customers','Reviews','Applications','Support','Announcements','Activity','Team','Settings'] : ['Today','Bookings','Calendar','Pricing','Reports','Customers','Reviews','Team','Settings'];
-  const groups = [['Operations', ['Today','Bookings','Calendar']], ['Management', ['Studios','Pricing','Team','Applications']], ['Insights', ['Customers','Reports','Reviews','Support','Announcements','Activity']], ['System', ['Settings']]];
+  const names = founder ? ['Today','Bookings','Calendar','Studios','Pricing','Reports','Commission','Customers','Reviews','Applications','Support','Announcements','Activity','Team','Settings'] : ['Today','Bookings','Calendar','Pricing','Reports','Commission','Customers','Reviews','Team','Settings'];
+  const groups = [['Operations', ['Today','Bookings','Calendar']], ['Management', ['Studios','Pricing','Team','Applications']], ['Insights', ['Customers','Reports','Commission','Reviews','Support','Announcements','Activity']], ['System', ['Settings']]];
   wsEl('ws-side').innerHTML = '<div class="ws-brand"><div class="vu on"><span></span><span></span><span></span><span></span></div><span class="brand-name">Sound Board</span></div>'
     + groups.map(([title, list]) => '<h4>' + title + '</h4>' + list.filter(n => names.includes(n)).map(n => '<button data-s="' + n + '" onclick="consoleShow(\'' + n + '\')">' + (n === 'Pricing' ? 'Pricing & Coupons' : n) + '</button>').join('')).join('')
     + '<button class="ws-exit" onclick="closeConsole()">← Exit Workspace</button>';
   wsEl('console-root').classList.add('open');
   await consoleShow('Today');
+}
+// Sound Board's 10% on completed sessions. 1st-14th is due on the 15th, the rest on the 1st.
+async function commissionView(){
+  const [b, p, t] = await Promise.all([
+    must2(sb.from('bookings').select('studio_id, booking_date, price').eq('status', 'completed').order('booking_date', { ascending:false }).limit(1000)),
+    must2(sb.from('commission_payments').select('*')), must2(sb.from('commission_terms').select('*'))]);
+  const rows = {};
+  b.filter(x => ws.founder || x.studio_id === profile.ownedStudioId).forEach(x => {
+    const month = x.booking_date.slice(0,7), first = Number(x.booking_date.slice(8)) < 15, period = month + (first ? '-01' : '-15');
+    const free = t.find(f => f.studio_id === x.studio_id);
+    const r = rows[x.studio_id + period] || (rows[x.studio_id + period] = { id:x.studio_id, period, sales:0, due:0, on: first ? month + '-15' : localDate(new Date(Number(month.slice(0,4)), Number(month.slice(5)), 1)) });
+    r.sales += Number(x.price);
+    if(!free || x.booking_date > free.free_until) r.due += Number(x.price) * 0.1;
+  });
+  const name = id => esc((studios.find(s => s.id === id) || {}).name || 'Studio');
+  const table = wsTable(['Studio','Period from','Sessions value','10% owed','Pay by','Status'], Object.values(rows).map(r => {
+    const due = Math.round(r.due), got = p.filter(x => x.studio_id === r.id && x.period === r.period).reduce((n, x) => n + Number(x.amount), 0), left = due - got;
+    return [name(r.id), r.period, rupees(r.sales), rupees(due), r.on, left <= 0 ? 'Settled' : (r.on < localDate(new Date()) ? 'Overdue ' : 'Due ') + rupees(left) + (ws.founder ? ' ' + wsBtn('Mark received', "commissionPaid('" + escJs(r.id) + "','" + r.period + "'," + due + ")") : '')];
+  }), 'No completed sessions yet.');
+  return table + (ws.founder ? '<h3>Founding partner free period</h3><select class="auth-input" id="ws-free-studio" aria-label="Studio">' + studios.map(s => '<option value="' + esc(s.id) + '">' + esc(s.name) + '</option>').join('') + '</select><input class="auth-input" type="date" id="ws-free-date" aria-label="Free until">' + wsBtn('Save free period', 'saveFreeUntil()') : '');
+}
+async function commissionPaid(id, period, amount){
+  if(!await askYesNo('Mark as received?', rupees(amount) + ' commission for the period from ' + period + '.')) return;
+  wsRun(sb.from('commission_payments').upsert({ studio_id:id, period, amount }), 'Recorded.');
+}
+function saveFreeUntil(){
+  const date = wsEl('ws-free-date').value;
+  if(!date){ showToast('Pick the last free date.', 'error'); return; }
+  wsRun(sb.from('commission_terms').upsert({ studio_id: wsEl('ws-free-studio').value, free_until: date }), 'Saved.');
 }
 function closeConsole(){ wsEl('console-root').classList.remove('open'); }
 async function loadRows(){
@@ -7839,7 +7868,7 @@ async function consoleShow(section){
   box.innerHTML = title + '<p class="empty-note">Loading…</p>';
   try{
     if(['Today','Bookings','Calendar','Customers','Reports'].includes(section)) await loadRows();
-    const html = await wsViews[section]();
+    const html = await (section === 'Commission' ? commissionView() : wsViews[section]());
     if(ws.turn === turn){ box.innerHTML = title + html; wsCards(box); if(section === 'Bookings') filterBookings(); }
   }catch(err){ if(ws.turn === turn) box.innerHTML = title + '<p class="empty-note">Could not load this. ' + esc(err.message || '') + '</p>' + wsBtn('Try again', "consoleShow('" + section + "')"); }
 }
@@ -8253,7 +8282,7 @@ function medal(name, size){
   return b ? '<svg style="' + (level === undefined ? '' : '--m:' + ['#cd8b52','#c9d1d9','var(--amber)'][level]) + '" class="medal" width="' + size + '" height="' + size + '" viewBox="0 0 64 64" role="img" aria-label="' + name + '"><title>' + name + '</title><path class="hex" d="M32 3l25 14.5v29L32 61 7 46.5v-29z"/><path class="ico" d="' + ICONS[b[2]] + '"/></svg>' : '';
 }
 function passCard(b){
-  return '<div class="pass"><div>' + (b.checked_in_at ? '<b>Checked in \u2713</b>' : '<small>YOUR CHECK-IN PIN</small><div class="pin">' + [...String(b.checkin_pin)].map(c => '<i>' + esc(c) + '</i>').join('') + '</div>') + '</div><div class="pass-info"><b>' + esc(clean(b.studios.title)) + '</b><span>' + esc(b.booking_date + ' at ' + b.time_slot) + '</span><span>Show this at the studio</span><a class="ws-btn" target="_blank" rel="noopener" href="' + waLink(b.id, b) + '">Send via WhatsApp</a></div></div>';
+  return '<div class="pass"><div>' + (b.checked_in_at ? '<b>Checked in \u2713</b>' : '<small>YOUR CHECK-IN PIN</small><div class="pin">' + [...String(b.checkin_pin || '----')].map(c => '<i>' + esc(c) + '</i>').join('') + '</div>') + '</div><div class="pass-info"><b>' + esc(clean(b.studios.title)) + '</b><span>' + esc(b.booking_date + ' at ' + b.time_slot) + '</span><span>Show this at the studio</span><a class="ws-btn" target="_blank" rel="noopener" href="' + waLink(b.id, b) + '">Send via WhatsApp</a></div></div>';
 }
 function slotBox(id, screenId){
   let box = document.getElementById(id);
