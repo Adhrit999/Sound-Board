@@ -10,7 +10,7 @@ export async function POST(request) {
   const event = JSON.parse(raw);
   const p = event.payload?.payment?.entity;
   if (event.event !== 'payment.captured' || !p?.order_id) return new Response('ignored');
-  const res = await fetch(`${e.SUPABASE_URL}/rest/v1/bookings?payment_order_id=eq.${encodeURIComponent(p.order_id)}&payment_status=eq.unpaid`, {
+  const res = await fetch(`${e.SUPABASE_URL}/rest/v1/bookings?payment_order_id=eq.${encodeURIComponent(p.order_id)}&payment_status=eq.unpaid&price=eq.${Number(p.amount) / 100}`, {
     method: 'PATCH',
     headers: { apikey: e.SUPABASE_SERVICE_ROLE_KEY, Authorization: `Bearer ${e.SUPABASE_SERVICE_ROLE_KEY}`, 'Content-Type': 'application/json' },
     body: JSON.stringify({ payment_status: 'paid', payment_id: p.id, paid_at: new Date().toISOString() })
