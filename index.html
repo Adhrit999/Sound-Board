@@ -4154,7 +4154,7 @@ dialog.ask div{display:flex;gap:12px}dialog.ask button{flex:1;width:auto;height:
       body.innerHTML = history.length
         ? '<div class="search-suggest-label" style="padding-left:0;">Recent searches'
           + '<span class="clear-history-link" onclick="clearSearchHistory(); renderSearchPageBody(\'\');">Clear history</span></div>'
-          + history.map(h => '<div class="search-suggest-row" style="padding-left:0;" onclick="searchPageSelectHistory(\'' + h.replace(/'/g, "\\'") + '\')"><span class="sfx">🕘</span>' + h + '</div>').join('')
+          + history.map(h => '<div class="search-suggest-row" style="padding-left:0;" onclick="searchPageSelectHistory(\'' + escJs(h) + '\')"><span class="sfx">🕘</span>' + esc(h) + '</div>').join('')
         : '';
       body.insertAdjacentHTML('beforeend', '<div class="search-suggest-label" style="padding-left:0;">Suggested studios</div>' + studios.slice(0, 5).map(s => '<div class="search-suggest-row" style="padding-left:0;" role="button" tabindex="0" onclick="openDetail(\'' + escJs(s.id) + '\')"><span class="sfx">🔍</span>' + esc(s.name) + '</div>').join(''));
       return;
@@ -8065,7 +8065,7 @@ function openBooking(id){
     + (r.status === 'pending' ? act('Accept', 'confirmed') + act('Decline', 'declined') : '') + (r.status === 'confirmed' && !ws.staff ? act('Cancel booking', 'cancelled') : '')
     + (!ws.staff && r.payment_status === 'unpaid' && ['confirmed','completed'].includes(r.status) ? act('Mark paid', 'paid') : '') + wsBtn('Back', "consoleShow('" + ws.section + "')") + '</div>';
   if(r.status === 'confirmed' && r.booking_date === localDate(new Date())) wsEl('ws-main').insertAdjacentHTML('beforeend', '<div class="ws-card"><label for="ws-pin">Customer\u2019s 4-digit PIN</label><input class="auth-input" id="ws-pin" inputmode="numeric" maxlength="4" autocomplete="off" onkeydown="if(event.key===\'Enter\') checkIn(\'' + escJs(id) + '\')">' + wsBtn('Check in', "checkIn('" + escJs(id) + "')") + '</div>');
-  sb.from('bookings').select('addons, checkin_pin, booking_date, time_slot, hours, price, status, studios(title)').eq('id', id).single().then(({ data }) => {
+  sb.from('bookings').select('addons, booking_date, time_slot, hours, price, status, studios(title)').eq('id', id).single().then(({ data }) => {
     if(data && data.status === 'confirmed') wsEl('ws-main').insertAdjacentHTML('beforeend', '<div class="ws-card"><a class="ws-btn" target="_blank" rel="noopener" href="' + waLink(id, data) + '">Send via WhatsApp</a></div>');
     if(data && data.addons.length) wsEl('ws-main').insertAdjacentHTML('beforeend', '<div class="ws-card">Add-ons: ' + esc(data.addons.map(a => a.name + ' (₹' + a.amount + ')').join(', ')) + '</div>');
   });
@@ -8073,8 +8073,8 @@ function openBooking(id){
 async function checkIn(id){
   const pin = wsEl('ws-pin').value.trim();
   if(!/^\d{4}$/.test(pin)){ showToast('Enter the 4-digit PIN.', 'error'); return; }
-  const { error } = await sb.rpc('check_in', { p_booking: id, p_pin: pin });
-  if(error){ showToast(error.message, 'error'); return; }
+  const { data, error } = await sb.rpc('check_in_v2', { p_booking: id, p_pin: pin });
+  if(error || data){ showToast(data || 'Could not check in.', 'error'); return; }
   showToast('Checked in.'); wsEl('ws-pin').closest('.ws-card').textContent = 'Checked in \u2713';
 }
 async function wsRun(query, done, section){
@@ -8209,7 +8209,7 @@ async function addSample(file){
   if(up.error || !list){ showToast('Could not upload the sample.', 'error'); return; }
   saveSamples([...list, bucket.getPublicUrl(path).data.publicUrl]);
 }
-async function removeSample(n){ if(!await askYesNo('Remove this sample?', 'Musicians will no longer hear it.')) return; const list = await sampleList(); if(list) saveSamples(list.filter((_, i) => i !== n)); }
+async function removeSample(n){ if(!await askYesNo('Remove this sample?', 'Musicians will no longer hear it.')) return; const list = await sampleList(); if(!list) return; const path = String(list[n]).split('/studio-audio/')[1]; if(path) await sb.storage.from('studio-audio').remove([path]); saveSamples(list.filter((_, i) => i !== n)); }
 function askYesNo(title, message){
   return new Promise(done => {
     const d = document.createElement('dialog'); d.className = 'ask';
@@ -8265,9 +8265,10 @@ async function showProfileExtras(){
   if(!BACKEND_ENABLED || !profile.supabaseUserId){ document.getElementById('pin-strip')?.remove(); return; }
   const uid = profile.supabaseUserId;
   const [mine, pub] = await Promise.all([
-    sb.from('bookings').select('id, studio_id, booking_date, time_slot, hours, price, status, addons, checkin_pin, checked_in_at, series_id, created_at, studios(title)').eq('user_id', uid),
+    sb.from('bookings').select('id, studio_id, booking_date, time_slot, hours, price, status, addons, booking_pins(pin), checked_in_at, series_id, created_at, studios(title)').eq('user_id', uid),
     sb.rpc('public_badges', { p_user: uid })]);
   if(mine.error || pub.error) return;
+  mine.data.forEach(b => b.checkin_pin = b.booking_pins ? b.booking_pins.pin : '');
   const now = localDate(new Date());
   const next = mine.data.filter(b => b.status === 'confirmed' && b.booking_date >= now).sort((a, b) => (a.booking_date + a.time_slot).localeCompare(b.booking_date + b.time_slot))[0];
   slotBox('home-pass', 'screen-home').innerHTML = next ? passCard(next) : '';
