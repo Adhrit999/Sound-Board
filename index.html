@@ -1957,6 +1957,13 @@ dialog.ask div{display:flex;gap:12px}dialog.ask button{flex:1;width:auto;height:
         </div>
       </div>
 
+      <div class="section">
+        <div class="eyebrow">Community</div>
+        <div style="border:1px solid var(--border); border-radius:var(--radius-md); overflow:hidden; margin-top:6px;">
+          <div class="list-item" onclick="openMembers()"><div class="list-icon">👥</div><span>Member profiles</span><span class="chev">›</span></div>
+        </div>
+      </div>
+
       <div class="section" id="owner-section" style="display:none;">
         <div class="eyebrow">For Studio Owners</div>
         <div style="border:1px solid var(--border); border-radius:var(--radius-md); overflow:hidden; margin-top:6px;">
@@ -2775,7 +2782,13 @@ dialog.ask div{display:flex;gap:12px}dialog.ask button{flex:1;width:auto;height:
 
     profile.supabaseUserId = user.id;
     profile.role = (dbProfile && dbProfile.role) || 'user';
+    if(dbProfile){
+      profile.username = dbProfile.username || profile.username;
+      if((dbProfile.genres || []).length) profile.genres = dbProfile.genres;
+    }
     saveProfile();
+    renderProfileUI();
+    if(dbProfile && !dbProfile.username && profile.onboarded) askUsername();
     renderSettingsUI(); // refresh Founder Dashboard entry visibility now that role is known
 
     document.querySelectorAll('.notif-bell').forEach(el => { el.style.display = 'flex'; });
@@ -5359,6 +5372,7 @@ dialog.ask div{display:flex;gap:12px}dialog.ask button{flex:1;width:auto;height:
       const selectedGenres = [...document.querySelectorAll('#onboarding-genres .chip-opt.on')].map(c => c.dataset.val);
       profile.genres = selectedGenres;
       saveProfile();
+      saveGenres();
       closeOnboarding();
       renderProfileUI();
       return;
@@ -5366,8 +5380,9 @@ dialog.ask div{display:flex;gap:12px}dialog.ask button{flex:1;width:auto;height:
 
     if(onboardingStep === 1){
       const uname = document.getElementById('onboarding-username').value.trim();
-      profile.username = uname || profile.name || 'Musician';
-      showOnboardingStep(2);
+      claimUsername(uname || (BACKEND_ENABLED ? '' : profile.name || 'Musician')).then(ok => {
+        if(ok && onboardingStep === 1) showOnboardingStep(2);
+      });
       return;
     }
     if(onboardingStep === 2){
@@ -5385,6 +5400,7 @@ dialog.ask div{display:flex;gap:12px}dialog.ask button{flex:1;width:auto;height:
       // checks it before ever calling openOnboarding() again.
       profile.onboarded = true;
       saveProfile();
+      saveGenres();
       setActiveAccountKey(profile.accountKey);
       closeOnboarding();
       renderProfileUI();
@@ -5606,11 +5622,10 @@ dialog.ask div{display:flex;gap:12px}dialog.ask button{flex:1;width:auto;height:
     openSettingsSubpage('Account', body);
   }
 
-  function saveEditProfile(){
+  async function saveEditProfile(){
     const val = document.getElementById('edit-profile-username').value.trim();
     if(!val){ showToast('Enter a username first.', 'error'); return; }
-    profile.username = val;
-    saveProfile();
+    if(!await claimUsername(val)) return;
     renderProfileUI();
     closeSubpage();
     showToast('Profile updated.');
@@ -5619,7 +5634,7 @@ dialog.ask div{display:flex;gap:12px}dialog.ask button{flex:1;width:auto;height:
   function openPrivacyPage(){
     openSettingsSubpage('Privacy', '<div style="color:var(--text-dim); font-size:13px; line-height:1.7;">'
       + '<b>What we store</b><br>Your name, email, username and genres, plus your bookings, favourites, reviews and notifications. Pages you visit in the app are logged for usage statistics. Some of this is also kept in your browser.'
-      + '<br><br><b>Who can see it</b><br>A studio owner sees your name and booking details for their studio. The Sound Board founder can see accounts and bookings. Reviews are public and show your first name. Messages about a booking can be read by you, the studio, its staff and the Sound Board founder.'
+      + '<br><br><b>Who can see it</b><br>A studio owner sees your name and booking details for their studio. The Sound Board founder can see accounts and bookings. Reviews are public and show your username. Signed-in members can open your profile (first name, genres, badges, studios you attended and your reviews) unless you hide it under Settings. Messages about a booking can be read by you, the studio, its staff and the Sound Board founder.'
       + '<br><br><b>Services we use</b><br>Supabase (database and sign-in), Vercel (hosting) and Google (sign-in and maps).'
       + '<br><br><b>Your choices</b><br>You can remove favourites and cancel bookings in the app, subject to the 24-hour rule. To have your account and data deleted, contact the Sound Board team.'
       + '</div>');
@@ -7042,7 +7057,7 @@ dialog.ask div{display:flex;gap:12px}dialog.ask button{flex:1;width:auto;height:
       if(uploadErr) throw uploadErr;
       const { data: urlData } = sb.storage.from('studio-photos').getPublicUrl(path);
       await must(sb.from('studio_photos').insert({ studio_id: s.id, url: urlData.publicUrl }));
-      showToast('Photo uploaded.');
+      showToast('Photo uploaded. It appears after Sound Board approves it.');
     } catch(err){
       showToast('Photo upload failed — check your Supabase Storage config.', 'error');
     }
@@ -7217,7 +7232,7 @@ dialog.ask div{display:flex;gap:12px}dialog.ask button{flex:1;width:auto;height:
   }
 
   function reviewHtml(r){
-    return '<div class="review-item"><div class="review-top"><span class="review-name">' + esc(r.name) + '</span>' + (r.uid ? '<button type="button" class="who" aria-label="View badges" onclick="openMember(\'' + escJs(r.uid) + '\')">' + ((r.badges || []).map(n => medal(n, 24)).join('') || 'Badges') + '</button>' : '') + '<span class="rating">⭐ ' + Number(r.rating).toFixed(1) + '</span></div><p class="review-text">' + esc(r.text) + '</p></div>';
+    return '<div class="review-item"><div class="review-top"><span class="review-name">' + esc(r.name) + '</span>' + (r.uid ? '<button type="button" class="who" aria-label="View profile" onclick="openMember(\'' + escJs(r.uid) + '\')">' + ((r.badges || []).map(n => medal(n, 24)).join('') || 'Badges') + '</button>' : '') + '<span class="rating">⭐ ' + Number(r.rating).toFixed(1) + '</span></div><p class="review-text">' + esc(r.text) + '</p></div>';
   }
   async function loadReviews(studio){
     if(!BACKEND_ENABLED || !studio) return;
@@ -7996,7 +8011,7 @@ const wsViews = {
       + wsTable(['Date','From','To',''], list.map(x => [esc(x.blocked_date), esc(x.start_time || 'All day'), esc(x.end_time || ''), wsBtn('Unblock', "unblockTime('" + escJs(x.id) + "')")]), 'Nothing blocked.');
   },
   Settings(){
-    return '<div class="ws-card">' + (ws.founder ? 'Users, studio owner access and reports are in the classic dashboard.' : 'Listing details, photos, time slots and blocked dates are in the classic dashboard.') + '<br>' + wsBtn('Open classic dashboard', 'closeConsole()') + (ws.founder ? wsBtn('Download data backup', 'downloadBackup()') + '<h3>Backstage VIP</h3><input class="auth-input" id="vip-email" type="email" placeholder="Member email" aria-label="Member email">' + wsBtn('Grant VIP for 30 days', 'setVip(30)') + wsBtn('Revoke VIP', 'setVip(0)') : '') + '</div>';
+    return '<div class="ws-card">' + (ws.founder ? 'Users, studio owner access and reports are in the classic dashboard.' : 'Listing details, photos, time slots and blocked dates are in the classic dashboard.') + '<br>' + wsBtn('Open classic dashboard', 'closeConsole()') + (ws.founder ? wsBtn('Download data backup', 'downloadBackup()') : '') + '</div>';
   }
 };
 function calStep(n){
@@ -8173,7 +8188,7 @@ function addBookingOptions(d, slot){
   box.innerHTML = '<label for="booking-hours">How long?</label><select class="auth-input" id="booking-hours">'
     + Array.from({ length:max }, (_, i) => '<option value="' + (i + 1) + '">' + (i + 1) + (i ? ' hours' : ' hour') + '</option>').join('')
     + '</select><div id="booking-total" style="display:flex; justify-content:space-between; font-weight:700;"></div>'
-    + '<p style="color:var(--text-faint); font-size:11.5px;"><b>Cancellation:</b> free while the request is pending. Once confirmed, you can cancel or reschedule up to 24 hours before the session. Pay at the studio.</p>';
+    + '<p style="color:var(--text-faint); font-size:11.5px;"><b>Cancellation:</b> free while the request is pending. Once confirmed, you can cancel or reschedule up to 24 hours before the session. If the studio takes a 50% advance, pay it by UPI once accepted; the rest is paid at the studio.</p>';
   button.before(box);
   if(BACKEND_ENABLED) document.getElementById('booking-total').insertAdjacentHTML('beforebegin', '<label for="booking-weeks">Repeat weekly</label><select class="auth-input" id="booking-weeks"><option value="1">Just once</option><option value="2">2 weeks, same day and time</option><option value="4">4 weeks, same day and time</option></select>');
   const coupon = document.createElement('input');
@@ -8191,9 +8206,11 @@ function addBookingOptions(d, slot){
     extras.innerHTML = (menu.length ? '<b>Add-ons</b>' + menu.map((a, i) => '<label class="addon-row"><input type="checkbox" class="booking-addon" value="' + i + '" data-name="' + esc(a.name) + '">' + esc(a.name) + '<span>₹' + Number(a.price) + (a.per_hour ? '/hr' : '') + '</span></label>').join('') : '')
       + (data.loyalty_enabled ? '<p class="empty-note">Loyalty studio: 5% off after 5 completed sessions, 10% after 15.</p>' : '');
     extras.onchange = () => total();
-    sb.from('profiles').select('vip_until').eq('id', profile.supabaseUserId).single().then(r => {
+    sb.rpc('my_status').then(({ data }) => {
       const weeks = document.getElementById('booking-weeks');
-      if(weeks && r.data && new Date(r.data.vip_until) > new Date()){ weeks.add(new Option('8 weeks (VIP)', '8')); extras.insertAdjacentHTML('beforeend', '<p class="empty-note">Backstage VIP: 15% off, unless another single discount is bigger.</p>'); total(); }
+      if(!weeks || !data || data.verified) return;
+      weeks.value = '1'; weeks.disabled = true; total();
+      weeks.insertAdjacentHTML('afterend', '<p class="empty-note">Until you attend your first session: one booking at a time, and no weekly repeat.</p>');
     });
   });
   let run = 0;
@@ -8246,12 +8263,6 @@ openBookingConfirmation = function(booking){
 <script>
 // Gear filter, check-in codes, WhatsApp sharing and achievements.
 const GEAR = ['Drum kit','Double bass pedal','Tube amps','Bass rig','Condenser mics','8+ channel interface','AC','Soundproofing'];
-async function setVip(days){
-  const email = document.getElementById('vip-email').value.trim();
-  if(!email){ showToast('Enter the member email first.', 'error'); return; }
-  if(!days && !await askYesNo('Revoke VIP?', email + ' will lose VIP benefits.')) return;
-  wsRun(sb.rpc('set_vip', { p_email: email, p_days: days }), days ? 'VIP granted.' : 'VIP revoked.');
-}
 async function sampleList(){ return (await sb.from('studios').select('audio_urls').eq('id', ws.studio).single()).data?.audio_urls; }
 function saveSamples(list){ wsRun(sb.from('studios').update({ audio_urls: list }).eq('id', ws.studio).select('id').single(), 'Samples saved.'); }
 async function addSample(file){
@@ -8364,11 +8375,7 @@ async function celebrate(earned){
   document.body.append(o);
   await sb.from('profiles').update({ seen_badges: [...seen, name] }).eq('id', uid);
 }
-async function openMember(id){
-  const { data, error } = await sb.rpc('public_badges', { p_user: id });
-  if(error || !data) return;
-  openInfoModal(esc(data.name), '<div class="badges">' + (data.earned.map(n => '<div class="badge">' + medal(n, 56) + '<b>' + n + '</b></div>').join('') || '<p class="pin-note">No badges yet.</p>') + '</div>');
-}
+async function openMember(id){ showMember({ p_user: id }); }
 if(BACKEND_ENABLED) setTimeout(showProfileExtras, 2500);
 (() => {
   const home = document.getElementById('screen-home'); let was = false;
@@ -8510,7 +8517,10 @@ async function joinWaitlist(){
       : '<label><input type="checkbox" id="ws-banner"' + (set.data.sample_banner ? ' checked' : '') + '> Show the “sample studios” banner</label>'
         + '<input class="auth-input" id="ws-email" type="email" placeholder="Support email shown to users" aria-label="Support email" value="' + esc(set.data.support_email || '') + '">' + wsBtn('Save', 'savePlatform()');
     const run = health.data;
-    return '<h3>Platform</h3>' + platformCard
+    const waiting = await sb.from('studio_photos').select('id, url, studio_id').eq('approved', false).limit(30);
+    const photos = '<h3>Photos waiting for approval</h3>' + ((waiting.data || []).map(p => '<div class="ws-card"><img src="' + esc(p.url) + '" alt="Studio photo waiting for approval" style="max-width:100%; max-height:200px; display:block; margin-bottom:8px;"><p>' + esc((studios.find(x => x.id === p.studio_id) || {}).name || 'Studio') + '</p>'
+      + wsBtn('Approve', "decidePhoto('" + escJs(p.id) + "',true)") + wsBtn('Delete', "decidePhoto('" + escJs(p.id) + "',false)") + '</div>').join('') || '<p class="empty-note">None.</p>');
+    return photos + '<h3>Platform</h3>' + platformCard
       + '<h3>System health</h3><p class="empty-note">' + (health.error ? 'Not available yet.' : run ? 'Booking housekeeping last ran ' + esc(new Date(run.last_run).toLocaleString('en-IN')) + ' (' + esc(run.status) + ').' : 'No runs recorded yet.') + '</p>'
       + '<h3>Data backup</h3><p class="empty-note">Contains customer details. Keep it private.</p>' + wsBtn('Download backup', 'downloadBackup()');
   };
@@ -8727,13 +8737,68 @@ function saveUpi(){
 dialog.sheet{width:min(440px,calc(100vw - 24px));max-height:86vh;margin:auto;padding:0;overflow:auto;border:1px solid var(--border);border-radius:18px;background:var(--surface,#1e1a15);color:var(--text)}
 dialog.sheet::backdrop{background:rgba(0,0,0,.65)}dialog.sheet h3{margin:0 0 12px}dialog.sheet .apply-btn{margin-top:10px}
 dialog.sheet section{display:block;padding:20px;position:relative}dialog.sheet .sheet-x{position:absolute;top:14px;right:14px;width:auto;height:36px;min-height:36px;margin:0;padding:0 12px}
-dialog.sheet article{font-size:13px;line-height:1.6}
+dialog.sheet article{font-size:13px;line-height:1.6}dialog.sheet h4{margin:16px 0 8px}
 .chat-log{display:flex;flex-direction:column;gap:8px;max-height:42vh;overflow:auto;margin:10px 0}
 .msg{align-self:flex-start;max-width:85%;padding:8px 12px;border-radius:12px;background:var(--surface-3);overflow-wrap:anywhere}.msg.me{align-self:flex-end;border:1px solid var(--amber)}
 .msg small{display:block;font-size:10px;color:var(--text-faint)}
 .chat-send{display:flex;gap:8px}.chat-send[hidden]{display:none}.chat-send .auth-input{flex:1;min-width:0;margin:0}.chat-send .apply-btn{width:auto;flex:none;margin:0!important;padding-inline:18px}
 .qr{display:flex;justify-content:center;margin:12px 0}.qr img,.qr canvas{background:#fff;padding:10px;border-radius:8px}
 </style>
+<script>
+// Stage 3: unique usernames and member profiles.
+async function claimUsername(name){
+  if(!name){ showToast('Choose a username.', 'error'); return false; }
+  if(BACKEND_ENABLED && profile.supabaseUserId){
+    const { data, error } = await sb.rpc('set_username', { p_name:name });
+    if(error || data){ showToast(data || 'Could not save the username. Try again.', 'error'); return false; }
+  }
+  profile.username = name; saveProfile();
+  return true;
+}
+function saveGenres(){
+  if(!BACKEND_ENABLED || !profile.supabaseUserId) return;
+  sb.from('profiles').update({ genres:profile.genres }).eq('id', profile.supabaseUserId).then(({ error }) => { if(error) showToast('Could not save your genres.', 'error'); });
+}
+function askUsername(){
+  if(document.querySelector('dialog.sheet')) return;
+  const body = sheet('Choose a username');
+  body.innerHTML = '<p>Every member now has their own username: 3 to 20 letters, numbers, dots or underscores.</p><input class="auth-input" maxlength="20" autocomplete="off" aria-label="Username"><button class="apply-btn">Save</button>';
+  const input = body.querySelector('input');
+  body.querySelector('button').onclick = async () => { if(await claimUsername(input.value.trim())){ renderProfileUI(); body.closest('dialog').close(); } };
+}
+async function showMember(who){
+  if(!BACKEND_ENABLED || !profile.supabaseUserId){ showToast('Sign in to view profiles.', 'error'); return; }
+  const { data:m, error } = await sb.rpc('public_profile', who);
+  if(error){ showToast('Could not load that profile.', 'error'); return; }
+  if(!m){ showToast('No member found, or their profile is hidden.', 'error'); return; }
+  const chips = list => list.length ? '<div style="display:flex; flex-wrap:wrap; gap:6px;">' + list.map(x => '<span class="chip">' + esc(x) + '</span>').join('') + '</div>' : '<p class="empty-note">None yet.</p>';
+  const body = sheet(m.username || m.name);
+  body.innerHTML = '<p>' + esc(m.name) + (m.verified ? ' · <b style="color:var(--teal);">Verified</b>' : '') + '</p><h4>Genres</h4>' + chips(m.genres) + '<h4>Studios attended</h4>' + chips(m.studios)
+    + '<h4>Achievements</h4><div class="badges">' + ((m.badges || []).map(n => '<div class="badge">' + medal(n, 48) + '<b>' + esc(n) + '</b></div>').join('') || '<p class="empty-note">None yet.</p>') + '</div>'
+    + '<h4>Reviews</h4>' + (m.reviews.map(r => '<p><b>' + esc(r.studio) + '</b> · ' + Number(r.rating) + ' ★<br>' + esc(r.comment) + '</p>').join('') || '<p class="empty-note">None yet.</p>');
+}
+async function openMembers(){
+  if(!BACKEND_ENABLED || !profile.supabaseUserId){ showToast('Sign in to view profiles.', 'error'); return; }
+  const { data:st } = await sb.rpc('my_status');
+  const body = sheet('Member profiles');
+  body.innerHTML = '<label>Find a member by username</label><input class="auth-input" maxlength="20" autocomplete="off" aria-label="Username"><button class="apply-btn">View profile</button>'
+    + '<p style="margin-top:16px;"><button class="reset-btn" id="my-profile">See my profile</button></p>'
+    + '<label class="addon-row"><input type="checkbox" id="profile-public"' + (!st || st.public ? ' checked' : '') + '> Let other members view my profile</label>';
+  const input = body.querySelector('input');
+  // One popup at a time, so Back stays predictable.
+  const go = who => { const d = body.closest('dialog'); d.addEventListener('close', () => setTimeout(() => showMember(who), 60), { once:true }); d.close(); };
+  body.querySelector('.apply-btn').onclick = () => { const name = input.value.trim(); if(!name){ showToast('Type a username first.', 'error'); return; } go({ p_username:name }); };
+  body.querySelector('#my-profile').onclick = () => go({ p_user:profile.supabaseUserId });
+  body.querySelector('#profile-public').onchange = async e => {
+    const { error } = await sb.from('profiles').update({ profile_public:e.target.checked }).eq('id', profile.supabaseUserId);
+    showToast(error ? 'That did not save.' : 'Saved.', error ? 'error' : undefined);
+  };
+}
+async function decidePhoto(id, ok){
+  if(!ok && !await askYesNo('Delete this photo?', 'The studio will need to upload another.')) return;
+  wsRun(ok ? sb.from('studio_photos').update({ approved:true }).eq('id', id).select('id').single() : sb.from('studio_photos').delete().eq('id', id).select('id').single(), ok ? 'Approved.' : 'Deleted.');
+}
+</script>
 <script>
 // Makes the browser's (and phone's) Back button move between app screens and popups.
 (function(){
