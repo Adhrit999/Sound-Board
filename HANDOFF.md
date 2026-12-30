@@ -146,3 +146,12 @@ Opening hours per weekday, staff accounts with limited access (design the permis
 - Chat per booking, text only, closes 24 hours after the session. Blocks phone numbers, links, UPI IDs, app names and a short abuse list. A determined user can still get round a word filter.
 - QR uses qrcodejs 1.0.0 from cdnjs, loaded only when needed.
 - Checked: database rules in a rolled-back transaction; popups and Back button at 390 and 1366 px with a stubbed backend. Not tested: signed in on the live site, real QR scan, owner and staff screens.
+
+## 30 December 2026: stage 3, verification and profiles (branch `fix/stage-3`)
+- `phase36a` (`profiles.profile_public`) and `phase36_verification_profiles.sql` are applied.
+- Verified = at least one PIN check-in. Unverified: 1 upcoming booking, no weekly repeat. Verified: 3, a series counts as one, 2 or 4 weeks.
+- VIP is off by owner decision: `is_vip()` returns false, grant panel removed, columns kept.
+- Usernames are now stored in the database and unique ignoring capitals. Member profiles for signed-in users, with a hide switch.
+- Word filter on reviews, usernames and studio text. Studio photos need founder approval (Workspace > Settings). Audio samples are not moderated; pictures are not scanned automatically.
+- Checked: booking limits, weekly booking, usernames and profile in rolled-back transactions; popups with a stubbed backend. Not tested signed in on the live site, photo upload or approval.
+- Next, stage 4: staff permissions (view, editor), one session per account, studio owner account protection (2FA, alerts).
