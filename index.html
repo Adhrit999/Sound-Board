@@ -1354,6 +1354,30 @@
 input[type=checkbox]{ accent-color:var(--amber); width:18px; height:18px; margin:0 10px 0 0; vertical-align:-4px; cursor:pointer; }
 .addon-row{ display:flex; align-items:center; padding:9px 0; cursor:pointer; } .addon-row span{ margin-left:auto; padding-left:12px; }
 </style>
+<style>
+.ws-card a.ws-btn,.pass a.ws-btn{display:inline-flex;align-items:center;margin-top:12px;text-decoration:none}
+.ws-card + .ws-card{margin-top:14px}
+.ws-card .ws-card{border:0;padding:0;background:none;margin:12px 0}
+.ws-card label:not(.addon-row){display:block;margin-bottom:8px}
+.ws-card input[type=number]{max-width:220px;display:block}
+.ws-btn,.reset-btn,.tool,.chip-opt{min-height:42px;font-size:13px}
+#waitlist-box{align-items:stretch}#waitlist-box>*{margin:0!important;height:48px}
+.gear-row{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0;padding:0}.gear-row[hidden]{display:none}
+.top-x{background:none;border:0;color:var(--text-dim);cursor:pointer;padding:0 4px;font-size:14px}.top-x[hidden]{display:none}
+.pass{display:flex;flex-wrap:wrap;gap:24px;justify-content:space-between;align-items:center;padding:22px;margin:16px 0;border:1px solid var(--amber);border-radius:18px;background:var(--amber-dim)}
+.pass small{letter-spacing:2px;color:var(--amber);font-weight:700}.pin{display:flex;gap:10px;margin-top:10px}.pin i{font-style:normal;font-size:34px;font-weight:700;width:54px;height:64px;display:grid;place-items:center;border-radius:12px;background:var(--amber);color:#15120c}
+.pass-info{display:flex;flex-direction:column;gap:4px;align-items:flex-start}
+.badges{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:12px;margin-top:12px}
+.badge{display:flex;flex-direction:column;align-items:center;gap:6px;padding:16px 10px;text-align:center;border:1px solid var(--border);border-radius:16px;background:none;color:var(--text);font:inherit;font-size:12.5px;cursor:pointer}
+.badge span{color:var(--text-faint);font-size:11.5px}.badge.on{border-color:var(--amber);background:var(--amber-dim)}.badge.locked{cursor:default}.badge.locked .medal{filter:grayscale(1);opacity:.35}
+.medal .hex{fill:var(--amber-dim);stroke:var(--amber);stroke-width:3}.medal .ico{fill:none;stroke:var(--amber);stroke-width:2.5;stroke-linecap:round;stroke-linejoin:round}
+.who{background:none;border:0;color:var(--amber);cursor:pointer;margin-right:auto;margin-left:8px;font-size:11.5px}
+.unlock{position:fixed;inset:0;z-index:9999;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;background:rgba(10,8,5,.94);color:var(--text)}
+.unlock .medal{animation:pop .8s cubic-bezier(.2,1.6,.4,1) both;position:relative}.unlock .apply-btn{width:200px}
+.unlock .rays{position:absolute;width:360px;height:360px;border-radius:50%;background:repeating-conic-gradient(rgba(240,165,60,.22) 0 10deg,transparent 10deg 24deg);-webkit-mask:radial-gradient(#000 20%,transparent 70%);mask:radial-gradient(#000 20%,transparent 70%);animation:spin 12s linear infinite;top:calc(50% - 270px)}
+@keyframes pop{from{transform:scale(0) rotate(-180deg)}to{transform:none}}@keyframes spin{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion:reduce){.unlock .medal,.unlock .rays{animation:none}}
+</style>
 </head>
 <body>
 
@@ -3804,8 +3828,11 @@ input[type=checkbox]{ accent-color:var(--amber); width:18px; height:18px; margin
   function editPins(){
     const pins = loadPins();
     openInfoModal('Customise filters', '<p class="pin-note">Choose the filters to keep on top. They appear in the order you add them.</p>'
-      + PINS.map(p => '<label class="pin-row"><input type="checkbox" value="' + p.id + '"' + (pins.includes(p.id) ? ' checked' : '') + ' onchange="savePin(this)">' + p.label + '</label>').join(''));
+      + PINS.map(p => '<label class="pin-row"><input type="checkbox" value="' + p.id + '"' + (pins.includes(p.id) ? ' checked' : '') + ' onchange="savePin(this)">' + p.label + '</label>').join('') + '<button class="reset-btn" style="margin-top:12px;" onclick="clearPins()">Clear all</button>');
   }
+  window.clearPins = () => {
+    document.querySelectorAll('.pin-row input:checked').forEach(box => { box.checked = false; savePin(box); });
+  };
   function savePin(box){
     const pins = loadPins().filter(id => id !== box.value);
     if(box.checked) pins.push(box.value);
@@ -4113,7 +4140,8 @@ input[type=checkbox]{ accent-color:var(--amber); width:18px; height:18px; margin
         ? '<div class="search-suggest-label" style="padding-left:0;">Recent searches'
           + '<span class="clear-history-link" onclick="clearSearchHistory(); renderSearchPageBody(\'\');">Clear history</span></div>'
           + history.map(h => '<div class="search-suggest-row" style="padding-left:0;" onclick="searchPageSelectHistory(\'' + h.replace(/'/g, "\\'") + '\')"><span class="sfx">🕘</span>' + h + '</div>').join('')
-        : '<div class="empty-note">Search studios by name, area, equipment, or amenities.</div>';
+        : '';
+      body.insertAdjacentHTML('beforeend', '<div class="search-suggest-label" style="padding-left:0;">Suggested studios</div>' + studios.slice(0, 5).map(s => '<div class="search-suggest-row" style="padding-left:0;" role="button" tabindex="0" onclick="openDetail(\'' + escJs(s.id) + '\')"><span class="sfx">🔍</span>' + esc(s.name) + '</div>').join(''));
       return;
     }
 
@@ -7175,13 +7203,13 @@ input[type=checkbox]{ accent-color:var(--amber); width:18px; height:18px; margin
   }
 
   function reviewHtml(r){
-    return '<div class="review-item"><div class="review-top"><span class="review-name">' + esc(r.name) + '</span><span class="rating">⭐ ' + Number(r.rating).toFixed(1) + '</span></div><p class="review-text">' + esc(r.text) + '</p></div>';
+    return '<div class="review-item"><div class="review-top"><span class="review-name">' + esc(r.name) + '</span>' + (r.uid ? '<button type="button" class="who" aria-label="View badges" onclick="openMember(\'' + escJs(r.uid) + '\')">' + ((r.badges || []).map(n => medal(n, 24)).join('') || 'Badges') + '</button>' : '') + '<span class="rating">⭐ ' + Number(r.rating).toFixed(1) + '</span></div><p class="review-text">' + esc(r.text) + '</p></div>';
   }
   async function loadReviews(studio){
     if(!BACKEND_ENABLED || !studio) return;
-    const { data, error } = await sb.rpc('studio_reviews', { p_studio_id: studio.id });
+    const { data, error } = await sb.rpc('studio_reviews_v2', { p_studio_id: studio.id });
     if(error) return;
-    studio.reviews = data.map(r => ({ name: r.name, rating: r.rating, text: r.comment }));
+    studio.reviews = data.map(r => ({ name: r.name, rating: r.rating, text: r.comment, uid: r.uid, badges: r.badges }));
     if(currentDetailId === studio.id) document.getElementById('detail-reviews').innerHTML = studio.reviews.map(reviewHtml).join('') || '<div class="empty-note">No reviews yet.</div>';
   }
   function reviewForm(b){
@@ -8170,7 +8198,7 @@ function saveGear(){
 }
 (() => {
   const row = document.createElement('div');
-  row.style.cssText = 'display:flex; flex-wrap:wrap; gap:8px; margin:12px 0;';
+  row.className = 'gear-row'; row.hidden = true;
   GEAR.forEach(g => {
     const b = document.createElement('button'); b.className = 'chip-opt'; b.textContent = g; b.setAttribute('aria-pressed', 'false');
     b.onclick = () => { const on = !gearPick.has(g); on ? gearPick.add(g) : gearPick.delete(g); b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); render(); };
@@ -8183,29 +8211,76 @@ function waLink(id, b){
     b.addons.length ? 'Add-ons: ' + b.addons.map(a => a.name).join(', ') : '', 'Total: ₹' + b.price + ' (pay at the studio)'].filter(Boolean).join('\n');
   return 'https://wa.me/?text=' + encodeURIComponent(text);
 }
+const BADGES = [['Regular Face','3 sessions at one studio','most',3],['Studio Loyal','10 at one studio','most',10],['Resident Artist','25 at one studio','most',25],['Weekly Ritual','Finish a 4 week series','series',4],
+  ['First Soundcheck','Your first session','done',1],['Scene Hopper','3 studios','seen',3],['City Scout','6 studios','seen',6],['Scene Legend','10 studios','seen',10],
+  ['Warm-Up Set','5 hours played','hrs',5],['EP Grind','25 hours played','hrs',25],['Album Marathon','50 hours played','hrs',50],['Endurance','One 4 hour session','long',1],
+  ['Night Owl','A 21:00 or later session','night',1],['Early Bird','Before 11:00, or booked 7 days ahead','early',1],['Trusted Critic','3 reviews','revs',3]];
+const ICONS = { most:'M32 18l4 9 10 1-7 7 2 10-9-5-9 5 2-10-7-7 10-1z', series:'M22 24h20v20H22zM22 30h20M28 20v8M36 20v8', done:'M26 42V22l18-4v20M26 42a4 4 0 1 1-4-4M44 38a4 4 0 1 1-4-4', seen:'M32 46s-11-11-11-18a11 11 0 0 1 22 0c0 7-11 18-11 18zM32 25v6',
+  hrs:'M32 19a14 14 0 1 0 .1 0M32 25v9l7 4', long:'M35 17L22 35h9l-2 12 13-18h-9z', night:'M40 41a15 15 0 0 1-12-23 15 15 0 1 0 18 19 15 15 0 0 1-6 4z', early:'M20 40h24M24 40a8 8 0 0 1 16 0M32 20v6M20 28l4 3M44 28l-4 3', revs:'M20 22h24v18H32l-8 6v-6h-4z' };
+function medal(name, size){
+  const b = BADGES.find(x => x[0] === name);
+  return b ? '<svg class="medal" width="' + size + '" height="' + size + '" viewBox="0 0 64 64" role="img" aria-label="' + name + '"><title>' + name + '</title><path class="hex" d="M32 3l25 14.5v29L32 61 7 46.5v-29z"/><path class="ico" d="' + ICONS[b[2]] + '"/></svg>' : '';
+}
+function passCard(b){
+  return '<div class="pass"><div><small>YOUR CHECK-IN PIN</small><div class="pin">' + [...String(b.checkin_pin)].map(c => '<i>' + esc(c) + '</i>').join('') + '</div></div><div class="pass-info"><b>' + esc(clean(b.studios.title)) + '</b><span>' + esc(b.booking_date + ' at ' + b.time_slot) + '</span><span>Show this at the studio</span><a class="ws-btn" target="_blank" rel="noopener" href="' + waLink(b.id, b) + '">Send via WhatsApp</a></div></div>';
+}
+function slotBox(id, screenId){
+  let box = document.getElementById(id);
+  if(!box){ box = document.createElement('div'); box.id = id; const s = document.getElementById(screenId), c = s.querySelector('.content') || s; screenId === 'screen-home' ? c.prepend(box) : c.append(box); }
+  return box;
+}
+let myFeatured = [];
 async function showProfileExtras(){
   if(!BACKEND_ENABLED || !profile.supabaseUserId) return;
   const uid = profile.supabaseUserId;
-  const [mine, revs] = await Promise.all([
+  const [mine, pub] = await Promise.all([
     sb.from('bookings').select('id, studio_id, booking_date, time_slot, hours, price, status, addons, checkin_pin, series_id, created_at, studios(title)').eq('user_id', uid),
-    sb.from('reviews').select('id').eq('user_id', uid)]);
-  if(mine.error || revs.error) return;
-  const done = mine.data.filter(b => b.status === 'completed');
-  const next = mine.data.filter(b => b.status === 'confirmed' && b.booking_date >= localDate(new Date())).sort((a, b) => a.booking_date.localeCompare(b.booking_date));
-  const tally = key => done.reduce((m, b) => b[key] ? m.set(b[key], (m.get(b[key]) || 0) + 1) : m, new Map());
-  const studiosSeen = tally('studio_id'), most = Math.max(0, ...studiosSeen.values()), hrs = done.reduce((n, b) => n + b.hours, 0);
-  const has = test => done.some(test) ? 1 : 0;
-  const badges = {
-    Loyalty: [['Regular Face','3 sessions at one studio',most,3], ['Studio Loyal','10 at one studio',most,10], ['Resident Artist','25 at one studio',most,25], ['Weekly Ritual','Finish a 4 week series',Math.max(0, ...tally('series_id').values()),4]],
-    Explorer: [['First Soundcheck','1 session',done.length,1], ['Scene Hopper','3 studios',studiosSeen.size,3], ['City Scout','6 studios',studiosSeen.size,6], ['Scene Legend','10 studios',studiosSeen.size,10]],
-    'Hours': [['Warm-Up Set','5 hours',hrs,5], ['EP Grind','25 hours',hrs,25], ['Album Marathon','50 hours',hrs,50], ['Endurance','One 4 hour booking',has(b => b.hours >= 4),1]],
-    Vibe: [['Night Owl','A 21:00 or later session',has(b => b.time_slot >= '21:00'),1], ['Early Bird','Before 11:00, or booked 7 days ahead',has(b => b.time_slot < '11:00' || new Date(b.booking_date) - new Date(b.created_at) >= 7 * 864e5),1], ['Trusted Critic','3 reviews',revs.data.length,3]]
-  };
-  let box = document.getElementById('profile-extras');
-  if(!box){ box = document.createElement('div'); box.id = 'profile-extras'; const screen = document.getElementById('screen-profile'); (screen.querySelector('.content') || screen).append(box); }
-  box.innerHTML = (next.length ? '<h3 style="margin:24px 0 10px;">Check-in codes</h3>' + next.map(b => '<div class="ws-card" style="margin-bottom:10px;"><b>' + esc(clean(b.studios.title)) + '</b><br>' + esc(b.booking_date + ' at ' + b.time_slot) + ' · PIN <b style="color:var(--amber); letter-spacing:3px;">' + esc(b.checkin_pin) + '</b><br><a class="ws-btn" style="display:inline-block; margin-top:8px;" target="_blank" rel="noopener" href="' + waLink(b.id, b) + '">Send via WhatsApp</a></div>').join('') : '')
-    + '<h3 style="margin:24px 0 10px;">Achievements</h3>' + Object.entries(badges).map(([group, list]) => '<div class="ws-card" style="margin-bottom:10px;"><b>' + group + '</b>' + list.map(([name, how, got, need]) => '<div style="margin-top:10px;">' + (got >= need ? '🏆 ' : '') + name + ' <span style="color:var(--text-faint); font-size:12px;">' + how + ' · ' + Math.min(got, need) + '/' + need + '</span><progress max="' + need + '" value="' + Math.min(got, need) + '" style="display:block; width:100%; height:6px; accent-color:var(--amber);"></progress></div>').join('') + '</div>').join('');
+    sb.rpc('public_badges', { p_user: uid })]);
+  if(mine.error || pub.error) return;
+  const now = localDate(new Date());
+  const next = mine.data.filter(b => b.status === 'confirmed' && b.booking_date >= now).sort((a, b) => (a.booking_date + a.time_slot).localeCompare(b.booking_date + b.time_slot))[0];
+  slotBox('home-pass', 'screen-home').innerHTML = next ? passCard(next) : '';
+  const { earned, featured, progress } = pub.data;
+  myFeatured = featured;
+  slotBox('profile-extras', 'screen-profile').innerHTML = (next ? passCard(next) : '')
+    + '<h3 style="margin:24px 0 4px;">Achievements ' + earned.length + '/15</h3><p class="empty-note">Tap an unlocked badge to show it on your reviews (up to 2).</p><div class="badges">'
+    + BADGES.map(([name, how, key, need]) => { const got = earned.includes(name); return '<button class="badge' + (got ? '' : ' locked') + (featured.includes(name) ? ' on' : '') + '"' + (got ? ' onclick="featureBadge(\'' + name + '\')"' : ' disabled') + '>' + medal(name, 64) + '<b>' + name + '</b><span>' + how + '</span><span>' + (featured.includes(name) ? 'Showing' : got ? 'Unlocked' : Math.min(progress[key] || 0, need) + ' of ' + need) + '</span></button>'; }).join('') + '</div>';
+  celebrate(earned);
 }
+async function featureBadge(name){
+  const list = myFeatured.includes(name) ? myFeatured.filter(x => x !== name) : [...myFeatured, name].slice(-2);
+  const { error } = await sb.from('profiles').update({ featured_badges: list }).eq('id', profile.supabaseUserId).select('id').single();
+  if(error){ showToast('Could not save your badge.', 'error'); return; }
+  showProfileExtras();
+}
+function celebrate(earned){
+  const key = 'sb_badges_' + profile.supabaseUserId;
+  let seen = []; try { seen = JSON.parse(localStorage.getItem(key)) || []; } catch(e){}
+  const fresh = earned.filter(x => !seen.includes(x));
+  if(!fresh.length || document.querySelector('.unlock')) return;
+  try { localStorage.setItem(key, JSON.stringify([...seen, fresh[0]])); } catch(e){ return; }
+  const o = document.createElement('div'); o.className = 'unlock'; o.setAttribute('role', 'dialog');
+  o.innerHTML = '<div class="rays"></div>' + medal(fresh[0], 140) + '<h2>Achievement unlocked</h2><p>' + fresh[0] + '</p><button class="apply-btn">Nice</button>';
+  o.querySelector('button').onclick = () => { o.remove(); celebrate(earned); };
+  document.body.append(o);
+}
+async function openMember(id){
+  const { data, error } = await sb.rpc('public_badges', { p_user: id });
+  if(error || !data) return;
+  openInfoModal(esc(data.name), '<div class="badges">' + (data.earned.map(n => '<div class="badge">' + medal(n, 56) + '<b>' + n + '</b></div>').join('') || '<p class="pin-note">No badges yet.</p>') + '</div>');
+}
+if(BACKEND_ENABLED) setTimeout(showProfileExtras, 2500);
+(() => {
+  const input = document.getElementById('top-search');
+  const x = document.createElement('button'); x.type = 'button'; x.textContent = '✕'; x.setAttribute('aria-label', 'Clear search'); x.className = 'top-x'; x.hidden = true;
+  x.onmousedown = e => { e.preventDefault(); input.value = ''; x.hidden = true; input.focus(); input.dispatchEvent(new Event('input', { bubbles:true })); };
+  input.addEventListener('input', () => x.hidden = !input.value);
+  input.after(x);
+  const pin = document.getElementById('pin-btn'), gear = document.querySelector('.gear-row'), b = document.createElement('button');
+  b.className = 'tool'; b.textContent = 'Gear'; b.setAttribute('aria-expanded', 'false');
+  b.onclick = () => { gear.hidden = !gear.hidden; b.setAttribute('aria-expanded', !gear.hidden); };
+  pin.after(b); pin.parentElement.after(gear);
+})();
 new MutationObserver(() => { if(document.getElementById('screen-profile').classList.contains('active')) showProfileExtras(); })
   .observe(document.getElementById('screen-profile'), { attributes:true, attributeFilter:['class'] });
 </script>
