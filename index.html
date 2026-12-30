@@ -8064,10 +8064,18 @@ function openBooking(id){
     + [['Customer', r.customer], ['Studio', r.studio], ['Session', r.booking_date + ' at ' + r.time_slot + ' · ' + r.hours + ' hr'], ['Customer note', r.note || 'None'], ['Status', r.status]].concat(ws.staff ? [] : [['Price', rupees(r.price)], ['Payment', r.payment_status]]).map(([k, v]) => '<p>' + k + ': <b>' + esc(v) + '</b></p>').join('')
     + (r.status === 'pending' ? act('Accept', 'confirmed') + act('Decline', 'declined') : '') + (r.status === 'confirmed' && !ws.staff ? act('Cancel booking', 'cancelled') : '')
     + (!ws.staff && r.payment_status === 'unpaid' && ['confirmed','completed'].includes(r.status) ? act('Mark paid', 'paid') : '') + wsBtn('Back', "consoleShow('" + ws.section + "')") + '</div>';
+  if(r.status === 'confirmed' && r.booking_date === localDate(new Date())) wsEl('ws-main').insertAdjacentHTML('beforeend', '<div class="ws-card"><label for="ws-pin">Customer\u2019s 4-digit PIN</label><input class="auth-input" id="ws-pin" inputmode="numeric" maxlength="4" autocomplete="off" onkeydown="if(event.key===\'Enter\') checkIn(\'' + escJs(id) + '\')">' + wsBtn('Check in', "checkIn('" + escJs(id) + "')") + '</div>');
   sb.from('bookings').select('addons, checkin_pin, booking_date, time_slot, hours, price, status, studios(title)').eq('id', id).single().then(({ data }) => {
-    if(data && data.status === 'confirmed') wsEl('ws-main').insertAdjacentHTML('beforeend', '<div class="ws-card">Check-in PIN: <b>' + esc(data.checkin_pin) + '</b><br>Ask the customer for this code when they arrive.<br><a class="ws-btn" target="_blank" rel="noopener" href="' + waLink(id, data) + '">Send via WhatsApp</a></div>');
+    if(data && data.status === 'confirmed') wsEl('ws-main').insertAdjacentHTML('beforeend', '<div class="ws-card"><a class="ws-btn" target="_blank" rel="noopener" href="' + waLink(id, data) + '">Send via WhatsApp</a></div>');
     if(data && data.addons.length) wsEl('ws-main').insertAdjacentHTML('beforeend', '<div class="ws-card">Add-ons: ' + esc(data.addons.map(a => a.name + ' (₹' + a.amount + ')').join(', ')) + '</div>');
   });
+}
+async function checkIn(id){
+  const pin = wsEl('ws-pin').value.trim();
+  if(!/^\d{4}$/.test(pin)){ showToast('Enter the 4-digit PIN.', 'error'); return; }
+  const { error } = await sb.rpc('check_in', { p_booking: id, p_pin: pin });
+  if(error){ showToast(error.message, 'error'); return; }
+  showToast('Checked in.'); wsEl('ws-pin').closest('.ws-card').textContent = 'Checked in \u2713';
 }
 async function wsRun(query, done, section){
   const { error } = await query;
@@ -8245,7 +8253,7 @@ function medal(name, size){
   return b ? '<svg style="' + (level === undefined ? '' : '--m:' + ['#cd8b52','#c9d1d9','var(--amber)'][level]) + '" class="medal" width="' + size + '" height="' + size + '" viewBox="0 0 64 64" role="img" aria-label="' + name + '"><title>' + name + '</title><path class="hex" d="M32 3l25 14.5v29L32 61 7 46.5v-29z"/><path class="ico" d="' + ICONS[b[2]] + '"/></svg>' : '';
 }
 function passCard(b){
-  return '<div class="pass"><div><small>YOUR CHECK-IN PIN</small><div class="pin">' + [...String(b.checkin_pin)].map(c => '<i>' + esc(c) + '</i>').join('') + '</div></div><div class="pass-info"><b>' + esc(clean(b.studios.title)) + '</b><span>' + esc(b.booking_date + ' at ' + b.time_slot) + '</span><span>Show this at the studio</span><a class="ws-btn" target="_blank" rel="noopener" href="' + waLink(b.id, b) + '">Send via WhatsApp</a></div></div>';
+  return '<div class="pass"><div>' + (b.checked_in_at ? '<b>Checked in \u2713</b>' : '<small>YOUR CHECK-IN PIN</small><div class="pin">' + [...String(b.checkin_pin)].map(c => '<i>' + esc(c) + '</i>').join('') + '</div>') + '</div><div class="pass-info"><b>' + esc(clean(b.studios.title)) + '</b><span>' + esc(b.booking_date + ' at ' + b.time_slot) + '</span><span>Show this at the studio</span><a class="ws-btn" target="_blank" rel="noopener" href="' + waLink(b.id, b) + '">Send via WhatsApp</a></div></div>';
 }
 function slotBox(id, screenId){
   let box = document.getElementById(id);
@@ -8257,14 +8265,14 @@ async function showProfileExtras(){
   if(!BACKEND_ENABLED || !profile.supabaseUserId){ document.getElementById('pin-strip')?.remove(); return; }
   const uid = profile.supabaseUserId;
   const [mine, pub] = await Promise.all([
-    sb.from('bookings').select('id, studio_id, booking_date, time_slot, hours, price, status, addons, checkin_pin, series_id, created_at, studios(title)').eq('user_id', uid),
+    sb.from('bookings').select('id, studio_id, booking_date, time_slot, hours, price, status, addons, checkin_pin, checked_in_at, series_id, created_at, studios(title)').eq('user_id', uid),
     sb.rpc('public_badges', { p_user: uid })]);
   if(mine.error || pub.error) return;
   const now = localDate(new Date());
   const next = mine.data.filter(b => b.status === 'confirmed' && b.booking_date >= now).sort((a, b) => (a.booking_date + a.time_slot).localeCompare(b.booking_date + b.time_slot))[0];
   slotBox('home-pass', 'screen-home').innerHTML = next ? passCard(next) : '';
   document.getElementById('pin-strip')?.remove();
-  if(next && next.booking_date === now){
+  if(next && next.booking_date === now && !next.checked_in_at){
     const strip = document.createElement('button'); strip.id = 'pin-strip';
     strip.innerHTML = 'Today ' + esc(next.time_slot) + ' · PIN <b>' + esc(next.checkin_pin) + '</b>';
     strip.onclick = () => nav('home');
