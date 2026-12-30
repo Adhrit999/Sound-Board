@@ -1372,7 +1372,7 @@
         <div class="nav-indicator"></div>
       </div>
       <div class="nav-item" data-screen="studios" onclick="nav('studios')" role="link" tabindex="0">
-        <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="9" r="3"/><path d="M4 21c0-4 3.5-7 8-7s8 3 8 7"/></svg>
+        <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>
         <div class="label">Studios</div>
         <div class="nav-indicator"></div>
       </div>
@@ -1590,13 +1590,7 @@
     <div class="screen" id="screen-studios">
      <div class="content">
       <div class="studios-head">
-        <div class="page-title">Studios</div>
-      </div>
-      <div class="finder">
-        <input class="auth-input" type="date" id="free-date" aria-label="Date">
-        <select class="auth-input" id="free-time" aria-label="Time"></select>
-        <button class="reset-btn" onclick="findFree()">Check availability</button>
-        <button class="reset-btn" onclick="listStudio()">List your studio</button>
+        <div class="page-title">Studios</div><button class="tool" onclick="listStudio()">List your studio</button>
       </div>
       <div class="search-row">
         <div class="search-bar">
@@ -1612,12 +1606,16 @@
         <div class="search-suggest-panel" id="search-suggest-panel"></div>
       </div>
 
-      <div class="cat-row" id="cat-row">
-        <div class="cat-chip" data-tag="Rehearsal" role="button" tabindex="0" aria-pressed="false">🎸 Rehearsal</div>
-        <div class="cat-chip" data-tag="Recording" role="button" tabindex="0" aria-pressed="false">🎙 Recording</div>
-        <div class="cat-chip" data-tag="Drum Rooms" role="button" tabindex="0" aria-pressed="false">🥁 Drum Rooms</div>
-        <div class="cat-chip" data-tag="Piano Rooms" role="button" tabindex="0" aria-pressed="false">🎹 Piano Rooms</div>
-        <div class="cat-chip" data-tag="Mixing" role="button" tabindex="0" aria-pressed="false">🎧 Mixing</div>
+      <div class="cat-row" id="cat-row"></div>
+      <div class="studio-tools">
+        <button class="tool" id="avail-btn" aria-expanded="false" onclick="const p=document.getElementById('avail-panel'); p.hidden=!p.hidden; this.setAttribute('aria-expanded', !p.hidden)">Availability</button>
+        <button class="tool" id="pin-btn" onclick="editPins()">Customise filters</button>
+        <select class="tool" id="sort-select" aria-label="Sort by" onchange="state.sort=this.value; document.querySelectorAll('.sort-opt').forEach(o => o.classList.toggle('active', o.dataset.sort === this.value)); render()"><option value="recommended">Recommended</option><option value="nearest">Nearest</option><option value="rating">Highest rated</option><option value="price">Lowest price</option><option value="newest">Newest</option></select>
+      </div>
+      <div class="finder" id="avail-panel" hidden>
+        <input class="auth-input" type="date" id="free-date" aria-label="Date">
+        <select class="auth-input" id="free-time" aria-label="Time"></select>
+        <button class="reset-btn" onclick="findFree()">Check availability</button>
       </div>
 
       <div class="view-toggle-row" id="view-toggle-row">
@@ -2420,7 +2418,7 @@
       <div class="nav-indicator"></div>
     </div>
     <div class="nav-item" data-screen="studios" onclick="nav('studios')" role="link" tabindex="0">
-      <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="9" r="3"/><path d="M4 21c0-4 3.5-7 8-7s8 3 8 7"/></svg>
+      <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>
       <div class="label">Studios</div>
       <div class="nav-indicator"></div>
     </div>
@@ -3777,14 +3775,48 @@
     return false;
   }
 
+  // Quick filters the user can pin, shown in the order they were added.
+  const PINS = [
+    ...['Rehearsal','Recording','Drum Rooms','Piano Rooms','Mixing'].map(t => ({ id:t, label:t,
+      on:() => state.services.has(t), flip:() => state.services.has(t) ? state.services.delete(t) : state.services.add(t) })),
+    { id:'top', label:'Rated 4.5+', on:() => state.minRating === 4.5, flip:() => state.minRating = state.minRating === 4.5 ? 0 : 4.5 },
+    { id:'cheap', label:'Under ₹600', on:() => state.maxPrice === 600, flip:() => state.maxPrice = state.maxPrice === 600 ? 1000 : 600 },
+    { id:'near', label:'Within 5 km', on:() => state.maxDistance === 5, flip:() => state.maxDistance = state.maxDistance === 5 ? 10 : 5 },
+    { id:'verified', label:'Verified', on:() => state.verifiedOnly, flip:() => state.verifiedOnly = !state.verifiedOnly }
+  ];
+  function loadPins(){
+    try { const v = JSON.parse(localStorage.getItem('sb_pins')); if(Array.isArray(v)) return v.filter(id => PINS.some(p => p.id === id)); } catch(e){}
+    return ['Rehearsal','Recording','Drum Rooms','top','verified'];
+  }
+  function drawPins(){
+    const row = document.getElementById('cat-row');
+    row.innerHTML = loadPins().map(id => { const p = PINS.find(x => x.id === id);
+      return '<button class="cat-chip' + (p.on() ? ' active' : '') + '" aria-pressed="' + p.on() + '" data-tag="' + p.id + '">' + p.label + '</button>'; }).join('');
+    row.onclick = e => { const c = e.target.closest('[data-tag]'); if(!c) return; PINS.find(p => p.id === c.dataset.tag).flip(); render(); };
+    document.getElementById('sort-select').value = state.sort;
+  }
+  function editPins(){
+    const pins = loadPins();
+    openInfoModal('Customise filters', '<p class="pin-note">Choose the filters to keep on top. They appear in the order you add them.</p>'
+      + PINS.map(p => '<label class="pin-row"><input type="checkbox" value="' + p.id + '"' + (pins.includes(p.id) ? ' checked' : '') + ' onchange="savePin(this)">' + p.label + '</label>').join(''));
+  }
+  function savePin(box){
+    const pins = loadPins().filter(id => id !== box.value);
+    if(box.checked) pins.push(box.value);
+    else { const p = PINS.find(x => x.id === box.value); if(p.on()) p.flip(); }
+    try { localStorage.setItem('sb_pins', JSON.stringify(pins)); } catch(e){ showToast('Could not save that on this device.', 'error'); }
+    render();
+  }
+
   function render(){
-    const list = getFiltered();
+    drawPins();
+    const list = getFiltered().filter(s => !window.freeIds || window.freeIds.has(s.id));
     const container = document.getElementById('studio-list');
     const hasActiveFilters = state.services.size || state.genres.size || state.minRating > 0 ||
       state.maxPrice < 1000 || state.maxDistance !== 10 || state.verifiedOnly || state.search.trim();
 
     container.innerHTML = list.length
-      ? list.filter(s => !window.freeIds || window.freeIds.has(s.id)).map(buildCard).join('')
+      ? list.map(buildCard).join('')
       : '<div class="no-results">No studios match your filters.<br>Try widening your search.'
         + (hasActiveFilters ? '<br><span class="clear-filters-link" onclick="clearAllFilters()">Clear all filters</span>' : '')
         + '</div>';
@@ -7669,6 +7701,19 @@ html{color-scheme:dark;scrollbar-color:var(--surface-3,#2E291F) transparent}
 .ws-main .empty-note{color:var(--text-dim)}
 .ws-sec>.ws-btn{align-self:flex-start;margin:0;padding:11px 22px;font-weight:700;background:var(--amber);border-color:var(--amber);color:#161310}
 .ws-btn.danger,.ws-sec>.ws-btn.danger{background:transparent;border-color:var(--danger);color:var(--danger)}
+</style>
+<style>
+#screen-studios .studios-head{margin-bottom:12px;display:flex;justify-content:space-between;align-items:center;gap:12px}
+.tool{font:inherit;font-size:12.5px;font-weight:600;height:38px;padding:0 14px;border-radius:10px;border:1px solid var(--border);background-color:var(--surface);color:var(--text);cursor:pointer}
+select.tool{margin-left:auto}
+#screen-studios .cat-row{flex-wrap:wrap;overflow:visible}
+[onclick="toggleSort()"]{display:none!important}
+@media(max-width:600px){.studio-tools .tool{flex:1 1 40%}select.tool{flex-basis:100%!important}}
+.studio-tools{display:flex;flex-wrap:wrap;gap:10px;padding:12px 20px}
+#avail-panel[hidden]{display:none!important}#avail-panel{padding:0 20px 12px}
+#cat-row .cat-chip{font:inherit;font-size:12.5px;flex:none}
+.pin-note{font-size:12.5px;color:var(--text-dim);margin-bottom:12px}
+.pin-row{display:flex;align-items:center;gap:6px;padding:11px 0;border-bottom:1px solid var(--border);font-size:13px}
 </style>
 <div id="console-root" role="dialog" aria-label="Workspace"><nav class="ws-side" id="ws-side"></nav><button class="ws-btn" id="ws-menu" onclick="event.stopPropagation(); this.parentNode.classList.toggle('menu')">☰ Menu</button><main class="ws-main" id="ws-main"></main></div>
 <script>
