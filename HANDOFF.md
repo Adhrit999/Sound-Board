@@ -178,3 +178,9 @@ Opening hours per weekday, staff accounts with limited access (design the permis
 - Chat tested with stubbed data at 390 and 1366 px. Not tested signed in.
 - Stage 3 still open: personal coupons in chat, unpaid-booking reminder, series cancellation pricing, founder email role, wider spacing pass, signed-in testing.
 - Stage 4 still open: staff permissions, server-side session enforcement, owner account protection.
+
+## 30 December 2026: stage 3 code items closed
+- `phase40_stage3_close.sql` is applied: stronger word filter, founder no longer auto-assigned by email, series cut below two loses `series_id`, read receipts, one-use personal codes from chat, 30-minute advance reminder (pg_cron).
+- Chat: back arrow, search, date dividers, Sent/Read, quick replies, booking strip with Pay advance or Send discount code.
+- Filter tested on sample words. Coupons, receipts, reminder and series change not tested end to end. Nothing tested signed in.
+- Still needs: signed-in testing, spacing check from screenshots, automatic picture scanning (needs a moderation service).

@@ -8667,9 +8667,12 @@ function sheet(title){
 }
 async function openChat(first){
   const body = sheet('Messages'); body.closest('dialog').classList.add('chatx');
-  body.innerHTML = '<aside class="cx-list"></aside><div class="cx-main"><header><button type="button" class="cx-who"><i></i><span><strong>Loading…</strong><small></small></span></button><button class="reset-btn cx-report">Report</button></header><div class="cx-trust" hidden></div><div class="chat-log" aria-live="polite"></div><div class="chat-send"><input class="auth-input" maxlength="300" placeholder="Message" aria-label="Message"><button class="apply-btn">Send</button></div></div>';
+  const back = body.closest('dialog').querySelector('.sheet-x'); back.textContent = '←'; back.setAttribute('aria-label', 'Back');
+  body.innerHTML = '<aside class="cx-list"><input class="auth-input cx-find" placeholder="Search chats" aria-label="Search chats"></aside><div class="cx-main"><header><button type="button" class="cx-who"><i></i><span><strong>Loading…</strong><small></small></span></button><button class="reset-btn cx-report">Report</button></header><div class="cx-trust" hidden></div><div class="cx-strip"><span></span><button class="reset-btn cx-act"></button></div><div class="chat-log" aria-live="polite"></div><div class="cx-quick"></div><div class="chat-send"><input class="auth-input" maxlength="300" placeholder="Message" aria-label="Message"><button class="apply-btn">Send</button></div></div>';
   const q = c => body.querySelector(c), log = q('.chat-log'), box = q('.chat-send'), input = q('input'), send = box.querySelector('button'), who = q('.cx-who'), trust = q('.cx-trust');
-  const mine = profile.supabaseUserId; let id = first, seen = '', head = null;
+  const mine = profile.supabaseUserId; let id = first, seen = '', head = null, readUpTo = 0;
+  q('.cx-find').oninput = e => body.querySelectorAll('.cx-list button').forEach(b => b.hidden = !b.textContent.toLowerCase().includes(e.target.value.toLowerCase()));
+  q('.cx-act').onclick = () => { if(!head) return; const at = id, studio = head.as_studio; swapSheet(body, () => studio ? openCoupon(at) : openAdvance(at)); };
   q('.cx-report').onclick = () => swapSheet(body, () => openReport(id));
   who.onclick = () => {
     if(!head) return;
@@ -8682,10 +8685,19 @@ async function openChat(first){
     if(at !== id) return;
     if(list.error || open.error){ if(!seen) log.textContent = 'Could not load messages.'; return; }
     box.hidden = !open.data;
-    const key = list.data.length + '|' + open.data;
+    const { data:r } = await sb.rpc('mark_read', { p_booking:at });
+    if(at !== id) return;
+    readUpTo = Number(r) || 0;
+    q('.cx-quick').hidden = !open.data;
+    const key = list.data.length + '|' + open.data + '|' + readUpTo;
     if(key === seen) return;
     seen = key;
-    log.innerHTML = (list.data.map(m => '<div class="msg' + (m.sender_id === mine ? ' me' : '') + '">' + esc(m.body) + '<small>' + esc(new Date(m.created_at).toLocaleString('en-IN', { day:'numeric', month:'short', hour:'numeric', minute:'2-digit' })) + '</small></div>').join('') || '<p class="empty-note">Say hello. Phone numbers, links and abuse are blocked.</p>') + (open.data ? '' : '<p class="empty-note">This chat is closed.</p>');
+    let day = '';
+    log.innerHTML = (list.data.map(m => {
+      const t = new Date(m.created_at), d = t.toLocaleDateString('en-IN', { weekday:'short', day:'numeric', month:'short' }), sep = d === day ? '' : '<div class="cx-day">' + esc(d) + '</div>';
+      day = d;
+      return sep + '<div class="msg' + (m.sender_id === mine ? ' me' : '') + '">' + esc(m.body) + '<small>' + esc(t.toLocaleTimeString('en-IN', { hour:'numeric', minute:'2-digit' })) + (m.sender_id === mine ? (m.id <= readUpTo ? ' · Read' : ' · Sent') : '') + '</small></div>';
+    }).join('') || '<p class="empty-note">Say hello. Phone numbers, links and abuse are blocked.</p>') + (open.data ? '' : '<p class="empty-note">This chat is closed.</p>');
     log.scrollTop = log.scrollHeight;
   }
   async function pick(next){
@@ -8699,6 +8711,13 @@ async function openChat(first){
     who.querySelector('strong').textContent = name;
     who.querySelector('small').textContent = h.as_studio ? (h.verified ? 'Verified customer · tap for history' : 'Not verified yet · tap for history') : 'View studio page';
     trust.innerHTML = trustText(h);
+    q('.cx-strip span').textContent = h.when + ' · ' + h.status;
+    q('.cx-act').textContent = h.as_studio ? 'Send discount code' : 'Pay advance';
+    q('.cx-act').hidden = !['pending','confirmed'].includes(h.status);
+    const quick = q('.cx-quick'); quick.textContent = '';
+    (h.as_studio ? ['Your slot is confirmed.', 'We have received your advance.', 'Please arrive 10 minutes early.'] : ['Can we change the timing?', 'What gear is included?', 'I have paid the advance.']).forEach(text => {
+      const b = document.createElement('button'); b.type = 'button'; b.className = 'chip'; b.textContent = text; b.onclick = () => { input.value = text; input.focus(); }; quick.append(b);
+    });
   }
   async function post(){
     const text = input.value.trim(), at = id;
@@ -8718,6 +8737,19 @@ async function openChat(first){
   }));
   pick(first);
   const timer = setInterval(() => { if(!body.isConnected) clearInterval(timer); else if(!document.hidden) load(); }, 5000);
+}
+function openCoupon(id){
+  const body = sheet('Send a discount code');
+  body.innerHTML = '<p>One use, only for this customer, valid 30 days.</p><input class="auth-input" type="number" min="1" max="50" placeholder="Percent off (1 to 50)" aria-label="Percent off"><button class="apply-btn">Send in chat</button>';
+  const send = body.querySelector('button');
+  send.onclick = async () => {
+    const pct = Number(body.querySelector('input').value);
+    if(!Number.isInteger(pct) || pct < 1 || pct > 50){ showToast('Enter a number from 1 to 50.', 'error'); return; }
+    send.disabled = true;
+    const { data, error } = await sb.rpc('chat_coupon', { p_booking:id, p_percent:pct });
+    if(error || data){ send.disabled = false; showToast(data || 'Could not send it.', 'error'); return; }
+    swapSheet(body, () => openChat(id));
+  };
 }
 function trustText(h){ return '<b>' + (h.verified ? 'Verified customer' : 'Not verified yet') + '</b> · ' + Number(h.attended) + ' attended · ' + Number(h.cancelled) + ' cancelled'; }
 function loadQr(){
@@ -8908,6 +8940,12 @@ dialog.sheet.chatx{width:100vw;max-width:100vw;height:100dvh;max-height:100dvh;b
 .cx-main .cx-report{width:auto;margin:0}.cx-trust{padding:10px 18px;border-bottom:1px solid var(--border);color:var(--amber)}.cx-trust[hidden]{display:none}
 .chatx .chat-log{flex:1;min-height:0;max-height:none;margin:0;padding:18px}.chatx .msg{max-width:min(72%,520px);font-size:14px;border-radius:16px 16px 16px 4px}.chatx .msg.me{border-radius:16px 16px 4px 16px;background:var(--amber);color:#161310;border:0}.chatx .msg.me small{color:#3d3120}
 .chatx .chat-send{padding:12px 18px;border-top:1px solid var(--border)}.chatx .chat-send .auth-input{border-radius:99px;height:46px}.chatx .chat-send .apply-btn{border-radius:99px}
+dialog.chatx .sheet-x{left:12px;right:auto;font-size:20px;border:0;background:none}.chatx h3{padding-left:64px!important}
+.cx-list .cx-find{flex:none;margin:0 0 4px;border-radius:99px}.cx-list button[hidden],.cx-quick[hidden]{display:none}
+.cx-strip{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:8px 18px;border-bottom:1px solid var(--border);background:var(--surface-2)}.cx-strip .cx-act{width:auto;margin:0;color:var(--amber)}
+dialog.chatx .sheet-x:focus:not(:focus-visible){outline:none}
+.cx-day{align-self:center;font-size:11px;color:var(--text-faint);background:var(--surface-2);border-radius:99px;padding:3px 12px}
+.cx-quick{display:flex;flex:none;gap:8px;overflow-x:auto;padding:8px 18px 0}.cx-quick .chip{flex:none;cursor:pointer}
 @media(max-width:700px){.chatx article{grid-template-columns:minmax(0,1fr)}.cx-list{display:none}}
 /* Dashboards, matching the calendar */
 #console-root .ws-main h2{font-family:'Space Grotesk',sans-serif;font-size:24px}
