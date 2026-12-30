@@ -160,3 +160,8 @@ Opening hours per weekday, staff accounts with limited access (design the permis
 - `phase37_inbox_search.sql` is applied: `search_members()`, `my_chats()`.
 - New sidebar tabs: Messages (open/closed, NEW marker stored per browser) and Profiles (search as you type). Member search removed from Settings.
 - Still open from the owner's list, before stage 4: chat reports with screenshots, chat on the studio side as a full view, personal coupons in chat, QR opening the chat automatically without a UTR step, unpaid-booking expiry, founder and studio calendar rebrand, spacing pass, series pricing, founder email role.
+
+## 30 December 2026: stage 3 fixes, part 2 (reports, QR without UTR)
+- `phase38_reports_advance.sql` is applied: `chat_reports`, `file_report()`, private bucket `report-proof`; `confirm_advance` no longer needs a UTR (`claim_advance` is now unused).
+- A live booking sends a first chat message and opens the QR. Report button in each chat; Messages > Reports.
+- Not tested signed in. Open: unpaid-booking expiry, personal coupons in chat, calendar rebrand, spacing, series pricing, founder email role.

@@ -1943,7 +1943,7 @@ dialog.ask div{display:flex;gap:12px}dialog.ask button{flex:1;width:auto;height:
 
     <!-- ============ SETTINGS ============ -->
     <div class="screen" id="screen-messages">
-     <div class="content"><div class="studios-head"><div class="page-title">Messages</div></div><div class="section"><div class="inbox-tabs"><button class="chip on" data-box="open">Open</button><button class="chip" data-box="closed">Closed</button></div><div id="inbox" class="rows"></div></div></div>
+     <div class="content"><div class="studios-head"><div class="page-title">Messages</div></div><div class="section"><div class="inbox-tabs"><button class="chip on" data-box="open">Open</button><button class="chip" data-box="closed">Closed</button><button class="chip" data-box="reports">Reports</button></div><div id="inbox" class="rows"></div></div></div>
     </div>
 
     <div class="screen" id="screen-members">
@@ -4772,6 +4772,7 @@ dialog.ask div{display:flex;gap:12px}dialog.ask button{flex:1;width:auto;height:
     saveProfile();
     updateStats();
     noteInput.value = '';
+    if(BACKEND_ENABLED && LIVE_ID.test(booking.id)) sb.rpc('send_message', { p_booking:booking.id, p_body:'Hello, I have sent a booking request.' }).then(() => setTimeout(() => openAdvance(booking.id), 500));
     showToast(chosenWeeks() > 1 ? chosenWeeks() + ' weekly requests sent. See them all in your bookings.' : willBePending ? 'Booking request sent.' : 'Booking confirmed (demo mode).');
     openBookingConfirmation(booking);
   }
@@ -8656,7 +8657,7 @@ const LIVE_ID = /^[0-9a-f-]{36}$/i;
 function bookingExtras(b){
   if(!BACKEND_ENABLED || !LIVE_ID.test(b.id)) return '';
   return '<div style="display:flex; gap:8px; flex-wrap:wrap;"><button class="reset-btn" onclick="openChat(\'' + escJs(b.id) + '\')">Message studio</button>'
-    + (b.status === 'confirmed' ? '<button class="reset-btn" onclick="openAdvance(\'' + escJs(b.id) + '\')">Advance payment</button>' : '') + '</div>';
+    + (['pending','confirmed'].includes(b.status) ? '<button class="reset-btn" onclick="openAdvance(\'' + escJs(b.id) + '\')">Advance payment</button>' : '') + '</div>';
 }
 // A popup that the Back button closes without leaving the screen underneath.
 function sheet(title){
@@ -8676,6 +8677,8 @@ async function openChat(id){
   const body = sheet('Messages');
   body.innerHTML = '<p class="empty-note">Phone numbers, links and abusive words are blocked. Sound Board can review messages. The chat closes 24 hours after the session.</p><div class="chat-log" aria-live="polite">Loading…</div>'
     + '<div class="chat-send"><input class="auth-input" maxlength="300" placeholder="Write a message" aria-label="Message"><button class="apply-btn">Send</button></div>';
+  body.insertAdjacentHTML('beforeend', '<button class="reset-btn report-btn">Report a problem</button>');
+  body.querySelector('.report-btn').onclick = () => swapSheet(body, () => openReport(id));
   const log = body.querySelector('.chat-log'), box = body.querySelector('.chat-send'), input = box.querySelector('input'), send = box.querySelector('button');
   const mine = profile.supabaseUserId; let seen = '';
   async function load(){
@@ -8719,22 +8722,14 @@ async function openAdvance(id){
   const { data:a, error } = await sb.rpc('advance_info', { p_booking:id });
   if(error || !a){ body.textContent = 'Could not load this. Try again.'; return; }
   if(a.received){ body.textContent = 'The studio has received your advance of ₹' + a.amount + '.'; return; }
-  if(a.claimed){ body.textContent = 'Sent for checking: ₹' + a.amount + ', reference ' + a.utr + '. Waiting for the studio to confirm.'; return; }
   if(a.paid){ body.textContent = 'This booking is already marked as paid.'; return; }
-  if(a.status !== 'confirmed'){ body.textContent = 'You can pay once the studio accepts your booking.'; return; }
+  if(!['pending','confirmed'].includes(a.status)){ body.textContent = 'This booking is not active.'; return; }
   if(!a.upi){ body.textContent = 'This studio has not set up UPI yet. Use Message studio to ask how to pay.'; return; }
   const link = 'upi://pay?pa=' + encodeURIComponent(a.upi) + '&pn=' + encodeURIComponent(a.studio) + '&am=' + Number(a.amount) + '&cu=INR&tn=' + encodeURIComponent('Sound Board ' + id.slice(0,8).toUpperCase());
   body.innerHTML = '<p>Pay <b>₹' + Number(a.amount) + '</b> to <b>' + esc(a.upi) + '</b>. The money goes straight to the studio, not to Sound Board.</p><div class="qr"></div>'
     + '<a class="reset-btn" style="display:block; text-align:center; text-decoration:none;" href="' + esc(link) + '">Open my UPI app</a>'
-    + '<label style="display:block; margin:14px 0 6px;">After paying, enter the 12-digit reference (UTR) from your UPI app</label><input class="auth-input" inputmode="numeric" maxlength="12" aria-label="UPI reference number"><button class="apply-btn">I have paid</button>';
-  const input = body.querySelector('input'), send = body.querySelector('.apply-btn');
-  send.onclick = async () => {
-    if(!/^\d{12}$/.test(input.value.trim())){ showToast('Enter the 12-digit reference number.', 'error'); return; }
-    send.disabled = true;
-    const res = await sb.rpc('claim_advance', { p_booking:id, p_utr:input.value.trim() });
-    if(res.error || res.data){ send.disabled = false; showToast(res.data || 'Could not send it. Try again.', 'error'); return; }
-    body.textContent = 'Sent for checking. The studio will confirm once the money arrives.';
-  };
+    + '<p class="empty-note">The studio confirms here once the money reaches it. You will get a notification.</p><button class="apply-btn">Chat with the studio</button>';
+  body.querySelector('.apply-btn').onclick = () => swapSheet(body, () => openChat(id));
   const qr = body.querySelector('.qr');
   loadQr().then(() => new QRCode(qr, { text:link, width:200, height:200 })).catch(() => { qr.textContent = 'The QR code did not load. Use the button below or the UPI ID above.'; });
 }
@@ -8745,12 +8740,11 @@ async function showStudioAdvance(id){
   const btn = (label, action) => wsBtn(label, "decideAdvance('" + escJs(id) + "','" + action + "')");
   card.innerHTML = '<p>Advance (50%): <b>₹' + Number(a.amount) + '</b></p>'
     + (a.received ? '<p>Received.</p>' + btn('Undo received', 'undo')
-      : a.claimed ? '<p>The customer says they paid. Reference <b>' + esc(a.utr) + '</b>. Check your bank or UPI app before confirming.</p>' + btn('Money received', 'received') + btn('Not received', 'reject')
-      : '<p>' + (a.upi ? 'Not paid yet.' : 'Add your UPI ID under Pricing to collect advances.') + '</p>');
+      : ['pending','confirmed','completed'].includes(a.status) ? '<p>' + (a.upi ? 'Not received yet. Check your bank or UPI app first.' : 'Add your UPI ID under Pricing to collect advances.') + '</p>' + (a.upi ? btn('Money received', 'received') : '') : '');
   wsEl('ws-main').append(card);
 }
 async function decideAdvance(id, action){
-  const ask = { received:['Money received?', 'Only confirm after you see it in your account.'], reject:['Not received?', 'The customer will be asked to check the reference.'], undo:['Undo received?', 'The advance will show as waiting again.'] }[action];
+  const ask = { received:['Money received?', 'Only confirm after you see it in your account.'], undo:['Undo received?', 'The advance will show as waiting again.'] }[action];
   if(!await askYesNo(ask[0], ask[1])) return;
   const { data, error } = await sb.rpc('confirm_advance', { p_booking:id, p_action:action });
   if(error || data){ showToast(data || 'That did not save. Try again.', 'error'); return; }
@@ -8820,10 +8814,48 @@ async function decidePhoto(id, ok){
 </style>
 <script>
 // Messages tab and live member search.
+// Close one popup before opening the next, so Back stays predictable.
+function swapSheet(body, next){ const d = body.closest('dialog'); d.addEventListener('close', () => setTimeout(next, 60), { once:true }); d.close(); }
+function openReport(id){
+  const body = sheet('Report a problem');
+  body.innerHTML = '<label for="rep-text">What happened?</label><textarea class="auth-input" id="rep-text" rows="5" maxlength="1000"></textarea><label for="rep-file">Screenshot (optional, up to 5 MB)</label><input type="file" id="rep-file" accept="image/png,image/jpeg,image/webp"><button class="apply-btn">Send report</button>';
+  const send = body.querySelector('.apply-btn');
+  send.onclick = async () => {
+    const text = body.querySelector('#rep-text').value.trim(), file = body.querySelector('#rep-file').files[0];
+    if(text.length < 10){ showToast('Describe what happened in at least 10 characters.', 'error'); return; }
+    send.disabled = true;
+    let path = null;
+    if(file){
+      path = profile.supabaseUserId + '/' + crypto.randomUUID();
+      const up = await sb.storage.from('report-proof').upload(path, file, { contentType:file.type });
+      if(up.error){ send.disabled = false; showToast('The screenshot did not upload. Use a PNG, JPG or WebP under 5 MB.', 'error'); return; }
+    }
+    const res = await sb.rpc('file_report', { p_booking:id, p_body:text, p_proof:path });
+    if(res.error || res.data){ send.disabled = false; showToast(res.data || 'Could not send the report.', 'error'); return; }
+    body.textContent = 'Report sent. Sound Board will review it.';
+  };
+}
+async function drawReports(){
+  const list = document.getElementById('inbox');
+  const [{ data, error }, admin] = await Promise.all([sb.from('chat_reports').select('id, about_studio, body, proof, created_at, resolved_at').order('id', { ascending:false }).limit(100), sb.rpc('is_admin')]);
+  if(box !== 'reports') return;
+  list.textContent = error ? 'Could not load reports.' : data.length ? '' : 'No reports.';
+  (data || []).forEach(r => list.append(rowButton('<span><strong>About the ' + (r.about_studio ? 'studio' : 'customer') + '</strong><small>' + esc(r.created_at.slice(0,10)) + ' · ' + (r.resolved_at ? 'Resolved' : 'Open') + '</small><small>' + esc(r.body) + '</small></span>', async () => {
+    const body = sheet('Report');
+    body.innerHTML = '<p>' + esc(r.body) + '</p>';
+    if(r.proof){ const { data:link } = await sb.storage.from('report-proof').createSignedUrl(r.proof, 300); if(link) body.insertAdjacentHTML('beforeend', '<img alt="Screenshot proof" style="max-width:100%;border-radius:10px" src="' + esc(link.signedUrl) + '">'); }
+    if(admin.data === true && !r.resolved_at){
+      const done = document.createElement('button'); done.className = 'apply-btn'; done.textContent = 'Mark resolved';
+      done.onclick = async () => { const { error } = await sb.from('chat_reports').update({ resolved_at:new Date().toISOString() }).eq('id', r.id); if(error){ showToast('That did not save.', 'error'); return; } body.closest('dialog').close(); drawReports(); };
+      body.append(done);
+    }
+  })));
+}
 let box = 'open', chats = [];
 const seenKey = c => 'sb_seen_' + c.booking_id;
 function rowButton(html, onClick){ const b = document.createElement('button'); b.className = 'row-btn'; b.innerHTML = html; b.onclick = onClick; return b; }
 function drawInbox(){
+  if(box === 'reports') return drawReports();
   const list = document.getElementById('inbox'), shown = chats.filter(c => c.is_open === (box === 'open'));
   list.textContent = shown.length ? '' : (box === 'open' ? 'No open chats. A chat starts with a booking.' : 'No closed chats.');
   shown.forEach(c => {
