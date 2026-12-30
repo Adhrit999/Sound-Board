@@ -26,8 +26,8 @@
     --text-faint:#6B6459;
     --amber:#F0A63C;
     --amber-dim:#8A6428;
-    --teal:#33C7B0;
-    --teal-dim:#1F5C51;
+    --teal:var(--amber);
+    --teal-dim:var(--amber-dim);
     --danger:#E0654F;
     --radius-lg:20px;
     --radius-md:14px;
@@ -46,8 +46,8 @@
     --text-faint:#9C927F;
     --amber:#C97D1E;
     --amber-dim:#F0D9B0;
-    --teal:#0E9884;
-    --teal-dim:#CFEDE7;
+    --teal:var(--amber);
+    --teal-dim:var(--amber-dim);
     --danger:#C94A36;
   }
   *{box-sizing:border-box; margin:0; padding:0;}
@@ -364,7 +364,7 @@
     content:""; position:absolute; inset:0;
     background:
       radial-gradient(circle at 85% 15%, rgba(240,166,60,0.28), transparent 55%),
-      radial-gradient(circle at 10% 90%, rgba(51,199,176,0.22), transparent 50%);
+      radial-gradient(circle at 10% 90%, rgba(240,166,60,0.22), transparent 50%);
   }
   .featured-tag{
     position:absolute; top:16px; left:18px;
@@ -680,7 +680,7 @@
   .map-marker-pin span{ transform:rotate(45deg); font-size:13px; }
   .map-marker-pin.user-location{
     width:16px; height:16px; border-radius:50%; background:var(--teal); transform:none;
-    border:3px solid #14120F; box-shadow:0 0 0 4px rgba(51,199,176,0.3);
+    border:3px solid #14120F; box-shadow:0 0 0 4px rgba(240,166,60,0.3);
   }
   .map-marker-cluster{
     width:40px; height:40px; border-radius:50%; background:var(--teal); color:#0A0908;
@@ -1393,10 +1393,10 @@
 
   <div class="app-main">
   <div class="topbar">
-    <div class="topbar-search" onclick="openSearchPage()" style="cursor:pointer;" role="button" tabindex="0" aria-label="Go to search">
+    <div class="topbar-search">
       <svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg>
-      <span>Search studios, areas, gear...</span>
-    </div>
+      
+    <input id="top-search" autocomplete="off" maxlength="60" placeholder="Search studios, areas, gear..." aria-label="Search studios" onfocus="renderSearchSuggestions(this.value, document.getElementById('top-suggest'))" oninput="renderSearchSuggestions(this.value, document.getElementById('top-suggest'))" onblur="document.getElementById('top-suggest').classList.remove('show')" onkeydown="if(event.key==='Enter') commitSearchHistory(this.value); if(event.key==='Escape') this.blur()"><div class="search-suggest-panel" id="top-suggest"></div></div>
     <div class="topbar-actions">
       <div class="conn-dot notif-conn-dot" title="Realtime connection status" style="display:none; margin-right:2px;"></div>
       <div class="topbar-icon-btn notif-bell notif-bell-desktop" onclick="openNotificationCenter()" role="button" tabindex="0" aria-label="Notifications" style="display:none; position:relative;">
@@ -1713,7 +1713,7 @@
           <div class="info-item"><div class="info-label">Address</div><div class="info-value" id="detail-address">—</div></div>
           <div class="info-item"><div class="info-label">Hours</div><div class="info-value" id="detail-hours">—</div></div>
           <div class="info-item"><div class="info-label">Capacity</div><div class="info-value" id="detail-capacity">—</div></div>
-          <div class="info-item"><div class="info-label">Cancellation</div><div class="info-value">Free up to 12 hours before</div></div>
+          <div class="info-item"><div class="info-label">Cancellation</div><div class="info-value">Free up to 24 hours before</div></div>
         </div>
 
         <div class="eyebrow">Equipment</div>
@@ -3495,7 +3495,7 @@
     if(userLocationMarker){ userLocationMarker.setPosition(userLocation); return; }
     userLocationMarker = new google.maps.Marker({
       position:userLocation, map:studioMap, title:'Your location', zIndex:999,
-      icon:{ path:google.maps.SymbolPath.CIRCLE, scale:7, fillColor:'#33C7B0', fillOpacity:1, strokeColor:'#14120F', strokeWeight:3 },
+      icon:{ path:google.maps.SymbolPath.CIRCLE, scale:7, fillColor:'#F0A63C', fillOpacity:1, strokeColor:'#14120F', strokeWeight:3 },
     });
   }
 
@@ -3539,7 +3539,7 @@
       const lng = g.members.reduce((sum, m) => sum + m.studio.lng, 0) / g.members.length;
       const cluster = new google.maps.Marker({
         position:{ lat, lng }, map:studioMap, zIndex:998,
-        icon:{ path:google.maps.SymbolPath.CIRCLE, scale:18, fillColor:'#33C7B0', fillOpacity:1, strokeColor:'#14120F', strokeWeight:2 },
+        icon:{ path:google.maps.SymbolPath.CIRCLE, scale:18, fillColor:'#F0A63C', fillOpacity:1, strokeColor:'#14120F', strokeWeight:2 },
         label:{ text:String(g.members.length), color:'#0A0908', fontWeight:'800', fontSize:'13px' },
       });
       cluster.addListener('click', () => {
@@ -3901,27 +3901,28 @@
     document.getElementById('search-suggest-panel').classList.remove('show');
   }
 
-  function renderSearchSuggestions(query){
-    const panel = document.getElementById('search-suggest-panel');
-    const q = (query || '').trim().toLowerCase();
-
-    if(!q){
-      // Empty input, focused — show recent search history instead.
-      const history = profile.searchHistory || [];
-      if(!history.length){ panel.classList.remove('show'); return; }
-      panel.innerHTML = '<div class="search-suggest-label">Recent searches<span class="clear-history-link" onclick="clearSearchHistory()">Clear history</span></div>'
-        + history.map(h => '<div class="search-suggest-row" onmousedown="applySearchHistory(\'' + h.replace(/'/g, "\\'") + '\')"><span class="sfx">🕘</span>' + h + '</div>').join('');
-      panel.classList.add('show');
-      return;
-    }
-
-    // Non-empty input — live studio name/area suggestions (tapping jumps
-    // straight to that studio, separate from the full filtered list below).
-    const matches = studios.filter(s => studioMatchesQuery(s, q)).slice(0, 5);
-    if(!matches.length){ panel.classList.remove('show'); return; }
-    panel.innerHTML = '<div class="search-suggest-label">Suggestions</div>'
-      + matches.map(s => '<div class="search-suggest-row" onmousedown="commitSearchHistory(\'' + q.replace(/'/g, "\\'") + '\'); openDetail(\'' + s.id + '\')"><span class="sfx">🔍</span>' + s.name + ' <span style="color:var(--text-faint);">· ' + s.loc + '</span></div>').join('');
+  function renderSearchSuggestions(query, panel){
+    panel = panel || document.getElementById('search-suggest-panel');
+    const q = (query || '').trim().toLowerCase(), history = profile.searchHistory || [];
+    const row = x => '<div class="search-suggest-row" data-open="' + esc(x.id) + '"><span class="sfx">🔍</span>' + esc(x.name) + '</div>';
+    const list = studios.filter(x => !q || studioMatchesQuery(x, q)).slice(0, 5);
+    panel.innerHTML = (!q && history.length ? '<div class="search-suggest-label">Recent searches<span class="clear-history-link" data-clear="all">Clear all</span></div>'
+        + history.map((h, i) => '<div class="search-suggest-row" data-recent="' + i + '"><span class="sfx">🕘</span><span style="flex:1">' + esc(h) + '</span><button class="sh-x" data-remove="' + i + '" aria-label="Remove">✕</button></div>').join('') : '')
+      + '<div class="search-suggest-label">' + (q ? 'Results' : 'Suggested studios') + '</div>' + (list.map(row).join('') || '<div class="search-suggest-row">No studios match that.</div>');
     panel.classList.add('show');
+    panel.onmousedown = e => {
+      e.preventDefault(); e.stopPropagation();
+      const t = e.target.closest('[data-remove],[data-clear],[data-recent],[data-open]');
+      if(!t) return;
+      const d = t.dataset;
+      if(d.remove !== undefined || d.clear){
+        profile.searchHistory = d.clear ? [] : history.filter((_, i) => i !== Number(d.remove));
+        saveProfile(); renderSearchSuggestions(query, panel); return;
+      }
+      const input = panel.id === 'top-suggest' ? document.getElementById('top-search') : document.getElementById('search-input');
+      if(d.recent !== undefined){ input.value = history[d.recent]; input.dispatchEvent(new Event('input', { bubbles:true })); return; }
+      commitSearchHistory(q); panel.classList.remove('show'); input.blur(); openDetail(d.open);
+    };
   }
 
   function commitSearchHistory(query){
@@ -5527,7 +5528,7 @@
       + '<b>What we store</b><br>Your name, email, username and genres, plus your bookings, favourites, reviews and notifications. Pages you visit in the app are logged for usage statistics. Some of this is also kept in your browser.'
       + '<br><br><b>Who can see it</b><br>A studio owner sees your name and booking details for their studio. The Sound Board founder can see accounts and bookings. Reviews are public and show your first name.'
       + '<br><br><b>Services we use</b><br>Supabase (database and sign-in), Vercel (hosting) and Google (sign-in and maps).'
-      + '<br><br><b>Your choices</b><br>You can remove favourites and cancel bookings in the app, subject to the 12-hour rule. To have your account and data deleted, contact the Sound Board team.'
+      + '<br><br><b>Your choices</b><br>You can remove favourites and cancel bookings in the app, subject to the 24-hour rule. To have your account and data deleted, contact the Sound Board team.'
       + '</div>');
   }
 
@@ -5535,7 +5536,7 @@
     openSettingsSubpage('Help', '<div style="color:var(--text-dim); font-size:13px; line-height:1.7;">'
       + '<b>How do I book?</b><br>Open a studio, pick a date and time, then confirm. Crossed-out times are not available.'
       + '<br><br><b>When is it confirmed?</b><br>When the studio accepts. Check Booking History or your notifications. Unanswered requests expire at the session time.'
-      + '<br><br><b>Can I cancel or reschedule?</b><br>Yes, from Booking History. Confirmed bookings are locked within 12 hours of the session.'
+      + '<br><br><b>Can I cancel or reschedule?</b><br>Yes, from Booking History. Confirmed bookings are locked within 24 hours of the session.'
       + '<br><br><b>How do I review a studio?</b><br>After a completed session, post your review from Booking History.'
       + '<br><br><b>Booking failed?</b><br>Check your connection and try another time. If it keeps failing, <span class="cancel-link" style="color:var(--teal);" onclick="openReportBug()">send us the error message</span>.'
       + '</div>');
@@ -5547,7 +5548,7 @@
   }
 
   function openTermsPage(){
-    openSettingsSubpage('Terms', '<div style="color:var(--text-dim); font-size:13px; line-height:1.7;"><b>Bookings</b><br>A booking is a request until the studio accepts it. Payment is arranged with the studio.<br><br><b>Cancellations</b><br>Confirmed bookings cannot be changed within 12 hours of the session.<br><br><b>Conduct</b><br>Follow the studio’s rules, take care of equipment and post honest reviews.<br><br><b>Listings</b><br>Studios are responsible for the accuracy of their listings. Current listings are samples.</div>');
+    openSettingsSubpage('Terms', '<div style="color:var(--text-dim); font-size:13px; line-height:1.7;"><b>Bookings</b><br>A booking is a request until the studio accepts it. Payment is arranged with the studio.<br><br><b>Cancellations</b><br>Confirmed bookings cannot be changed within 24 hours of the session.<br><br><b>Conduct</b><br>Follow the studio’s rules, take care of equipment and post honest reviews.<br><br><b>Listings</b><br>Studios are responsible for the accuracy of their listings. Current listings are samples.</div>');
   }
 
   function openLicensesPage(){
@@ -6384,7 +6385,7 @@
     const body = ''
       + '<div style="font-size:12.5px; color:var(--text-dim); margin-bottom:16px; line-height:1.5;">As founder, you can inspect any studio on the platform, or just the ones assigned to you.</div>'
       + '<button class="apply-btn" style="width:100%; margin-bottom:10px;" onclick="closeInfoModal(); openStudioPicker();">All Studios (' + studios.length + ')</button>'
-      + '<button class="reset-btn" style="width:100%;" onclick="closeInfoModal(); openStudioPicker(' + ownedIdsJson + ');">My Studios (' + owned.length + ')</button>';
+      + '<button class="reset-btn" style="width:100%; margin-bottom:16px;" onclick="closeInfoModal(); openStudioPicker(' + ownedIdsJson + ');">My Studios (' + owned.length + ')</button>';
     openInfoModal('Studio Dashboard', body);
   }
 
@@ -7573,7 +7574,7 @@ async function findFree(){
   showToast(data.length + ' studios free. Choose “Any time” to see all.');
 }
 function listStudio(){
-  openSettingsSubpage('List your studio', ['name:Studio name:80', 'area:Area or address:120', 'phone:Phone number:20'].map(f => { const [k, label, max] = f.split(':');
+  openSettingsSubpage('List your studio', '<h3 style="margin:16px 0 6px;font-size:14px">Fees</h3><p style="color:var(--text-dim);font-size:13px;line-height:1.7;margin:0">No listing fee. Sound Board charges a 10% commission on completed bookings, waived for the first 30 days for founding partner studios.</p><h3 style="margin:16px 0 6px;font-size:14px">Payments and payouts</h3><p style="color:var(--text-dim);font-size:13px;line-height:1.7;margin:0">Customers pay at your studio on arrival, or through your own payment link. You collect 100% and settle the 10% commission by UPI or bank transfer on the 1st and 15th of each month.</p><h3 style="margin:16px 0 6px;font-size:14px">Cancellation and rescheduling</h3><p style="color:var(--text-dim);font-size:13px;line-height:1.7;margin:0">Free up to 24 hours before the session. A late cancellation or no-show forfeits any deposit, and repeated no-shows flag the account.</p><h3 style="margin:16px 0 6px;font-size:14px">Verification</h3><p style="color:var(--text-dim);font-size:13px;line-height:1.7;margin:0">Send your studio details and photos. We check ownership, the gear list and soundproofing within 24 to 48 hours, then your studio goes live with a Verified badge.</p><h3 style="margin:20px 0 10px;font-size:14px">Apply</h3>' + ['name:Studio name:80', 'area:Area or address:120', 'phone:Phone number:20'].map(f => { const [k, label, max] = f.split(':');
     return '<input class="auth-input" id="ap-' + k + '" maxlength="' + max + '" placeholder="' + label + '" aria-label="' + label + '" style="margin-bottom:10px;">'; }).join('')
     + '<button class="apply-btn" style="width:100%;" onclick="sendApplication(this)">Apply</button>');
 }
@@ -7658,6 +7659,17 @@ p+button,p+.reset-btn,button+p{margin-top:12px}
 #console-root.menu .ws-side{transform:none;box-shadow:0 0 0 100vmax rgba(0,0,0,.55)}
 .ws-side h4{display:block!important}.ws-brand{display:flex!important}.ws-side button{flex:none}}
 </style>
+<style>
+html{color-scheme:dark;scrollbar-color:var(--surface-3,#2E291F) transparent}
+.topbar-search{position:relative;cursor:text!important}.topbar-search input{flex:1;min-width:0;background:none;border:0;outline:0;color:var(--text);font:inherit;cursor:text!important}
+#top-search:focus-visible{outline:none}.topbar-search:focus-within{border-color:var(--amber)}
+#top-suggest{position:absolute;left:0;right:0;top:calc(100% + 6px);z-index:60;max-height:60vh;overflow:auto;text-align:left}
+.sh-x{background:none;border:0;color:var(--text-faint);padding:0 8px;line-height:1;cursor:pointer}
+.ws-main>*{max-width:960px;margin-left:auto;margin-right:auto}.ws-sec{max-width:960px}
+.ws-main .empty-note{color:var(--text-dim)}
+.ws-sec>.ws-btn{align-self:flex-start;margin:0;padding:11px 22px;font-weight:700;background:var(--amber);border-color:var(--amber);color:#161310}
+.ws-btn.danger,.ws-sec>.ws-btn.danger{background:transparent;border-color:var(--danger);color:var(--danger)}
+</style>
 <div id="console-root" role="dialog" aria-label="Workspace"><nav class="ws-side" id="ws-side"></nav><button class="ws-btn" id="ws-menu" onclick="event.stopPropagation(); this.parentNode.classList.toggle('menu')">☰ Menu</button><main class="ws-main" id="ws-main"></main></div>
 <script>
 document.addEventListener('click', e => {
@@ -7669,7 +7681,7 @@ document.addEventListener('click', e => {
 const ws = { founder:false, rows:[], section:'Today', week:0 };
 const wsEl = id => document.getElementById(id);
 const rupees = n => '₹' + Math.round(n).toLocaleString('en-IN');
-const wsBtn = (label, call) => '<button class="ws-btn" onclick="' + call + '">' + label + '</button>';
+const wsBtn = (label, call) => '<button class="ws-btn' + (/^(Cancel|Decline|Remove|Unblock|Delete|Reject|Turn off|Disable)/.test(label) ? ' danger' : '') + '" onclick="' + call + '">' + label + '</button>';
 const wsTable = (head, body, empty) => body.length ? '<div class="ws-wrap"><table><tr>' + head.map(x => '<th>' + x + '</th>').join('') + '</tr>' + body.map(r => '<tr>' + r.map(c => '<td>' + c + '</td>').join('') + '</tr>').join('') + '</table></div>' : '<p class="empty-note">' + empty + '</p>';
 async function openConsole(founder){
   if(!BACKEND_ENABLED || !profile.supabaseUserId || (!founder && !profile.ownedStudioId)) return;
@@ -7885,6 +7897,7 @@ async function downloadBackup(){
 }
 function addCoupon(){
   const code = wsEl('ws-code').value.trim().toUpperCase(), percent = Number(wsEl('ws-pct').value);
+  if(!code || !wsEl('ws-pct').value){ showToast('Enter a code and a discount first.', 'error'); return; }
   if(!/^[A-Z0-9]{6,20}$/.test(code) || !(percent >= 1 && percent <= 50)){ showToast('Use 6 to 20 letters or numbers, and 1 to 50 percent.', 'error'); return; }
   wsRun(sb.from('coupons').insert({ code, percent, studio_id: ws.founder && wsEl('ws-scope').value === 'all' ? null : ws.studio, expires: wsEl('ws-exp').value || null, max_uses: Number(wsEl('ws-max').value) || null }), 'Code created.');
 }
@@ -7946,7 +7959,7 @@ function addBookingOptions(d, slot){
   box.innerHTML = '<label for="booking-hours">How long?</label><select class="auth-input" id="booking-hours">'
     + Array.from({ length:max }, (_, i) => '<option value="' + (i + 1) + '">' + (i + 1) + (i ? ' hours' : ' hour') + '</option>').join('')
     + '</select><div id="booking-total" style="display:flex; justify-content:space-between; font-weight:700;"></div>'
-    + '<p style="color:var(--text-faint); font-size:11.5px;"><b>Cancellation:</b> free while the request is pending. Once confirmed, you can cancel or reschedule up to 12 hours before the session. Pay at the studio.</p>';
+    + '<p style="color:var(--text-faint); font-size:11.5px;"><b>Cancellation:</b> free while the request is pending. Once confirmed, you can cancel or reschedule up to 24 hours before the session. Pay at the studio.</p>';
   button.before(box);
   const coupon = document.createElement('input');
   coupon.className = 'auth-input'; coupon.id = 'booking-coupon'; coupon.maxLength = 20; coupon.placeholder = 'Coupon code (optional)'; coupon.setAttribute('aria-label', 'Coupon code');
@@ -8105,7 +8118,7 @@ async function joinWaitlist(){
   wsViews.Settings = async function(){
     if(!ws.founder) return '<h3>Listing details and photos</h3><p class="empty-note">Name, description, address, phone, time slots and photos.</p>' + wsBtn('Edit listing', 'editListing()')
       + '<h3>Opening days and prices</h3>' + wsBtn('Open Pricing & Coupons', "consoleShow('Pricing')")
-      + '<h3>Cancellation policy</h3><p class="empty-note">The same for every studio: free while pending; once confirmed, up to 12 hours before the session.</p>';
+      + '<h3>Cancellation policy</h3><p class="empty-note">The same for every studio: free while pending; once confirmed, up to 24 hours before the session.</p>';
     const set = await sb.from('platform_settings').select('*').eq('id', 1).single();
     const health = await sb.rpc('system_health');
     const platformCard = set.error ? '<p class="empty-note">These need the phase 20 database update.</p>'
