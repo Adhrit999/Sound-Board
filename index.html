@@ -9121,7 +9121,7 @@ dialog.chatx .sheet-x:focus:not(:focus-visible){outline:none}
 .in-screen small{position:absolute;bottom:16px;width:100%;text-align:center;color:var(--text-faint)}
 .in-steps article{min-height:80vh;display:flex;flex-direction:column;justify-content:center;padding-left:40px}#intro .in-steps p{margin-left:0}
 .in-block{max-width:1000px;margin:auto;padding:100px 20px}
-.in-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px;margin-top:40px;text-align:left}
+.in-grid{display:grid;padding-top:1px;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px;margin-top:40px;text-align:left}
 .in-card{padding:28px;border-radius:24px;background:var(--surface-2);border:1px solid var(--border)}.in-card h3{margin:0;font-size:19px}#intro .in-card p{font-size:14.5px;margin:10px 0 0}
 .in-end{padding:120px 20px calc(100px + env(safe-area-inset-bottom))}
 .js-rv .rv{opacity:0;transform:translateY(40px);transition:opacity .7s var(--d,0ms),transform .7s var(--d,0ms) cubic-bezier(.2,.7,.2,1)}.js-rv .rv.in{opacity:1;transform:none}
@@ -9145,5 +9145,15 @@ dialog.chatx .sheet-x:focus:not(:focus-visible){outline:none}
   steps.forEach(el => step.observe(el));
 })();
 </script>
+<style>
+/* Breathing room: found by measuring the gap between neighbours on every screen */
+#intro .in-end h2{margin-bottom:36px}
+#intro .in-end .in-go{margin-bottom:4px}
+#intro .in-block .in-grid{margin-top:48px}
+#intro .in-block>h2{margin-bottom:0}
+#auth-welcome-view h1+.auth-sub,.featured-body h3+p,#profile-name+#profile-email,.detail-hero-body h1+.detail-meta,#settings-page-body h3+p,.cl-head h2+p{margin-top:10px!important}
+.reset-btn+.reset-btn{margin-top:10px}
+.tools .reset-btn+.reset-btn,.dash-header-top .reset-btn+.reset-btn{margin-top:0}
+</style>
 </body>
 </html>

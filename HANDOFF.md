@@ -216,3 +216,7 @@ Opening hours per weekday, staff accounts with limited access (design the permis
 - No musician or member profiles until the community feature (owner decision).
 - `phase45_security_audit.sql` is already live; added to the repo for the record. Phases 43 and 44 are in the repo and live.
 - Open: phone filter apply button, setup note timing and privacy text error noted by the previous builder.
+
+## 30 December 2026: tight spacing pass
+- Fixed headings touching buttons and cards on the homepage, stacked buttons on Privacy, and cramped title/subtitle pairs. Front end only.
+- Checked by measuring neighbour gaps on the main screens, both workspaces and some popups at phone, tablet and laptop widths with a fake backend. Booking review/confirmation and booking popups were not covered.
