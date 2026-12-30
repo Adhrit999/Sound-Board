@@ -7921,8 +7921,18 @@ async function consoleShow(section){
   try{
     if(['Today','Bookings','Calendar','Customers','Reports'].includes(section)) await loadRows();
     const html = await (section === 'Commission' ? commissionView() : wsViews[section]());
-    if(ws.turn === turn){ box.innerHTML = title + html; wsCards(box); if(section === 'Bookings') filterBookings(); }
+    if(ws.turn === turn){ box.innerHTML = title + html; wsCards(box); if(section === 'Bookings') filterBookings(); if(section === 'Today') securityTip(box); }
   }catch(err){ if(ws.turn === turn) box.innerHTML = title + '<p class="empty-note">Could not load this. ' + esc(err.message || '') + '</p>' + wsBtn('Try again', "consoleShow('" + section + "')"); }
+}
+// A suggestion only. Nothing is blocked if it is ignored, and it can be hidden for good.
+function securityTip(box){
+  const key = 'sb_2fa_tip_' + profile.supabaseUserId;
+  try{ if(localStorage.getItem(key)) return; }catch(e){}
+  const card = document.createElement('div'); card.className = 'ws-card';
+  card.innerHTML = '<p><b>Suggested: protect your account</b><br>Turn on 2-Step Verification for the Google account you sign in with. This is optional.</p>'
+    + '<div style="display:flex; flex-wrap:wrap; gap:8px; align-items:center;"><a class="ws-btn" href="https://myaccount.google.com/signinoptions/two-step-verification" target="_blank" rel="noopener" style="text-decoration:none; margin:0; height:40px; display:inline-flex; align-items:center;">Show me how</a><button type="button" class="ws-btn" style="margin:0; height:40px;">Don\u2019t show again</button></div>';
+  card.querySelector('button').onclick = () => { try{ localStorage.setItem(key, '1'); }catch(e){} card.remove(); };
+  box.querySelector('h2').after(card);
 }
 // Forms sit in padded cards, one per heading, instead of stretching across the screen.
 function wsCards(box){

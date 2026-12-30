@@ -205,3 +205,8 @@ Opening hours per weekday, staff accounts with limited access (design the permis
 - Rule tests passed in a rolled-back transaction. No live request had been seen after applying when this was written: open the site signed in and confirm it loads.
 - If everything fails to load, run the UNDO lines at the top of the SQL file.
 - Stage 4 still open: owner account protection (2FA, login alerts).
+
+## 30 December 2026: owner account protection (stage 4 closed in code)
+- `phase44_login_alerts.sql` is applied: a new login by the founder, a studio owner or staff adds a "New sign-in" notification. It only sees logins made through the site, and it is an in-app notice, not email.
+- Workspace Today shows an optional 2-Step Verification suggestion with "Don't show again". Owner decision: suggest only, never force.
+- Checked: alert rules in a rolled-back transaction; tip shows and hides at 390, 820 and 1366 px. After phase43, 17 live API requests all returned 200. Not tested signed in with two real devices.
