@@ -5619,7 +5619,7 @@ dialog.ask div{display:flex;gap:12px}dialog.ask button{flex:1;width:auto;height:
   function openPrivacyPage(){
     openSettingsSubpage('Privacy', '<div style="color:var(--text-dim); font-size:13px; line-height:1.7;">'
       + '<b>What we store</b><br>Your name, email, username and genres, plus your bookings, favourites, reviews and notifications. Pages you visit in the app are logged for usage statistics. Some of this is also kept in your browser.'
-      + '<br><br><b>Who can see it</b><br>A studio owner sees your name and booking details for their studio. The Sound Board founder can see accounts and bookings. Reviews are public and show your first name.'
+      + '<br><br><b>Who can see it</b><br>A studio owner sees your name and booking details for their studio. The Sound Board founder can see accounts and bookings. Reviews are public and show your first name. Messages about a booking can be read by you, the studio, its staff and the Sound Board founder.'
       + '<br><br><b>Services we use</b><br>Supabase (database and sign-in), Vercel (hosting) and Google (sign-in and maps).'
       + '<br><br><b>Your choices</b><br>You can remove favourites and cancel bookings in the app, subject to the 24-hour rule. To have your account and data deleted, contact the Sound Board team.'
       + '</div>');
@@ -7314,7 +7314,7 @@ dialog.ask div{display:flex;gap:12px}dialog.ask button{flex:1;width:auto;height:
         : '<span class="cancel-link" style="color:var(--teal);" onclick="rebookBooking(\'' + b.id + '\')">Rebook</span>';
 
       return '<div class="booking-row" style="flex-direction:column; align-items:stretch; gap:8px;">'
-        + reviewForm(b) + payButton(b)
+        + reviewForm(b) + payButton(b) + bookingExtras(b)
         + '<div style="font-size:11px; color:var(--text-faint);">' + bookingRef(b) + ' · ' + (b.hours || 1) + ' hr</div>'
         + '<div style="display:flex; justify-content:space-between; align-items:flex-start; cursor:pointer;" onclick="openBookingDetail(\'' + b.id + '\')">'
         + '<div><div class="b-name">' + b.studioName + '</div><div class="b-meta">' + dateStr + ' · ' + esc(b.slot) + '</div>'
@@ -7959,8 +7959,10 @@ const wsViews = {
     const s = studios.find(x => x.id === ws.studio);
     const own = await must2(sb.from('studios').select('price_per_hour, slot_prices, closed_days, recurring_discount_pct, addons, loyalty_enabled, gear_tags, audio_urls').eq('id', s.id).single());
     const codes = await must2(sb.from('coupons').select('*').order('created_at', { ascending:false }));
+    const upi = await must2(sb.from('studio_upi').select('upi_id').eq('studio_id', s.id).maybeSingle());
     const pick = ws.founder ? '<select class="auth-input" aria-label="Studio" onchange="ws.studio=this.value; consoleShow(\'Pricing\')">' + studios.map(x => '<option value="' + esc(x.id) + '"' + (x.id === s.id ? ' selected' : '') + '>' + esc(x.name) + '</option>').join('') + '</select>' : '';
-    return pick + '<h3>Price by time</h3><p class="empty-note">Leave a time blank to use the normal rate of ' + rupees(own.price_per_hour) + '.</p><div class="ws-kpis">'
+    return pick + '<h3>Advance payments</h3><div class="ws-card"><label for="ws-upi">Studio UPI ID. Customers pay 50% to it after you accept. Leave blank to switch this off.</label><input class="auth-input" id="ws-upi" maxlength="90" autocomplete="off" placeholder="name@bank" value="' + esc(upi ? upi.upi_id : '') + '"></div>' + wsBtn('Save UPI ID', 'saveUpi()')
+      + '<h3>Price by time</h3><p class="empty-note">Leave a time blank to use the normal rate of ' + rupees(own.price_per_hour) + '.</p><div class="ws-kpis">'
       + s.slots.map(t => '<label class="ws-card">' + esc(t) + '<input class="auth-input ws-price" type="number" min="1" max="100000" data-slot="' + esc(t) + '" value="' + esc(own.slot_prices[t] || '') + '"></label>').join('') + '</div>' + wsBtn('Save prices', 'savePrices()')
       + '<h3>Weekly repeat discount</h3><div class="ws-card"><label for="ws-repeat">Percent off each week of a 2 or 4 week booking (0 to 25)</label><input class="auth-input" id="ws-repeat" type="number" min="0" max="25" step="1" value="' + Number(own.recurring_discount_pct) + '"></div>' + wsBtn('Save discount', 'saveRepeatDiscount()')
       + '<h3>Add-ons and loyalty</h3><div class="ws-card"><label for="ws-addons">One add-on per line: name, price, then hour or once</label><textarea class="auth-input" id="ws-addons" rows="4" placeholder="Sound Engineer, 300, hour">' + esc(own.addons.map(a => a.name + ', ' + a.price + ', ' + (a.per_hour ? 'hour' : 'once')).join('\n')) + '</textarea>'
@@ -8105,7 +8107,8 @@ function openBooking(id){
   wsEl('ws-main').innerHTML = '<h2>Booking ' + esc(id.slice(0,8).toUpperCase()) + '</h2><div class="ws-card">'
     + [['Customer', r.customer], ['Studio', r.studio], ['Session', r.booking_date + ' at ' + r.time_slot + ' · ' + r.hours + ' hr'], ['Customer note', r.note || 'None'], ['Status', r.status]].concat(ws.staff ? [] : [['Price', rupees(r.price)], ['Payment', r.payment_status]]).map(([k, v]) => '<p>' + k + ': <b>' + esc(v) + '</b></p>').join('')
     + (r.status === 'pending' ? act('Accept', 'confirmed') + act('Decline', 'declined') : '') + (r.status === 'confirmed' && !ws.staff ? act('Cancel booking', 'cancelled') : '')
-    + (!ws.staff && r.payment_status === 'unpaid' && ['confirmed','completed'].includes(r.status) ? act('Mark paid', 'paid') : '') + (!ws.staff && r.payment_status === 'paid' ? act('Undo paid', 'unpaid') : '') + wsBtn('Back', "consoleShow('" + ws.section + "')") + '</div>';
+    + (!ws.staff && r.payment_status === 'unpaid' && ['confirmed','completed'].includes(r.status) ? act('Mark paid', 'paid') : '') + (!ws.staff && r.payment_status === 'paid' ? act('Undo paid', 'unpaid') : '') + wsBtn('Message customer', "openChat('" + escJs(id) + "')") + wsBtn('Back', "consoleShow('" + ws.section + "')") + '</div>';
+  if(!ws.staff) showStudioAdvance(id);
   if(r.status === 'confirmed' && r.booking_date === localDate(new Date())) wsEl('ws-main').insertAdjacentHTML('beforeend', '<div class="ws-card"><label for="ws-pin">Customer\u2019s 4-digit PIN</label><input class="auth-input" id="ws-pin" inputmode="numeric" maxlength="4" autocomplete="off" onkeydown="if(event.key===\'Enter\') checkIn(\'' + escJs(id) + '\')">' + wsBtn('Check in', "checkIn('" + escJs(id) + "')") + (ws.founder ? '<span id="ws-unlock" hidden>' + wsBtn('Reset wrong-PIN lock', "wsRun(sb.rpc('reset_checkin', { p_booking:'" + escJs(id) + "' }), 'Lock reset. The customer still has to give their PIN.')") + '</span>' : '') + '</div>');
   sb.from('bookings').select('addons, booking_date, time_slot, hours, price, status, studios(title)').eq('id', id).single().then(({ data }) => {
     if(data && data.status === 'confirmed') wsEl('ws-main').insertAdjacentHTML('beforeend', '<div class="ws-card"><a class="ws-btn" target="_blank" rel="noopener" href="' + waLink(id, data) + '">Send via WhatsApp</a></div>');
@@ -8608,6 +8611,129 @@ async function joinWaitlist(){
   apply();
 })();
 </script>
+<script>
+// Stage 2: 50% advance by the studio's own UPI, and a filtered chat on each booking.
+const LIVE_ID = /^[0-9a-f-]{36}$/i;
+function bookingExtras(b){
+  if(!BACKEND_ENABLED || !LIVE_ID.test(b.id)) return '';
+  return '<div style="display:flex; gap:8px; flex-wrap:wrap;"><button class="reset-btn" onclick="openChat(\'' + escJs(b.id) + '\')">Message studio</button>'
+    + (b.status === 'confirmed' ? '<button class="reset-btn" onclick="openAdvance(\'' + escJs(b.id) + '\')">Advance payment</button>' : '') + '</div>';
+}
+// A popup that the Back button closes without leaving the screen underneath.
+function sheet(title){
+  const d = document.createElement('dialog'); d.className = 'sheet';
+  d.innerHTML = '<section><h3></h3><button class="reset-btn sheet-x">Close</button><article></article></section>';
+  d.querySelector('h3').textContent = title;
+  let popped = false;
+  const back = () => { popped = true; d.close(); };
+  history.pushState(Object.assign({}, history.state, { sheet:1 }), '');
+  addEventListener('popstate', back);
+  d.onclose = () => { removeEventListener('popstate', back); d.remove(); if(!popped) history.back(); };
+  d.querySelector('.sheet-x').onclick = () => d.close();
+  document.body.append(d); d.showModal();
+  return d.querySelector('article');
+}
+async function openChat(id){
+  const body = sheet('Messages');
+  body.innerHTML = '<p class="empty-note">Phone numbers, links and abusive words are blocked. Sound Board can review messages. The chat closes 24 hours after the session.</p><div class="chat-log" aria-live="polite">Loading…</div>'
+    + '<div class="chat-send"><input class="auth-input" maxlength="300" placeholder="Write a message" aria-label="Message"><button class="apply-btn">Send</button></div>';
+  const log = body.querySelector('.chat-log'), box = body.querySelector('.chat-send'), input = box.querySelector('input'), send = box.querySelector('button');
+  const mine = profile.supabaseUserId; let seen = '';
+  async function load(){
+    const [list, open] = await Promise.all([sb.from('booking_messages').select('id, sender_id, from_studio, body, created_at').eq('booking_id', id).order('id'), sb.rpc('chat_open', { p_booking:id })]);
+    if(list.error || open.error){ if(!seen) log.textContent = 'Could not load messages.'; return; }
+    box.hidden = !open.data;
+    const key = list.data.length + '|' + open.data;
+    if(key === seen) return;
+    seen = key;
+    log.innerHTML = (list.data.map(m => '<div class="msg' + (m.sender_id === mine ? ' me' : '') + '"><small>' + (m.sender_id === mine ? 'You' : m.from_studio ? 'Studio' : 'Customer') + ' · ' + esc(new Date(m.created_at).toLocaleString('en-IN', { day:'numeric', month:'short', hour:'numeric', minute:'2-digit' })) + '</small>' + esc(m.body) + '</div>').join('') || '<p class="empty-note">No messages yet.</p>')
+      + (open.data ? '' : '<p class="empty-note">This chat is closed.</p>');
+    log.scrollTop = log.scrollHeight;
+  }
+  async function post(){
+    const text = input.value.trim();
+    if(!text){ showToast('Write a message first.', 'error'); return; }
+    if(send.disabled) return;
+    send.disabled = true;
+    const { data, error } = await sb.rpc('send_message', { p_booking:id, p_body:text });
+    send.disabled = false;
+    if(error || data){ showToast(data || 'Could not send it. Try again.', 'error'); return; }
+    input.value = ''; load();
+  }
+  send.onclick = post;
+  input.onkeydown = e => { if(e.key === 'Enter') post(); };
+  await load();
+  const timer = setInterval(() => { if(!body.isConnected) clearInterval(timer); else if(!document.hidden) load(); }, 5000);
+}
+function loadQr(){
+  if(window.QRCode) return Promise.resolve();
+  return new Promise((done, fail) => {
+    const tag = document.createElement('script');
+    tag.src = 'https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js';
+    tag.onload = done; tag.onerror = () => { tag.remove(); fail(); };
+    document.head.append(tag);
+  });
+}
+async function openAdvance(id){
+  const body = sheet('Advance payment');
+  body.textContent = 'Loading…';
+  const { data:a, error } = await sb.rpc('advance_info', { p_booking:id });
+  if(error || !a){ body.textContent = 'Could not load this. Try again.'; return; }
+  if(a.received){ body.textContent = 'The studio has received your advance of ₹' + a.amount + '.'; return; }
+  if(a.claimed){ body.textContent = 'Sent for checking: ₹' + a.amount + ', reference ' + a.utr + '. Waiting for the studio to confirm.'; return; }
+  if(a.paid){ body.textContent = 'This booking is already marked as paid.'; return; }
+  if(a.status !== 'confirmed'){ body.textContent = 'You can pay once the studio accepts your booking.'; return; }
+  if(!a.upi){ body.textContent = 'This studio has not set up UPI yet. Use Message studio to ask how to pay.'; return; }
+  const link = 'upi://pay?pa=' + encodeURIComponent(a.upi) + '&pn=' + encodeURIComponent(a.studio) + '&am=' + Number(a.amount) + '&cu=INR&tn=' + encodeURIComponent('Sound Board ' + id.slice(0,8).toUpperCase());
+  body.innerHTML = '<p>Pay <b>₹' + Number(a.amount) + '</b> to <b>' + esc(a.upi) + '</b>. The money goes straight to the studio, not to Sound Board.</p><div class="qr"></div>'
+    + '<a class="reset-btn" style="display:block; text-align:center; text-decoration:none;" href="' + esc(link) + '">Open my UPI app</a>'
+    + '<label style="display:block; margin:14px 0 6px;">After paying, enter the 12-digit reference (UTR) from your UPI app</label><input class="auth-input" inputmode="numeric" maxlength="12" aria-label="UPI reference number"><button class="apply-btn">I have paid</button>';
+  const input = body.querySelector('input'), send = body.querySelector('.apply-btn');
+  send.onclick = async () => {
+    if(!/^\d{12}$/.test(input.value.trim())){ showToast('Enter the 12-digit reference number.', 'error'); return; }
+    send.disabled = true;
+    const res = await sb.rpc('claim_advance', { p_booking:id, p_utr:input.value.trim() });
+    if(res.error || res.data){ send.disabled = false; showToast(res.data || 'Could not send it. Try again.', 'error'); return; }
+    body.textContent = 'Sent for checking. The studio will confirm once the money arrives.';
+  };
+  const qr = body.querySelector('.qr');
+  loadQr().then(() => new QRCode(qr, { text:link, width:200, height:200 })).catch(() => { qr.textContent = 'The QR code did not load. Use the button below or the UPI ID above.'; });
+}
+async function showStudioAdvance(id){
+  const { data:a, error } = await sb.rpc('advance_info', { p_booking:id });
+  if(error || !a || wsEl('console-root').dataset.section !== 'detail') return;
+  const card = document.createElement('div'); card.className = 'ws-card';
+  const btn = (label, action) => wsBtn(label, "decideAdvance('" + escJs(id) + "','" + action + "')");
+  card.innerHTML = '<p>Advance (50%): <b>₹' + Number(a.amount) + '</b></p>'
+    + (a.received ? '<p>Received.</p>' + btn('Undo received', 'undo')
+      : a.claimed ? '<p>The customer says they paid. Reference <b>' + esc(a.utr) + '</b>. Check your bank or UPI app before confirming.</p>' + btn('Money received', 'received') + btn('Not received', 'reject')
+      : '<p>' + (a.upi ? 'Not paid yet.' : 'Add your UPI ID under Pricing to collect advances.') + '</p>');
+  wsEl('ws-main').append(card);
+}
+async function decideAdvance(id, action){
+  const ask = { received:['Money received?', 'Only confirm after you see it in your account.'], reject:['Not received?', 'The customer will be asked to check the reference.'], undo:['Undo received?', 'The advance will show as waiting again.'] }[action];
+  if(!await askYesNo(ask[0], ask[1])) return;
+  const { data, error } = await sb.rpc('confirm_advance', { p_booking:id, p_action:action });
+  if(error || data){ showToast(data || 'That did not save. Try again.', 'error'); return; }
+  showToast('Saved.'); openBooking(id);
+}
+function saveUpi(){
+  const upi = wsEl('ws-upi').value.trim();
+  if(upi && !/^[A-Za-z0-9._-]{2,64}@[A-Za-z][A-Za-z0-9.]{1,32}$/.test(upi)){ showToast('A UPI ID looks like name@bank.', 'error'); return; }
+  wsRun(upi ? sb.from('studio_upi').upsert({ studio_id:ws.studio, upi_id:upi }) : sb.from('studio_upi').delete().eq('studio_id', ws.studio), upi ? 'UPI ID saved.' : 'Advance payments switched off.');
+}
+</script>
+<style>
+dialog.sheet{width:min(440px,calc(100vw - 24px));max-height:86vh;margin:auto;padding:0;overflow:auto;border:1px solid var(--border);border-radius:18px;background:var(--surface,#1e1a15);color:var(--text)}
+dialog.sheet::backdrop{background:rgba(0,0,0,.65)}dialog.sheet h3{margin:0 0 12px}dialog.sheet .apply-btn{margin-top:10px}
+dialog.sheet section{display:block;padding:20px;position:relative}dialog.sheet .sheet-x{position:absolute;top:14px;right:14px;width:auto;height:36px;min-height:36px;margin:0;padding:0 12px}
+dialog.sheet article{font-size:13px;line-height:1.6}
+.chat-log{display:flex;flex-direction:column;gap:8px;max-height:42vh;overflow:auto;margin:10px 0}
+.msg{align-self:flex-start;max-width:85%;padding:8px 12px;border-radius:12px;background:var(--surface-3);overflow-wrap:anywhere}.msg.me{align-self:flex-end;border:1px solid var(--amber)}
+.msg small{display:block;font-size:10px;color:var(--text-faint)}
+.chat-send{display:flex;gap:8px}.chat-send[hidden]{display:none}.chat-send .auth-input{flex:1;min-width:0;margin:0}.chat-send .apply-btn{width:auto;flex:none;margin:0!important;padding-inline:18px}
+.qr{display:flex;justify-content:center;margin:12px 0}.qr img,.qr canvas{background:#fff;padding:10px;border-radius:8px}
+</style>
 <script>
 // Makes the browser's (and phone's) Back button move between app screens and popups.
 (function(){
