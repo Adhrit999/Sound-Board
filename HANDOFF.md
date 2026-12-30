@@ -184,3 +184,10 @@ Opening hours per weekday, staff accounts with limited access (design the permis
 - Chat: back arrow, search, date dividers, Sent/Read, quick replies, booking strip with Pay advance or Send discount code.
 - Filter tested on sample words. Coupons, receipts, reminder and series change not tested end to end. Nothing tested signed in.
 - Still needs: signed-in testing, spacing check from screenshots, automatic picture scanning (needs a moderation service).
+
+## 30 December 2026: stage 4, staff roles
+- Owner confirmed stage 3 works. The one abusive chat message was deleted.
+- `phase41_staff_roles.sql` applied: viewer / editor / manager, enforced in the database; set under Team.
+- `phase42` (live only, fold into the next SQL file): `confirm_advance` failed with "title is ambiguous" since phase38; variable renamed to `v_title`.
+- Role rules tested in rolled-back transactions. Team screen not tested signed in.
+- Stage 4 still open: server-side single-session enforcement, owner account protection (2FA, login alerts).

@@ -8021,9 +8021,9 @@ const wsViews = {
   async Team(){
     const pick = studioPicker('Team');
     const list = await must2(sb.rpc('list_staff', { p_studio: ws.studio }));
-    return pick + '<p class="empty-note">Staff see bookings, customer names and notes, accept or decline requests and block time. They cannot see money or edit the studio.</p>'
+    return pick + '<p class="empty-note">View only: sees bookings and chats. Editor: also replies, accepts requests, checks in and blocks time. Manager: also confirms advances and sends discount codes. No staff member can edit the studio.</p>'
       + '<input class="auth-input" id="ws-staff-email" type="email" placeholder="Their sign-in email" aria-label="Staff email">' + wsBtn('Add staff', 'addStaff()')
-      + wsTable(['Name','Email',''], list.map(m => [esc(m.name), esc(m.email), wsBtn('Remove', "removeStaff('" + escJs(m.user_id) + "')")]), 'No staff yet.');
+      + wsTable(['Name','Email','Permission',''], list.map(m => [esc(m.name), esc(m.email), '<select class="auth-input" aria-label="Permission" onchange="setStaffRole(\'' + escJs(m.user_id) + '\', this.value)">' + [['viewer','View only'],['editor','Editor'],['manager','Manager']].map(([v, label]) => '<option value="' + v + '"' + (m.role === v ? ' selected' : '') + '>' + label + '</option>').join('') + '</select>', wsBtn('Remove', "removeStaff('" + escJs(m.user_id) + "')")]), 'No staff yet.');
   },
   async 'Block time'(){
     const list = await must2(sb.from('studio_blocked_slots').select('*').eq('studio_id', ws.studio).gte('blocked_date', localDate(new Date())).order('blocked_date'));
@@ -8071,6 +8071,7 @@ function addStaff(){
   if(!/^\S+@\S+\.\S+$/.test(email)){ showToast('That email address looks incomplete.', 'error'); return; }
   wsRun(sb.rpc('add_staff', { p_studio: ws.studio, p_email: email }), 'Staff added.');
 }
+function setStaffRole(id, role){ wsRun(sb.rpc('set_staff_role', { p_studio: ws.studio, p_user: id, p_role: role }), 'Permission saved.'); }
 function removeStaff(id){ wsRun(sb.rpc('remove_staff', { p_studio: ws.studio, p_user: id }), 'Removed.'); }
 function blockTime(){
   const date = wsEl('ws-block-date').value, from = wsEl('ws-block-from').value || null, to = wsEl('ws-block-to').value || null;
@@ -8145,7 +8146,11 @@ function openBooking(id){
     + (r.status === 'pending' ? act('Accept', 'confirmed') + act('Decline', 'declined') : '') + (r.status === 'confirmed' && !ws.staff ? act('Cancel booking', 'cancelled') : '')
     + (!ws.staff && r.payment_status === 'unpaid' && ['confirmed','completed'].includes(r.status) ? act('Mark paid', 'paid') : '') + (!ws.staff && r.payment_status === 'paid' ? act('Undo paid', 'unpaid') : '') + wsBtn('Message customer', "openChat('" + escJs(id) + "')") + wsBtn('Back', "consoleShow('" + ws.section + "')") + '</div>';
   if(!ws.staff) showStudioAdvance(id);
-  sb.rpc('chat_header', { p_booking:id }).then(({ data:h }) => { if(h && wsEl('console-root').dataset.section === 'detail') wsEl('ws-main').insertAdjacentHTML('beforeend', '<div class="ws-card">' + trustText(h) + '</div>'); });
+  sb.rpc('chat_header', { p_booking:id }).then(({ data:h }) => { if(!h || wsEl('console-root').dataset.section !== 'detail') return;
+    wsEl('ws-main').insertAdjacentHTML('beforeend', '<div class="ws-card">' + trustText(h) + '</div>');
+    if(ws.staff && h.my_role === 'manager') showStudioAdvance(id);
+    if(h.my_role === 'viewer') wsEl('ws-main').querySelectorAll('button, #ws-pin, label[for="ws-pin"]').forEach(el => { if(el.textContent !== 'Back' && el.textContent !== 'Message customer') el.remove(); });
+  });
   if(r.status === 'confirmed' && r.booking_date === localDate(new Date())) wsEl('ws-main').insertAdjacentHTML('beforeend', '<div class="ws-card"><label for="ws-pin">Customer\u2019s 4-digit PIN</label><input class="auth-input" id="ws-pin" inputmode="numeric" maxlength="4" autocomplete="off" onkeydown="if(event.key===\'Enter\') checkIn(\'' + escJs(id) + '\')">' + wsBtn('Check in', "checkIn('" + escJs(id) + "')") + (ws.founder ? '<span id="ws-unlock" hidden>' + wsBtn('Reset wrong-PIN lock', "wsRun(sb.rpc('reset_checkin', { p_booking:'" + escJs(id) + "' }), 'Lock reset. The customer still has to give their PIN.')") + '</span>' : '') + '</div>');
   sb.from('bookings').select('addons, booking_date, time_slot, hours, price, status, studios(title)').eq('id', id).single().then(({ data }) => {
     if(data && data.status === 'confirmed') wsEl('ws-main').insertAdjacentHTML('beforeend', '<div class="ws-card"><a class="ws-btn" target="_blank" rel="noopener" href="' + waLink(id, data) + '">Send via WhatsApp</a></div>');
@@ -8713,7 +8718,8 @@ async function openChat(first){
     trust.innerHTML = trustText(h);
     q('.cx-strip span').textContent = h.when + ' · ' + h.status;
     q('.cx-act').textContent = h.as_studio ? 'Send discount code' : 'Pay advance';
-    q('.cx-act').hidden = !['pending','confirmed'].includes(h.status);
+    q('.cx-act').hidden = !['pending','confirmed'].includes(h.status) || (h.as_studio && !['owner','manager'].includes(h.my_role));
+    if(h.my_role === 'viewer'){ box.style.display = 'none'; q('.cx-quick').style.display = 'none'; } else { box.style.display = ''; q('.cx-quick').style.display = ''; }
     const quick = q('.cx-quick'); quick.textContent = '';
     (h.as_studio ? ['Your slot is confirmed.', 'We have received your advance.', 'Please arrive 10 minutes early.'] : ['Can we change the timing?', 'What gear is included?', 'I have paid the advance.']).forEach(text => {
       const b = document.createElement('button'); b.type = 'button'; b.className = 'chip'; b.textContent = text; b.onclick = () => { input.value = text; input.focus(); }; quick.append(b);
