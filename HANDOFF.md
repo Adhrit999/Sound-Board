@@ -138,4 +138,4 @@ Opening hours per weekday, staff accounts with limited access (design the permis
 - Checked: build, headless load at 390 and 1366 px in demo mode (no script errors). Signed-in screens not tested.
 - Reviewed, no change: PIN race (the booking row lock already makes attempts run one at a time).
 - Next, stage 2: advance payment by UPI QR, booking-limited chat. Stage 3: verification and public profiles (includes reviewer IDs exposed by `studio_reviews_v2`), moderation. Stage 4: staff permissions, one session per account.
-- Open: partial series pricing, founder email auto-role, Cloudflare versions of the API files (only if moving hosts).
+- Open: partial series pricing, founder email auto-role. Hosting stays on Vercel (owner decision).
