@@ -1454,13 +1454,24 @@ dialog.ask div{display:flex;gap:12px}dialog.ask button{flex:1;width:auto;height:
     </div>
   </div>
 
+<div id="intro">
+<nav class="in-nav"><b>Sound Board</b><button type="button" class="in-go in-small">Sign in</button></nav>
+<header class="in-hero"><div class="in-eq" aria-hidden="true"><i style="--i:0;--h:0.3"></i><i style="--i:1;--h:0.55"></i><i style="--i:2;--h:0.8"></i><i style="--i:3;--h:0.45"></i><i style="--i:4;--h:1"></i><i style="--i:5;--h:0.65"></i><i style="--i:6;--h:0.9"></i><i style="--i:7;--h:0.5"></i><i style="--i:8;--h:0.75"></i><i style="--i:9;--h:0.35"></i><i style="--i:10;--h:0.6"></i><i style="--i:11;--h:0.4"></i></div>
+<h1>Your band needs<br>a room.</h1><p>Book rehearsal and recording studios in Bengaluru by the hour.</p>
+<button type="button" class="in-go">Sign up free</button><small>Scroll to see how it works</small></header>
+<section class="in-story"><div class="in-stage" aria-hidden="true"><div class="in-screen"><div class="in-shot on"><strong>Reverb Room</strong><span>Drum kit, bass rig, tube amps</span></div><div class="in-shot"><strong>Saturday, 6 PM</strong><span>2 hours</span></div><div class="in-shot"><strong>₹1,200</strong><span>2 hours at ₹600</span></div><div class="in-shot"><strong>4 8 2 1</strong><span>Your check-in PIN</span></div><small>Example</small></div></div>
+<div class="in-steps"><article><h2>Find your room</h2><p>Filter by area, gear and free time. Listen to a room sample where the studio has added one.</p></article><article><h2>Pick your hours</h2><p>Book one to four hours. Taken and closed times are greyed out.</p></article><article><h2>See the full price</h2><p>Add-ons and discounts are worked out before you send the request.</p></article><article><h2>Walk in and play</h2><p>Once the studio confirms, you get a 4-digit PIN to check in.</p></article></div></section>
+<section class="in-block"><h2 class="rv">Made for musicians</h2><div class="in-grid"><div class="in-card rv" style="--d:0ms"><h3>A chat for every booking</h3><p>Ask about gear or timing without swapping phone numbers.</p></div><div class="in-card rv" style="--d:90ms"><h3>Weekly repeats</h3><p>Verified members can book the same slot for several weeks.</p></div><div class="in-card rv" style="--d:180ms"><h3>Regulars pay less</h3><p>Studios can reward you after five and fifteen sessions.</p></div><div class="in-card rv" style="--d:0ms"><h3>Honest reviews</h3><p>Only people with a completed booking can write one.</p></div><div class="in-card rv" style="--d:90ms"><h3>Saved studios</h3><p>Keep your favourite rooms one tap away.</p></div><div class="in-card rv" style="--d:180ms"><h3>Achievements</h3><p>Earn badges as you play more sessions.</p></div></div></section>
+<section class="in-block"><h2 class="rv">Run a studio?</h2><div class="in-grid"><div class="in-card rv" style="--d:0ms"><h3>One calendar</h3><p>See requests and sessions, and block time when you are closed.</p></div><div class="in-card rv" style="--d:90ms"><h3>Your prices</h3><p>Set rates by time of day, add-ons and coupon codes.</p></div><div class="in-card rv" style="--d:180ms"><h3>Your team</h3><p>Give staff view, editor or manager access.</p></div></div></section>
+<footer class="in-end rv"><h2>Ready when you are.</h2><button type="button" class="in-go">Sign up free</button><p>One button with Google, for new and returning members.</p></footer>
+</div>
   <div class="screens" id="main-content" role="main">
 
     <!-- ============ AUTH ============ -->
     <div class="screen active" id="screen-auth" style="padding-bottom:30px;">
       <div class="auth-wrap">
 
-        <!-- ---- Welcome view: first thing anyone sees ---- -->
+        <!-- ---- Welcome view: shown after the landing view ---- -->
         <div class="auth-card" id="auth-welcome-view">
           <div class="auth-brand-row" style="justify-content:center; margin-bottom:6px;">
             <div class="vu on auth-vu"><span></span><span></span><span></span><span></span></div>
@@ -7634,7 +7645,7 @@ function filtered(key){
 function drawRows(key){
   const list = filtered(key);
   document.getElementById(key + '-rows').innerHTML = list.length ? '<table><tr><th>Date</th><th>Time</th><th>Customer</th><th>Studio</th><th>Price</th><th>Status</th><th>Payment</th></tr>'
-    + list.map(r => '<tr><td>' + esc(r.booking_date) + '</td><td>' + esc(r.time_slot) + '</td><td>' + esc(r.customer) + '</td><td>' + esc(r.studio) + '</td><td>₹' + Number(r.price) + '</td><td>' + esc(r.status) + '</td><td>'
+    + list.map(r => '<tr><td data-l="Date">' + esc(r.booking_date) + '</td><td data-l="Time">' + esc(r.time_slot) + '</td><td data-l="Customer">' + esc(r.customer) + '</td><td data-l="Studio">' + esc(r.studio) + '</td><td data-l="Price">₹' + Number(r.price) + '</td><td data-l="Status">' + esc(r.status) + '</td><td data-l="Payment">'
     + (r.payment_status === 'unpaid' && ['confirmed','completed'].includes(r.status) ? '<button class="reset-btn" onclick="markPaid(\'' + key + '\',\'' + escJs(r.id) + '\')">Mark paid</button>' : esc(r.payment_status) + (r.payment_status === 'paid' ? ' <button class="reset-btn" onclick="undoPaid(\'' + key + '\',\'' + escJs(r.id) + '\')">Undo</button>' : '')) + '</td></tr>').join('') + '</table>'
     : '<div class="empty-note">No bookings match.</div>';
 }
@@ -7860,7 +7871,7 @@ const ws = { founder:false, rows:[], section:'Today', week:0 };
 const wsEl = id => document.getElementById(id);
 const rupees = n => '₹' + Math.round(n).toLocaleString('en-IN');
 const wsBtn = (label, call) => '<button class="ws-btn' + (/^(Cancel|Decline|Remove|Unblock|Delete|Reject|Turn off|Disable)/.test(label) ? ' danger' : '') + '" onclick="' + call + '">' + label + '</button>';
-const wsTable = (head, body, empty) => body.length ? '<div class="ws-wrap"><table><tr>' + head.map(x => '<th>' + x + '</th>').join('') + '</tr>' + body.map(r => '<tr>' + r.map(c => '<td>' + c + '</td>').join('') + '</tr>').join('') + '</table></div>' : '<p class="empty-note">' + empty + '</p>';
+const wsTable = (head, body, empty) => body.length ? '<div class="ws-wrap"><table><tr>' + head.map(x => '<th>' + x + '</th>').join('') + '</tr>' + body.map(r => '<tr>' + r.map((c, i) => '<td data-l="' + head[i] + '">' + c + '</td>').join('') + '</tr>').join('') + '</table></div>' : '<p class="empty-note">' + empty + '</p>';
 async function openConsole(founder){
   if(!BACKEND_ENABLED || !profile.supabaseUserId || (!founder && !profile.ownedStudioId)) return;
   ws.founder = founder; ws.week = 0; ws.staff = false;
@@ -8365,7 +8376,7 @@ function medal(name, size){
   return b ? '<svg style="' + (level === undefined ? '' : '--m:' + ['#cd8b52','#c9d1d9','var(--amber)'][level]) + '" class="medal" width="' + size + '" height="' + size + '" viewBox="0 0 64 64" role="img" aria-label="' + name + '"><title>' + name + '</title><path class="hex" d="M32 3l25 14.5v29L32 61 7 46.5v-29z"/><path class="ico" d="' + ICONS[b[2]] + '"/></svg>' : '';
 }
 function passCard(b){
-  return '<div class="pass"><div>' + (b.checked_in_at ? '<b>Checked in \u2713</b>' : '<small>YOUR CHECK-IN PIN</small><div class="pin">' + [...String(b.checkin_pin || '----')].map(c => '<i>' + esc(c) + '</i>').join('') + '</div>') + '</div><div class="pass-info"><b>' + esc(clean(b.studios.title)) + '</b><span>' + esc(b.booking_date + ' at ' + b.time_slot) + '</span><span>Show this at the studio</span><a class="ws-btn" target="_blank" rel="noopener" href="' + waLink(b.id, b) + '">Send via WhatsApp</a></div></div>';
+  return '<div class="pass"><div>' + (b.checked_in_at ? '<b>Checked in \u2713</b>' : '<small>YOUR CHECK-IN PIN</small><div class="pin">' + [...String(b.checkin_pin || '----')].map(c => '<i>' + esc(c) + '</i>').join('') + '</div>') + '</div><div class="pass-info"><b>' + esc(clean((b.studios || {}).title)) + '</b><span>' + esc(b.booking_date + ' at ' + b.time_slot) + '</span><span>Show this at the studio</span><a class="ws-btn" target="_blank" rel="noopener" href="' + waLink(b.id, b) + '">Send via WhatsApp</a></div></div>';
 }
 function slotBox(id, screenId){
   let box = document.getElementById(id);
@@ -9063,6 +9074,75 @@ dialog.chatx .sheet-x:focus:not(:focus-visible){outline:none}
   const watcher = new MutationObserver(changed);
   document.querySelectorAll('.screen, #info-overlay, #switch-account-overlay')
     .forEach(el => watcher.observe(el, { attributes: true, attributeFilter: ['class', 'data-section'] }));
+})();
+</script>
+<style>
+/* One spacing rhythm for both workspaces */
+#console-root .ws-main>*{margin-top:0;margin-bottom:16px}
+#console-root .ws-main>h2{margin-bottom:20px}
+#console-root .ws-main>h3{margin:28px 0 12px}
+#console-root .ws-main>.ws-sec{margin-bottom:24px}
+#console-root .ws-sec>h3{margin:0}
+#console-root .ws-main .ws-kpis .ws-card,#console-root .ws-main label.ws-card{border-left:1px solid var(--border)}
+#console-root .ws-main .ws-card p{margin:0 0 12px}
+/* Classic dashboards match the workspace */
+.board .card{border:1px solid var(--border);border-radius:18px;background:var(--surface-2);padding:18px}
+.board .kpis{gap:12px}.board .kpis .v{color:var(--amber);font-family:'Space Grotesk',sans-serif;font-size:26px}
+.board>*{margin-bottom:12px!important}.board .tools{display:flex;flex-wrap:wrap;gap:10px}
+.dash-title{font-size:22px}
+@media(max-width:700px){
+#console-root .ws-main .ws-wrap,.board .card.scroll{border:0;background:none;padding:0;overflow:visible}
+#console-root .ws-wrap table,#console-root .ws-wrap tbody,.board .scroll table,.board .scroll tbody{display:block;width:100%}
+#console-root .ws-wrap tr:first-child,.board .scroll tr:first-child{display:none}
+#console-root .ws-wrap tr,.board .scroll tr{display:block;margin-bottom:12px;padding:10px 16px;border:1px solid var(--border);border-radius:16px;background:var(--surface-2)}
+#console-root .ws-main .ws-wrap td,.board .scroll td{display:flex;flex-wrap:wrap;justify-content:flex-end;align-items:center;gap:8px;padding:6px 0;border:0;text-align:right;overflow-wrap:anywhere;white-space:normal}
+#console-root .ws-wrap td::before,.board .scroll td::before{content:attr(data-l);margin-right:auto;color:var(--text-faint);font-size:11px}
+}
+</style>
+<script>
+</script>
+<style>
+#intro{position:fixed;inset:0;z-index:120;overflow-y:auto;overflow-x:clip;background:var(--bg,#14110f);color:var(--text);text-align:center;scroll-behavior:smooth}
+#intro[hidden],.app:not(.pre-auth) #intro{display:none}
+#intro h1,#intro h2{font-family:'Space Grotesk',sans-serif;letter-spacing:-.03em;line-height:1.05;margin:0}
+#intro h1{font-size:clamp(44px,9vw,104px)}#intro h2{font-size:clamp(30px,5vw,56px)}
+#intro p{color:var(--text-dim);font-size:clamp(15px,2vw,20px);line-height:1.55;margin:16px auto;max-width:34ch}
+.in-nav{position:sticky;top:0;z-index:3;display:flex;justify-content:space-between;align-items:center;padding:calc(10px + env(safe-area-inset-top)) 20px 10px;background:color-mix(in srgb,var(--bg,#14110f) 75%,transparent);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px)}
+.in-go{font:inherit;font-weight:700;font-size:16px;background:var(--amber);color:#161310;border:0;border-radius:99px;padding:15px 32px;cursor:pointer}.in-small{font-size:13px;padding:8px 18px}
+.in-hero{min-height:88vh;display:flex;flex-direction:column;justify-content:center;align-items:center;padding:24px}.in-hero small{margin-top:28px;color:var(--text-faint)}
+.in-eq{display:flex;align-items:center;gap:clamp(5px,1vw,10px);height:120px;margin-bottom:28px}
+.in-eq i{width:clamp(6px,1.2vw,12px);height:calc(var(--h)*100%);border-radius:9px;background:var(--amber);animation:in-eq 1.4s calc(var(--i)*-.17s) ease-in-out infinite alternate}
+@keyframes in-eq{to{transform:scaleY(.35)}}
+.in-story{display:grid;grid-template-columns:1fr 1fr;max-width:1000px;margin:auto;padding:0 20px;text-align:left}
+.in-stage{position:sticky;top:0;height:100vh;display:grid;place-items:center}
+.in-screen{position:relative;width:min(100%,340px);aspect-ratio:4/5;border-radius:36px;border:1px solid var(--border);background:radial-gradient(circle at 50% 0,color-mix(in srgb,var(--amber) 28%,transparent),transparent 65%),var(--surface-2)}
+.in-shot{position:absolute;inset:0;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:10px;padding:20px;text-align:center;opacity:0;transform:translateY(30px) scale(.94);transition:.6s cubic-bezier(.2,.7,.2,1)}
+.in-shot.on{opacity:1;transform:none}.in-shot strong{font:700 clamp(24px,4vw,40px) 'Space Grotesk',sans-serif}.in-shot span{color:var(--text-dim)}
+.in-screen small{position:absolute;bottom:16px;width:100%;text-align:center;color:var(--text-faint)}
+.in-steps article{min-height:80vh;display:flex;flex-direction:column;justify-content:center;padding-left:40px}#intro .in-steps p{margin-left:0}
+.in-block{max-width:1000px;margin:auto;padding:100px 20px}
+.in-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px;margin-top:40px;text-align:left}
+.in-card{padding:28px;border-radius:24px;background:var(--surface-2);border:1px solid var(--border)}.in-card h3{margin:0;font-size:19px}#intro .in-card p{font-size:14.5px;margin:10px 0 0}
+.in-end{padding:120px 20px calc(100px + env(safe-area-inset-bottom))}
+.js-rv .rv{opacity:0;transform:translateY(40px);transition:opacity .7s var(--d,0ms),transform .7s var(--d,0ms) cubic-bezier(.2,.7,.2,1)}.js-rv .rv.in{opacity:1;transform:none}
+@media(max-width:700px){.in-story{grid-template-columns:1fr}.in-stage{height:46vh;top:56px;z-index:1;background:var(--bg,#14110f)}.in-screen{width:100%;aspect-ratio:auto;height:92%;border-radius:24px}.in-steps article{min-height:54vh;padding:0;text-align:center}#intro .in-steps p{margin:14px auto}}
+@media(prefers-reduced-motion:reduce){#intro{scroll-behavior:auto}#intro *{animation:none!important;transition:none!important}.js-rv .rv{opacity:1;transform:none}}
+</style>
+<script>
+// Public homepage, shown to signed-out visitors before sign-in. Back returns to it.
+(function(){
+  const intro = document.getElementById('intro');
+  // A returning member has a saved session, so skip straight past while it loads.
+  try { if(Object.keys(localStorage).some(k => /^sb-.+-auth-token$/.test(k))) intro.hidden = true; } catch(e){}
+  intro.querySelectorAll('.in-go').forEach(b => b.onclick = () => { history.pushState({ joined:true }, ''); intro.hidden = true; });
+  addEventListener('popstate', e => { if(!(e.state && e.state.joined)) intro.hidden = false; });
+  if(!('IntersectionObserver' in window)) return;
+  intro.classList.add('js-rv');
+  const reveal = new IntersectionObserver(list => list.forEach(x => { if(x.isIntersecting){ x.target.classList.add('in'); reveal.unobserve(x.target); } }), { root:intro, threshold:.15 });
+  intro.querySelectorAll('.rv').forEach(el => reveal.observe(el));
+  const steps = [...intro.querySelectorAll('.in-steps article')], shots = intro.querySelectorAll('.in-shot');
+  const step = new IntersectionObserver(list => list.forEach(x => { if(x.isIntersecting) shots.forEach((s, i) => s.classList.toggle('on', i === steps.indexOf(x.target))); }), { root:intro, rootMargin: innerWidth > 700 ? '-50% 0px -49% 0px' : '-74% 0px -25% 0px' });
+  steps.forEach(el => step.observe(el));
 })();
 </script>
 </body>

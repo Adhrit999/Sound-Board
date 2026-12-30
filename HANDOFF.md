@@ -210,3 +210,9 @@ Opening hours per weekday, staff accounts with limited access (design the permis
 - `phase44_login_alerts.sql` is applied: a new login by the founder, a studio owner or staff adds a "New sign-in" notification. It only sees logins made through the site, and it is an in-app notice, not email.
 - Workspace Today shows an optional 2-Step Verification suggestion with "Don't show again". Owner decision: suggest only, never force.
 - Checked: alert rules in a rolled-back transaction; tip shows and hides at 390, 820 and 1366 px. After phase43, 17 live API requests all returned 200. Not tested signed in with two real devices.
+
+## 30 December 2026: spacing and landing view
+- Front end: one spacing rhythm for both workspaces, curved amber card borders removed, tables become cards on phones, classic dashboards restyled, a scrolling public homepage (`#intro`) before sign-in (replaces `#landingView`).
+- No musician or member profiles until the community feature (owner decision).
+- `phase45_security_audit.sql` is already live; added to the repo for the record. Phases 43 and 44 are in the repo and live.
+- Open: phone filter apply button, setup note timing and privacy text error noted by the previous builder.
