@@ -2951,6 +2951,7 @@
   window.addEventListener('focus', restoreActiveScreenIfNeeded);
 
   function nav(screen){
+    window.viewTurn = (window.viewTurn || 0) + 1; closeInfoModal();
     document.getElementById('app-root').classList.remove('showing-detail');
     document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
     document.getElementById('screen-' + screen).classList.add('active');
@@ -2977,6 +2978,7 @@
   let subpageStack = [];
 
   function openSubpage(screen){
+    window.viewTurn = (window.viewTurn || 0) + 1; closeInfoModal();
     const current = document.querySelector('.screen.active');
     if(current) subpageStack.push(current.id.replace('screen-', ''));
     document.getElementById('app-root').classList.remove('showing-detail');
@@ -6369,6 +6371,7 @@
   }
 
   async function openStudioOwnerHub(){
+    const turn = window.viewTurn = (window.viewTurn || 0) + 1;
     if(!BACKEND_ENABLED){
       // Demo mode — unchanged from before: claim any studio to preview the dashboard.
       if(!profile.ownedStudioId){ openStudioPicker(); return; }
@@ -6394,6 +6397,7 @@
       const { data } = await sb.from('studios').select('id').eq('owner_id', profile.supabaseUserId);
       owned = data || [];
     } catch(e){ owned = []; }
+    if(turn !== window.viewTurn) return; // the person has moved on
 
     if(!owned.length){
       openInfoModal('Studio Dashboard', '<div class="empty-note">You don\'t manage any studios yet.<br>Contact Sound Board to get your studio listed.</div>');
@@ -6407,11 +6411,13 @@
   }
 
   async function openFounderStudioScopeChoice(){
+    const turn = window.viewTurn = (window.viewTurn || 0) + 1;
     let owned = [];
     try {
       const { data } = await sb.from('studios').select('id').eq('owner_id', profile.supabaseUserId);
       owned = data || [];
     } catch(e){ owned = []; }
+    if(turn !== window.viewTurn) return; // the person has moved on
     const ownedIdsJson = JSON.stringify(owned.map(o => o.id));
 
     const body = ''
@@ -7715,11 +7721,28 @@ select.tool{margin-left:auto}
 .pin-note{font-size:12.5px;color:var(--text-dim);margin-bottom:12px}
 .pin-row{display:flex;align-items:center;gap:6px;padding:11px 0;border-bottom:1px solid var(--border);font-size:13px}
 </style>
+<style>
+.ws-main h2{font-size:24px;margin-bottom:20px}.ws-main h3{font-size:15px}
+.ws-kpis{gap:14px}.ws-kpis .ws-card{padding:18px;border-radius:14px}.ws-kpis .ws-card b.big{font-size:26px;margin-top:6px;color:var(--amber)}
+.ws-wrap{padding:6px 16px;border-radius:14px;background:var(--surface)}
+.ws-main th{font-size:10.5px;letter-spacing:.08em;text-transform:uppercase;color:var(--text-faint)}.ws-main td{padding:13px 8px;vertical-align:middle}
+.ws-main tr:last-child td{border-bottom:0}.ws-main .ws-btn{border-radius:10px;padding:9px 14px}
+.ws-side button.on{box-shadow:inset 3px 0 0 var(--amber)}
+.list-item{border-radius:0!important}.list-item > .chev{flex:none;margin-left:auto}
+.look{padding:14px 20px 0;display:flex;flex-wrap:wrap;gap:12px}.look label{display:flex;flex-direction:column;gap:6px;font-size:12px;color:var(--text-dim);flex:1 1 180px;max-width:224px}.look .auth-input{margin:0}
+</style>
 <div id="console-root" role="dialog" aria-label="Workspace"><nav class="ws-side" id="ws-side"></nav><button class="ws-btn" id="ws-menu" onclick="event.stopPropagation(); this.parentNode.classList.toggle('menu')">☰ Menu</button><main class="ws-main" id="ws-main"></main></div>
 <script>
 document.addEventListener('click', e => {
   const root = document.getElementById('console-root');
-  if(e.target.closest('.vu, .brand-name')){ root.classList.remove('open', 'menu'); nav('home'); return; }
+  if(e.target.closest('.vu, .brand-name')){
+    root.classList.remove('menu');
+    if(document.querySelector('.app').classList.contains('pre-auth') || Date.now() - (window.homeTap || 0) < 700) return;
+    window.homeTap = Date.now();
+    if(root.classList.contains('open') && history.state && history.state.ws){ addEventListener('popstate', () => setTimeout(() => nav('home'), 0), { once:true }); closeConsole(); }
+    else { root.classList.remove('open'); if(!document.getElementById('screen-home').classList.contains('active')) nav('home'); }
+    return;
+  }
   if(!e.target.closest('#ws-side') || e.target.closest('button')) root.classList.remove('menu');
 });
 // Founder and studio workspaces. The database enforces who may read or change each thing.
@@ -7987,7 +8010,7 @@ function wsAnnounce(){ wsRun(sb.rpc('send_announcement', { p_title:wsEl('ws-ann-
   const button = document.createElement('button'); button.className = 'apply-btn'; button.textContent = 'Open workspace'; button.style.cssText = 'margin:12px 16px;width:calc(100% - 32px)';
   button.onclick = () => openConsole(founder);
   screen.querySelector('.board').before(button);
-  new MutationObserver(() => { const on = screen.classList.contains('active'); if(on && !was) setTimeout(() => openConsole(founder), 50); if(!on) closeConsole(); was = on; })
+  new MutationObserver(() => { const on = screen.classList.contains('active'); if(on && !was) setTimeout(() => openConsole(founder), 50); if(!on && was) closeConsole(); was = on; })
     .observe(screen, { attributes:true, attributeFilter:['class'] });
 });
 </script>
@@ -8230,9 +8253,11 @@ async function joinWaitlist(){
     history[history.state && history.state.ws ? 'replaceState' : 'pushState'](state, '', '#' + name);
   }
   const founderOpen = window.openConsole, staffOpen = window.openStaffWorkspace, close = window.closeConsole, render = window.renderSettingsUI;
-  window.openConsole = function(founder){ const p = founderOpen(founder); mark(founder ? 'founder' : 'studio'); return p; };
-  window.openStaffWorkspace = function(id){ const p = staffOpen(id); mark('staff'); return p; };
-  window.closeConsole = function(){ close(); if(history.state && history.state.ws) history.back(); };
+  window.openConsole = function(founder){ window.viewTurn = (window.viewTurn || 0) + 1; closeInfoModal(); const p = founderOpen(founder); mark(founder ? 'founder' : 'studio'); return p; };
+  window.openStaffWorkspace = function(id){ window.viewTurn = (window.viewTurn || 0) + 1; closeInfoModal(); const p = staffOpen(id); mark('staff'); return p; };
+  let leaving = false;
+  window.closeConsole = function(){ close(); if(!leaving && history.state && history.state.ws){ leaving = true; history.back(); } };
+  window.addEventListener('popstate', () => { leaving = false; });
   window.addEventListener('popstate', e => { if(!(e.state && e.state.ws)) close(); });
   window.renderSettingsUI = function(){
     const out = render.apply(this, arguments);
@@ -8254,6 +8279,21 @@ async function joinWaitlist(){
 })();
 </script>
 <script>
+// Accent shade and text size, remembered in this browser.
+(function(){
+  const ACCENTS = { gold:'#F0A63C', champagne:'#D9BC7A', copper:'#D98452' }, SIZES = { normal:'1', large:'1.08', larger:'1.16' };
+  let look = {}; try { look = JSON.parse(localStorage.getItem('sb_look')) || {}; } catch(e){}
+  const tag = document.head.appendChild(document.createElement('style'));
+  const apply = () => { const c = ACCENTS[look.accent], z = SIZES[look.size];
+    tag.textContent = (c && look.accent !== 'gold' ? ':root,.app,.app.theme-light{--amber:' + c + '}' : '') + (z && z !== '1' ? '.content,.ws-main{zoom:' + z + '}' : ''); };
+  const row = document.querySelector('.theme-row');
+  const pick = (key, label, map) => '<label>' + label + '<select class="auth-input" data-look="' + key + '">' + Object.keys(map).map(k => '<option value="' + k + '"' + (look[key] === k ? ' selected' : '') + '>' + k[0].toUpperCase() + k.slice(1) + '</option>').join('') + '</select></label>';
+  row.insertAdjacentHTML('afterend', '<div class="look">' + pick('accent', 'Accent', ACCENTS) + pick('size', 'Text size', SIZES) + '</div>');
+  row.nextElementSibling.onchange = e => { look[e.target.dataset.look] = e.target.value; apply(); try { localStorage.setItem('sb_look', JSON.stringify(look)); } catch(x){} };
+  apply();
+})();
+</script>
+<script>
 // Makes the browser's (and phone's) Back button move between app screens and popups.
 (function(){
   const POPUPS = ['info-overlay', 'switch-account-overlay'];
@@ -8266,7 +8306,7 @@ async function joinWaitlist(){
 
   function changed(){
     const now = view(), top = stack[stack.length - 1];
-    if(now === top) return;
+    if(now === top || skip) return;
     // Signing in or out starts a fresh history, so Back never returns to the login screen.
     if(screen() === 'auth' || top.startsWith('auth|')){
       stack = [now]; history.replaceState({ sb: 0 }, ''); return;
@@ -8302,7 +8342,7 @@ async function joinWaitlist(){
   }
 
   window.addEventListener('popstate', e => {
-    if(skip){ skip--; return; }
+    if(skip){ skip--; if(!skip) setTimeout(changed, 0); return; }
     if(screen() === 'auth') return;
     const i = e.state && typeof e.state.sb === 'number' ? e.state.sb : 0;
     if(i >= stack.length) return; // Forward button: nothing to restore
