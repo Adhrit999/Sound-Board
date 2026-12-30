@@ -3737,10 +3737,11 @@ input[type=checkbox]{ accent-color:var(--amber); width:18px; height:18px; margin
 
   let lastFilterSignature = null;
   let lastFilterResult = null;
+  const gearPick = new Set();
   function getFiltered(){
     const signature = JSON.stringify([
       state.search, [...state.services].sort(), [...state.genres].sort(),
-      state.minRating, state.maxPrice, state.maxDistance, state.verifiedOnly, state.sort, _distanceGeneration
+      state.minRating, state.maxPrice, state.maxDistance, state.verifiedOnly, state.sort, _distanceGeneration, [...gearPick]
     ]);
     if(signature === lastFilterSignature) return lastFilterResult;
 
@@ -3755,6 +3756,7 @@ input[type=checkbox]{ accent-color:var(--amber); width:18px; height:18px; margin
       if(state.verifiedOnly && !s.verified) return false;
       return true;
     });
+    if(gearPick.size) list = list.filter(x => [...gearPick].every(g => (x.gear || []).includes(g)));
     switch(state.sort){
       case 'nearest': list.sort((a,b) => a.distanceKm - b.distanceKm); break;
       case 'rating': list.sort((a,b) => b.rating - a.rating); break;
@@ -4251,7 +4253,7 @@ input[type=checkbox]{ accent-color:var(--amber); width:18px; height:18px; margin
     document.getElementById('detail-swatch').style.background = studioBgCss(d);
     document.getElementById('detail-about').textContent = d.about;
     document.getElementById('detail-chips').innerHTML = d.chips.map(c => '<div class="chip">'+c+'</div>').join('');
-    document.getElementById('detail-equip').innerHTML = d.equip.map(e => '<div class="equip-item"><div class="dot"></div>'+e+'</div>').join('');
+    document.getElementById('detail-equip').innerHTML = [...d.equip, ...(d.gear || [])].map(e => '<div class="equip-item"><div class="dot"></div>'+e+'</div>').join('');
     document.getElementById('detail-amenities').innerHTML = (d.amenities || []).map(a => '<div class="equip-item"><div class="dot"></div>'+a+'</div>').join('') || '<div class="equip-item" style="color:var(--text-faint);">No amenities listed</div>';
     document.getElementById('detail-gallery-count').textContent = (d.photos && d.photos.length) || 1;
 
@@ -7607,8 +7609,8 @@ async function loadListings(){
     ['phone','hours','capacity'].forEach(k => { if(r[k]) s[k] = clean(r[k]); });
     if(r.slots && r.slots.length) s.slots = r.slots.filter(x => /^\d\d:\d\d$/.test(x));
   });
-  const rates = await sb.from('studios').select('id, slot_prices');
-  (rates.data || []).forEach(r => { const s = studios.find(x => x.id === r.id); if(s) s.low = Math.min(...Object.values(r.slot_prices || {}).map(Number)); });
+  const rates = await sb.from('studios').select('id, slot_prices, gear_tags');
+  (rates.data || []).forEach(r => { const s = studios.find(x => x.id === r.id); if(s) s.low = Math.min(...Object.values(r.slot_prices || {}).map(Number)); if(s) s.gear = r.gear_tags; });
   cardCache.clear(); render(); renderHome();
 }
 if(BACKEND_ENABLED) loadListings();
@@ -7874,7 +7876,7 @@ const wsViews = {
     if(!ws.founder) ws.studio = profile.ownedStudioId;
     if(!studios.some(s => s.id === ws.studio)) ws.studio = studios[0].id;
     const s = studios.find(x => x.id === ws.studio);
-    const own = await must2(sb.from('studios').select('price_per_hour, slot_prices, closed_days, recurring_discount_pct, addons, loyalty_enabled').eq('id', s.id).single());
+    const own = await must2(sb.from('studios').select('price_per_hour, slot_prices, closed_days, recurring_discount_pct, addons, loyalty_enabled, gear_tags').eq('id', s.id).single());
     const codes = await must2(sb.from('coupons').select('*').order('created_at', { ascending:false }));
     const pick = ws.founder ? '<select class="auth-input" aria-label="Studio" onchange="ws.studio=this.value; consoleShow(\'Pricing\')">' + studios.map(x => '<option value="' + esc(x.id) + '"' + (x.id === s.id ? ' selected' : '') + '>' + esc(x.name) + '</option>').join('') + '</select>' : '';
     return pick + '<h3>Price by time</h3><p class="empty-note">Leave a time blank to use the normal rate of ' + rupees(own.price_per_hour) + '.</p><div class="ws-kpis">'
@@ -7882,6 +7884,7 @@ const wsViews = {
       + '<h3>Weekly repeat discount</h3><div class="ws-card"><label for="ws-repeat">Percent off each week of a 2 or 4 week booking (0 to 25)</label><input class="auth-input" id="ws-repeat" type="number" min="0" max="25" step="1" value="' + Number(own.recurring_discount_pct) + '"></div>' + wsBtn('Save discount', 'saveRepeatDiscount()')
       + '<h3>Add-ons and loyalty</h3><div class="ws-card"><label for="ws-addons">One add-on per line: name, price, then hour or once</label><textarea class="auth-input" id="ws-addons" rows="4" placeholder="Sound Engineer, 300, hour">' + esc(own.addons.map(a => a.name + ', ' + a.price + ', ' + (a.per_hour ? 'hour' : 'once')).join('\n')) + '</textarea>'
       + '<label class="addon-row"><input type="checkbox" id="ws-loyalty"' + (own.loyalty_enabled ? ' checked' : '') + '>Give regulars 5% off after 5 sessions and 10% after 15</label></div>' + wsBtn('Save add-ons and loyalty', 'saveExtras()')
+      + '<h3>Gear in the room</h3><div class="ws-card">' + GEAR.map(g => '<label class="addon-row"><input type="checkbox" class="ws-gear" value="' + esc(g) + '"' + (own.gear_tags.includes(g) ? ' checked' : '') + '>' + esc(g) + '</label>').join('') + '</div>' + wsBtn('Save gear', 'saveGear()')
       + '<h3>Closed every week on</h3><div class="ws-card">' + ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'].map((day, i) => '<label style="margin-right:12px; white-space:nowrap;"><input type="checkbox" class="ws-day" value="' + i + '"' + (own.closed_days.includes(i) ? ' checked' : '') + '> ' + day + '</label>').join('') + '</div>' + wsBtn('Save closed days', 'saveClosedDays()')
       + '<h3>Coupon codes</h3><input class="auth-input" id="ws-code" maxlength="20" placeholder="Code, e.g. JAM10" aria-label="Coupon code"><input class="auth-input" id="ws-pct" type="number" min="1" max="50" placeholder="Percent off (1 to 50)" aria-label="Percent off"><input class="auth-input" id="ws-max" type="number" min="1" placeholder="Total uses allowed (optional)" aria-label="Usage limit"><input class="auth-input" id="ws-exp" type="date" aria-label="Expiry date (optional)">' + (ws.founder ? '<select class="auth-input" id="ws-scope" aria-label="Where the code works"><option value="one">This studio only</option><option value="all">All studios</option></select>' : '') + '' + wsBtn('Create code', 'addCoupon()')
       + wsTable(['Code','Off','Applies to','Expires','Used',''], codes.map(c => [esc(c.code), c.percent + '%', esc(c.studio_id ? (studios.find(x => x.id === c.studio_id) || {}).name : 'All studios'), esc(c.expires || 'Never'), c.uses_count + (c.max_uses ? ' of ' + c.max_uses : ''), wsBtn(c.active ? 'Turn off' : 'Turn on', "toggleCoupon('" + escJs(c.id) + "'," + !c.active + ")") + (c.show_on_home === undefined ? '' : wsBtn(c.show_on_home ? 'Hide from Home' : 'Show on Home', "offerToggle('" + escJs(c.id) + "'," + !c.show_on_home + ")"))]), 'No codes yet.');
@@ -8019,7 +8022,8 @@ function openBooking(id){
     + [['Customer', r.customer], ['Studio', r.studio], ['Session', r.booking_date + ' at ' + r.time_slot + ' · ' + r.hours + ' hr'], ['Customer note', r.note || 'None'], ['Status', r.status]].concat(ws.staff ? [] : [['Price', rupees(r.price)], ['Payment', r.payment_status]]).map(([k, v]) => '<p>' + k + ': <b>' + esc(v) + '</b></p>').join('')
     + (r.status === 'pending' ? act('Accept', 'confirmed') + act('Decline', 'declined') : '') + (r.status === 'confirmed' && !ws.staff ? act('Cancel booking', 'cancelled') : '')
     + (!ws.staff && r.payment_status === 'unpaid' && ['confirmed','completed'].includes(r.status) ? act('Mark paid', 'paid') : '') + wsBtn('Back', "consoleShow('" + ws.section + "')") + '</div>';
-  sb.from('bookings').select('addons').eq('id', id).single().then(({ data }) => {
+  sb.from('bookings').select('addons, checkin_pin, booking_date, time_slot, hours, price, status, studios(title)').eq('id', id).single().then(({ data }) => {
+    if(data && data.status === 'confirmed') wsEl('ws-main').insertAdjacentHTML('beforeend', '<div class="ws-card">Check-in PIN: <b>' + esc(data.checkin_pin) + '</b><br>Ask the customer for this code when they arrive.<br><a class="ws-btn" target="_blank" rel="noopener" href="' + waLink(id, data) + '">Send via WhatsApp</a></div>');
     if(data && data.addons.length) wsEl('ws-main').insertAdjacentHTML('beforeend', '<div class="ws-card">Add-ons: ' + esc(data.addons.map(a => a.name + ' (₹' + a.amount + ')').join(', ')) + '</div>');
   });
 }
@@ -8131,6 +8135,54 @@ openBookingConfirmation = function(booking){
   line.textContent = [bookingRef(booking), (booking.hours || 1) + ' hr', '₹' + booking.price].filter(Boolean).join(' · ');
   (page.querySelector('.content') || page).append(line);
 };
+</script>
+<script>
+// Gear filter, check-in codes, WhatsApp sharing and achievements.
+const GEAR = ['Drum kit','Double bass pedal','Tube amps','Bass rig','Condenser mics','8+ channel interface','AC','Soundproofing'];
+function saveGear(){
+  const tags = [...document.querySelectorAll('.ws-gear:checked')].map(i => i.value);
+  wsRun(sb.from('studios').update({ gear_tags: tags }).eq('id', ws.studio).select('id').single(), 'Gear saved.');
+}
+(() => {
+  const row = document.createElement('div');
+  row.style.cssText = 'display:flex; flex-wrap:wrap; gap:8px; margin:12px 0;';
+  GEAR.forEach(g => {
+    const b = document.createElement('button'); b.className = 'chip-opt'; b.textContent = g; b.setAttribute('aria-pressed', 'false');
+    b.onclick = () => { const on = !gearPick.has(g); on ? gearPick.add(g) : gearPick.delete(g); b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); render(); };
+    row.append(b);
+  });
+  document.querySelector('#screen-studios .search-row').after(row);
+})();
+function waLink(id, b){
+  const text = ['Sound Board booking SB-' + id.slice(0,8).toUpperCase(), b.studios.title, b.booking_date + ' at ' + b.time_slot + ', ' + b.hours + ' hr',
+    b.addons.length ? 'Add-ons: ' + b.addons.map(a => a.name).join(', ') : '', 'Total: ₹' + b.price + ' (pay at the studio)'].filter(Boolean).join('\n');
+  return 'https://wa.me/?text=' + encodeURIComponent(text);
+}
+async function showProfileExtras(){
+  if(!BACKEND_ENABLED || !profile.supabaseUserId) return;
+  const uid = profile.supabaseUserId;
+  const [mine, revs] = await Promise.all([
+    sb.from('bookings').select('id, studio_id, booking_date, time_slot, hours, price, status, addons, checkin_pin, series_id, created_at, studios(title)').eq('user_id', uid),
+    sb.from('reviews').select('id').eq('user_id', uid)]);
+  if(mine.error || revs.error) return;
+  const done = mine.data.filter(b => b.status === 'completed');
+  const next = mine.data.filter(b => b.status === 'confirmed' && b.booking_date >= localDate(new Date())).sort((a, b) => a.booking_date.localeCompare(b.booking_date));
+  const tally = key => done.reduce((m, b) => b[key] ? m.set(b[key], (m.get(b[key]) || 0) + 1) : m, new Map());
+  const studiosSeen = tally('studio_id'), most = Math.max(0, ...studiosSeen.values()), hrs = done.reduce((n, b) => n + b.hours, 0);
+  const has = test => done.some(test) ? 1 : 0;
+  const badges = {
+    Loyalty: [['Regular Face','3 sessions at one studio',most,3], ['Studio Loyal','10 at one studio',most,10], ['Resident Artist','25 at one studio',most,25], ['Weekly Ritual','Finish a 4 week series',Math.max(0, ...tally('series_id').values()),4]],
+    Explorer: [['First Soundcheck','1 session',done.length,1], ['Scene Hopper','3 studios',studiosSeen.size,3], ['City Scout','6 studios',studiosSeen.size,6], ['Scene Legend','10 studios',studiosSeen.size,10]],
+    'Hours': [['Warm-Up Set','5 hours',hrs,5], ['EP Grind','25 hours',hrs,25], ['Album Marathon','50 hours',hrs,50], ['Endurance','One 4 hour booking',has(b => b.hours >= 4),1]],
+    Vibe: [['Night Owl','A 21:00 or later session',has(b => b.time_slot >= '21:00'),1], ['Early Bird','Before 11:00, or booked 7 days ahead',has(b => b.time_slot < '11:00' || new Date(b.booking_date) - new Date(b.created_at) >= 7 * 864e5),1], ['Trusted Critic','3 reviews',revs.data.length,3]]
+  };
+  let box = document.getElementById('profile-extras');
+  if(!box){ box = document.createElement('div'); box.id = 'profile-extras'; const screen = document.getElementById('screen-profile'); (screen.querySelector('.content') || screen).append(box); }
+  box.innerHTML = (next.length ? '<h3 style="margin:24px 0 10px;">Check-in codes</h3>' + next.map(b => '<div class="ws-card" style="margin-bottom:10px;"><b>' + esc(clean(b.studios.title)) + '</b><br>' + esc(b.booking_date + ' at ' + b.time_slot) + ' · PIN <b style="color:var(--amber); letter-spacing:3px;">' + esc(b.checkin_pin) + '</b><br><a class="ws-btn" style="display:inline-block; margin-top:8px;" target="_blank" rel="noopener" href="' + waLink(b.id, b) + '">Send via WhatsApp</a></div>').join('') : '')
+    + '<h3 style="margin:24px 0 10px;">Achievements</h3>' + Object.entries(badges).map(([group, list]) => '<div class="ws-card" style="margin-bottom:10px;"><b>' + group + '</b>' + list.map(([name, how, got, need]) => '<div style="margin-top:10px;">' + (got >= need ? '🏆 ' : '') + name + ' <span style="color:var(--text-faint); font-size:12px;">' + how + ' · ' + Math.min(got, need) + '/' + need + '</span><progress max="' + need + '" value="' + Math.min(got, need) + '" style="display:block; width:100%; height:6px; accent-color:var(--amber);"></progress></div>').join('') + '</div>').join('');
+}
+new MutationObserver(() => { if(document.getElementById('screen-profile').classList.contains('active')) showProfileExtras(); })
+  .observe(document.getElementById('screen-profile'), { attributes:true, attributeFilter:['class'] });
 </script>
 <script>
 async function quoteReschedule(id){
