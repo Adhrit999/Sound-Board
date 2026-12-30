@@ -220,3 +220,10 @@ Opening hours per weekday, staff accounts with limited access (design the permis
 ## 30 December 2026: tight spacing pass
 - Fixed headings touching buttons and cards on the homepage, stacked buttons on Privacy, and cramped title/subtitle pairs. Front end only.
 - Checked by measuring neighbour gaps on the main screens, both workspaces and some popups at phone, tablet and laptop widths with a fake backend. Booking review/confirmation and booking popups were not covered.
+
+## 30 December 2026: homepage depth, info pages, contrast
+- Homepage: nav links, gear strip, studio band, FAQ, footer with About, Help, Terms and Privacy (same text as inside the app, shown in a popup).
+- About and Terms rewritten; privacy text no longer says members can open profiles. Terms and Privacy still need legal review. No support email yet.
+- Faint text darkened or lightened for readability; Daylight accent text darkened.
+- Database: `plpgsql_check` run in a rolled-back transaction. The only reports were from the shared triggers `limit_rows` and `write_audit` (branched by table, so false positives). All 59 functions the app calls exist and signed-in users can run them. Nothing changed in the database.
+- Checked by DOM measurement (spacing, contrast, sideways scroll) at phone and laptop widths, both themes, fake backend. Not covered: booking flow popups, signed-in live testing.
