@@ -139,3 +139,10 @@ Opening hours per weekday, staff accounts with limited access (design the permis
 - Reviewed, no change: PIN race (the booking row lock already makes attempts run one at a time).
 - Next, stage 2: advance payment by UPI QR, booking-limited chat. Stage 3: verification and public profiles (includes reviewer IDs exposed by `studio_reviews_v2`), moderation. Stage 4: staff permissions, one session per account.
 - Open: partial series pricing, founder email auto-role. Hosting stays on Vercel (owner decision).
+
+## 30 December 2026: stage 2, advance and chat (branch `fix/stage-2`)
+- `phase35_advance_chat.sql` is applied: `studio_upi`, `booking_advances`, `booking_messages` and their functions.
+- Advance is 50% to the studio's own UPI ID (set under Pricing). Customer enters the UTR; the owner or founder confirms. The app cannot verify the payment, and unpaid advances do not cancel a booking. Refunds are between studio and customer.
+- Chat per booking, text only, closes 24 hours after the session. Blocks phone numbers, links, UPI IDs, app names and a short abuse list. A determined user can still get round a word filter.
+- QR uses qrcodejs 1.0.0 from cdnjs, loaded only when needed.
+- Checked: database rules in a rolled-back transaction; popups and Back button at 390 and 1366 px with a stubbed backend. Not tested: signed in on the live site, real QR scan, owner and staff screens.
