@@ -1378,6 +1378,12 @@ input[type=checkbox]{ accent-color:var(--amber); width:18px; height:18px; margin
 @keyframes pop{from{transform:scale(0) rotate(-180deg)}to{transform:none}}@keyframes spin{to{transform:rotate(360deg)}}
 @media (prefers-reduced-motion:reduce){.unlock .medal,.unlock .rays{animation:none}}
 </style>
+<style>
+dialog.ask{width:min(360px,calc(100vw - 32px));margin:auto;padding:0;border:1px solid var(--border);border-radius:18px;background:var(--surface,#1e1a15);color:var(--text)}
+dialog.ask::backdrop{background:rgba(0,0,0,.65)}
+dialog.ask form{padding:24px}dialog.ask h3{margin:0 0 8px}dialog.ask p{margin:0 0 20px;color:var(--text-dim);font-size:13px;line-height:1.6}
+dialog.ask div{display:flex;gap:12px}dialog.ask button{flex:1;width:auto;height:46px;margin:0}
+</style>
 </head>
 <body>
 
@@ -4840,11 +4846,7 @@ input[type=checkbox]{ accent-color:var(--amber); width:18px; height:18px; margin
     const b = profile.bookings.find(x => x.id === id);
     if(!b) return;
     const dateStr = new Date(b.date).toLocaleDateString('en-IN', { day:'numeric', month:'short' });
-    const body = ''
-      + '<div style="font-size:12.5px; color:var(--text-dim); margin-bottom:16px; line-height:1.6;">Cancel your booking at <b>' + b.studioName + '</b> on ' + dateStr + ' · ' + esc(b.slot) + '?</div>'
-      + '<button class="apply-btn" style="width:100%; background:var(--danger); color:#fff;" onclick="cancelBooking(\'' + id + '\')">Yes, Cancel Booking</button>'
-      + '<button class="reset-btn" style="width:100%; margin-top:10px;" onclick="renderBookingHistory();">Never Mind</button>';
-    openInfoModal('Cancel Booking?', body);
+    askYesNo('Cancel this booking?', b.studioName + ' on ' + dateStr + ' at ' + b.slot + '.').then(yes => { if(yes) cancelBooking(id); });
   }
 
   // ---- Reschedule: pick a new date/time, sends it back to pending since
@@ -7816,7 +7818,7 @@ async function loadRows(){
   ws.rows = data;
 }
 function bookingTable(list, empty){
-  return wsTable(['Date','Time','Customer','Studio'].concat(ws.staff ? [] : ['Price'], ['Status','']), list.map(r => [esc(r.booking_date), esc(r.time_slot), esc(r.customer), esc(r.studio)].concat(ws.staff ? [] : [rupees(r.price)], esc(r.status) + (ws.staff ? '' : ' · ' + esc(r.payment_status)), wsBtn('Open', "openBooking('" + escJs(r.id) + "')"))), empty);
+  return wsTable(['Date','Time','Customer','Studio'].concat(ws.staff ? [] : ['Price'], ['Status','']), list.map(r => [esc(r.booking_date), esc(r.time_slot), esc(r.customer), esc(r.studio)].concat(ws.staff ? [] : [rupees(r.price)], esc(r.status) + (ws.staff ? '' : ' · ' + esc(r.payment_status)), wsBtn('View', "openBooking('" + escJs(r.id) + "')"))), empty);
 }
 async function consoleShow(section){
   const turn = ws.turn = (ws.turn || 0) + 1; // only the newest request may draw
@@ -8063,11 +8065,9 @@ async function wsRun(query, done, section){
   if(error){ showToast('That did not save: ' + error.message, 'error'); return; }
   showToast(done); consoleShow(section || ws.section);
 }
-function changeBooking(id, to){
-  if((to === 'declined' || to === 'cancelled') && !wsEl('console-root').dataset.armed){
-    wsEl('console-root').dataset.armed = '1'; showToast('Tap again to confirm.'); setTimeout(() => delete wsEl('console-root').dataset.armed, 4000); return;
-  }
-  delete wsEl('console-root').dataset.armed;
+async function changeBooking(id, to){
+  if(to === 'cancelled' && !await askYesNo('Cancel this booking?', 'The customer loses this time slot.')) return;
+  if(to === 'declined' && !await askYesNo('Decline this request?', 'The customer will be told it was declined.')) return;
   const from = ws.rows.find(x => x.id === id).status;
   const patch = to === 'paid' ? { payment_status:'paid', paid_at:new Date().toISOString() } : { status:to };
   if(ws.staff){ wsRun(sb.rpc('staff_decide', { p_booking:id, p_status:to }), 'Saved.', 'Bookings'); return; }
@@ -8174,9 +8174,10 @@ openBookingConfirmation = function(booking){
 <script>
 // Gear filter, check-in codes, WhatsApp sharing and achievements.
 const GEAR = ['Drum kit','Double bass pedal','Tube amps','Bass rig','Condenser mics','8+ channel interface','AC','Soundproofing'];
-function setVip(days){
+async function setVip(days){
   const email = document.getElementById('vip-email').value.trim();
   if(!email){ showToast('Enter the member email first.', 'error'); return; }
+  if(!days && !await askYesNo('Revoke VIP?', email + ' will lose VIP benefits.')) return;
   wsRun(sb.rpc('set_vip', { p_email: email, p_days: days }), days ? 'VIP granted.' : 'VIP revoked.');
 }
 async function sampleList(){ return (await sb.from('studios').select('audio_urls').eq('id', ws.studio).single()).data?.audio_urls; }
@@ -8191,7 +8192,19 @@ async function addSample(file){
   if(up.error || !list){ showToast('Could not upload the sample.', 'error'); return; }
   saveSamples([...list, bucket.getPublicUrl(path).data.publicUrl]);
 }
-async function removeSample(n){ const list = await sampleList(); if(list) saveSamples(list.filter((_, i) => i !== n)); }
+async function removeSample(n){ if(!await askYesNo('Remove this sample?', 'Musicians will no longer hear it.')) return; const list = await sampleList(); if(list) saveSamples(list.filter((_, i) => i !== n)); }
+function askYesNo(title, message){
+  return new Promise(done => {
+    const d = document.createElement('dialog'); d.className = 'ask';
+    d.innerHTML = '<form method="dialog"><h3></h3><p></p><div><button class="reset-btn" value="no" autofocus>No</button><button class="apply-btn" value="yes">Yes</button></div></form>';
+    d.querySelector('h3').textContent = title; d.querySelector('p').textContent = message;
+    const back = () => d.close('no');
+    addEventListener('popstate', back);
+    d.onclose = () => { removeEventListener('popstate', back); d.remove(); done(d.returnValue === 'yes'); };
+    d.onclick = e => { if(e.target === d) d.close('no'); };
+    document.body.append(d); d.showModal();
+  });
+}
 function saveGear(){
   const tags = [...document.querySelectorAll('.ws-gear:checked')].map(i => i.value);
   wsRun(sb.from('studios').update({ gear_tags: tags }).eq('id', ws.studio).select('id').single(), 'Gear saved.');
@@ -8312,7 +8325,7 @@ async function downloadMyData(){
   a.download = 'soundboard-my-data.json'; a.click(); URL.revokeObjectURL(a.href);
 }
 async function requestDeletion(btn){
-  if(btn.dataset.armed !== '1'){ btn.dataset.armed = '1'; btn.textContent = 'Tap again to confirm'; return; }
+  if(!await askYesNo('Delete your account?', 'This sends a deletion request to Sound Board.')) return;
   btn.disabled = true;
   const { error } = await sb.from('feedback').insert({ message: 'ACCOUNT DELETION REQUEST' });
   if(error){ btn.disabled = false; showToast(error.code === 'P0001' ? error.message : 'Could not send the request.', 'error'); return; }
