@@ -191,3 +191,11 @@ Opening hours per weekday, staff accounts with limited access (design the permis
 - `phase42` (live only, fold into the next SQL file): `confirm_advance` failed with "title is ambiguous" since phase38; variable renamed to `v_title`.
 - Role rules tested in rolled-back transactions. Team screen not tested signed in.
 - Stage 4 still open: server-side single-session enforcement, owner account protection (2FA, login alerts).
+
+## 30 December 2026: chat input and hidden popup messages
+- Fixed: the chat's message box variable pointed at the "Search chats" field, so quick replies landed in search and Send/Enter did nothing useful (since phase37 UI).
+- Fixed: toast messages (including send errors) were hidden behind full-screen popups. The toast now moves into the open popup; use `rescueToast(d)` when removing a dialog.
+- A half-typed message is cleared when switching chats.
+- `phase42_confirm_advance_title.sql` added to the repo. Already live, do not rerun.
+- Checked: stubbed-backend browser test at 390, 820 and 1366 px; no duplicate IDs or missing click handlers. Not tested signed in on the live site.
+- Rule: inside a popup with several inputs, select by class or container, never `querySelector('input')`.

@@ -1169,6 +1169,7 @@
     opacity:0; pointer-events:none; transition:opacity .25s ease, transform .25s ease;
     max-width:86%; display:flex; align-items:center; gap:9px; line-height:1.4;
   }
+  dialog .toast{ position:fixed; }
   .toast.show{ opacity:1; transform:translateX(-50%) translateY(0); }
   .toast.toast-error{ border-left-color:var(--danger); }
   .toast .toast-icon{ flex-shrink:0; font-size:14px; }
@@ -4939,8 +4940,16 @@ dialog.ask div{display:flex;gap:12px}dialog.ask button{flex:1;width:auto;height:
     renderBookingHistory();
   }
 
+  // Keep the toast in the page when the popup holding it closes.
+  function rescueToast(d){
+    const t = d.querySelector('#toast');
+    if(t) window._toastHome.append(t);
+  }
+
   function showToast(msg, type){
     const t = document.getElementById('toast');
+    if(!window._toastHome) window._toastHome = t.parentNode;
+    (Array.from(document.querySelectorAll('dialog[open]')).pop() || window._toastHome).append(t);
     document.getElementById('toast-text').textContent = msg;
     document.getElementById('toast-icon').textContent = type === 'error' ? '⚠️' : '✓';
     t.classList.toggle('toast-error', type === 'error');
@@ -8310,7 +8319,7 @@ function askYesNo(title, message){
     d.querySelector('h3').textContent = title; d.querySelector('p').textContent = message;
     const back = () => d.close('no');
     addEventListener('popstate', back);
-    d.onclose = () => { removeEventListener('popstate', back); d.remove(); done(d.returnValue === 'yes'); };
+    d.onclose = () => { removeEventListener('popstate', back); rescueToast(d); d.remove(); done(d.returnValue === 'yes'); };
     d.onclick = e => { if(e.target === d) d.close('no'); };
     document.body.append(d); d.showModal();
   });
@@ -8665,7 +8674,7 @@ function sheet(title){
   const back = () => { popped = true; d.close(); };
   history.pushState(Object.assign({}, history.state, { sheet:1 }), '');
   addEventListener('popstate', back);
-  d.onclose = () => { removeEventListener('popstate', back); d.remove(); if(!popped) history.back(); };
+  d.onclose = () => { removeEventListener('popstate', back); rescueToast(d); d.remove(); if(!popped) history.back(); };
   d.querySelector('.sheet-x').onclick = () => d.close();
   document.body.append(d); d.showModal();
   return d.querySelector('article');
@@ -8674,7 +8683,7 @@ async function openChat(first){
   const body = sheet('Messages'); body.closest('dialog').classList.add('chatx');
   const back = body.closest('dialog').querySelector('.sheet-x'); back.textContent = '←'; back.setAttribute('aria-label', 'Back');
   body.innerHTML = '<aside class="cx-list"><input class="auth-input cx-find" placeholder="Search chats" aria-label="Search chats"></aside><div class="cx-main"><header><button type="button" class="cx-who"><i></i><span><strong>Loading…</strong><small></small></span></button><button class="reset-btn cx-report">Report</button></header><div class="cx-trust" hidden></div><div class="cx-strip"><span></span><button class="reset-btn cx-act"></button></div><div class="chat-log" aria-live="polite"></div><div class="cx-quick"></div><div class="chat-send"><input class="auth-input" maxlength="300" placeholder="Message" aria-label="Message"><button class="apply-btn">Send</button></div></div>';
-  const q = c => body.querySelector(c), log = q('.chat-log'), box = q('.chat-send'), input = q('input'), send = box.querySelector('button'), who = q('.cx-who'), trust = q('.cx-trust');
+  const q = c => body.querySelector(c), log = q('.chat-log'), box = q('.chat-send'), input = box.querySelector('input'), send = box.querySelector('button'), who = q('.cx-who'), trust = q('.cx-trust');
   const mine = profile.supabaseUserId; let id = first, seen = '', head = null, readUpTo = 0;
   q('.cx-find').oninput = e => body.querySelectorAll('.cx-list button').forEach(b => b.hidden = !b.textContent.toLowerCase().includes(e.target.value.toLowerCase()));
   q('.cx-act').onclick = () => { if(!head) return; const at = id, studio = head.as_studio; swapSheet(body, () => studio ? openCoupon(at) : openAdvance(at)); };
@@ -8706,6 +8715,7 @@ async function openChat(first){
     log.scrollTop = log.scrollHeight;
   }
   async function pick(next){
+    if(next !== id) input.value = '';
     id = next; seen = ''; head = null; log.textContent = ''; trust.hidden = true;
     body.querySelectorAll('.cx-list button').forEach(b => b.classList.toggle('on', b.dataset.id === id));
     load();
