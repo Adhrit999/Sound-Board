@@ -227,3 +227,16 @@ Opening hours per weekday, staff accounts with limited access (design the permis
 - Faint text darkened or lightened for readability; Daylight accent text darkened.
 - Database: `plpgsql_check` run in a rolled-back transaction. The only reports were from the shared triggers `limit_rows` and `write_audit` (branched by table, so false positives). All 59 functions the app calls exist and signed-in users can run them. Nothing changed in the database.
 - Checked by DOM measurement (spacing, contrast, sideways scroll) at phone and laptop widths, both themes, fake backend. Not covered: booking flow popups, signed-in live testing.
+
+
+## 30 December 2026: outside debugger review
+- `phase46_review_fixes.sql` is applied: `staff_decide` checks the editor role itself (viewers were already blocked by `guard_booking`); `claim_session` takes a per-account lock before comparing session age.
+- Front end: on the live site, Switch account now goes through Google sign-in; Google always asks which account; account list values are escaped.
+- Owner decision: payments are taken in person. Razorpay stays off and its two findings were not changed. CSP and offline-page findings skipped. The "missing" admin and studio functions exist in the live database.
+- Checked: role and claim rules in a rolled-back transaction (the simultaneous-login race itself was not reproduced); account switch with a stubbed backend; build and demo-mode load at 390 and 1366 px. Not tested signed in.
+
+## 30 December 2026: phone welcome page and wording
+- Front end only, no SQL. Phones now use the laptop layout for the scrolling story (preview left, text right), show the menu links and use two-column cards. Welcome, sign-in and page title wording rewritten for all musicians, not only bands.
+- Menu links no longer add history entries. Form fields are 16px on touch screens (stops iPhone zoom). Studios filter button no longer cut off.
+- Checked in Chromium (demo mode) at 360, 375, 393, 820 and 1366 px. NOT tested in Safari, on a real iPhone or signed in.
+- Sample studio descriptions stored in the database may still mention bands only; not checked.

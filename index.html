@@ -3,7 +3,8 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Sound Board</title>
+<title>Sound Board: music studios by the hour</title>
+<meta name="description" content="Book rehearsal and recording studios in Bengaluru by the hour, for solo artists, bands and producers.">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png?v=2">
 <meta name="theme-color" content="#161310">
@@ -511,6 +512,9 @@
   }
 
   .search-row{ display:flex; gap:10px; padding:0 20px; position:relative; }
+  /* lets the search box shrink so the filter button stays on screen */
+  .search-row .search-bar, .search-row .search-bar input{ min-width:0; }
+  .search-row .filter-btn{ flex-shrink:0; }
   .search-bar{
     flex:1; background:var(--surface); border:1px solid var(--border);
     border-radius:var(--radius-md); padding:12px 14px; display:flex; align-items:center; gap:10px;
@@ -1457,15 +1461,15 @@ dialog.ask div{display:flex;gap:12px}dialog.ask button{flex:1;width:auto;height:
 <div id="intro">
 <nav class="in-nav"><b class="in-logo"><div class="vu"></div>Sound Board</b><span class="in-links"><a href="#in-how">How it works</a><a href="#in-features">Features</a><a href="#in-studios">For studios</a><a href="#in-faq">Questions</a></span><button type="button" class="in-go in-small">Sign in</button></nav>
 <header class="in-hero"><div class="in-eq" aria-hidden="true"><i style="--i:0;--h:0.3"></i><i style="--i:1;--h:0.55"></i><i style="--i:2;--h:0.8"></i><i style="--i:3;--h:0.45"></i><i style="--i:4;--h:1"></i><i style="--i:5;--h:0.65"></i><i style="--i:6;--h:0.9"></i><i style="--i:7;--h:0.5"></i><i style="--i:8;--h:0.75"></i><i style="--i:9;--h:0.35"></i><i style="--i:10;--h:0.6"></i><i style="--i:11;--h:0.4"></i></div>
-<h1>Your band needs<br>a room.</h1><p>Book rehearsal and recording studios in Bengaluru by the hour.</p>
-<button type="button" class="in-go">Sign up free</button><small>Scroll to see how it works</small></header>
+<h1>Music studios,<br>by the hour.</h1><p>Rehearsal and recording rooms in Bengaluru for solo artists, bands and producers.</p>
+<button type="button" class="in-go">Sign up free</button><small>See how booking works</small></header>
 <div class="in-gear" aria-hidden="true"><div><span>Drum kits</span><span>Bass rigs</span><span>Tube amps</span><span>Condenser mics</span><span>Soundproofing</span><span>Keys</span><span>Recording</span><span>Rehearsal</span><span>Drum kits</span><span>Bass rigs</span><span>Tube amps</span><span>Condenser mics</span><span>Soundproofing</span><span>Keys</span><span>Recording</span><span>Rehearsal</span></div></div>
 <section class="in-story" id="in-how"><div class="in-stage" aria-hidden="true"><div class="in-screen"><div class="in-shot on"><strong>Reverb Room</strong><span>Drum kit, bass rig, tube amps</span></div><div class="in-shot"><strong>Saturday, 6 PM</strong><span>2 hours</span></div><div class="in-shot"><strong>₹1,200</strong><span>2 hours at ₹600</span></div><div class="in-shot"><strong>4 8 2 1</strong><span>Your check-in PIN</span></div><small>Example</small></div></div>
-<div class="in-steps"><article><h2>Find your room</h2><p>Filter by area, gear and free time. Listen to a room sample where the studio has added one.</p></article><article><h2>Pick your hours</h2><p>Book one to four hours. Taken and closed times are greyed out.</p></article><article><h2>See the full price</h2><p>Add-ons and discounts are worked out before you send the request.</p></article><article><h2>Walk in and play</h2><p>Once the studio confirms, you get a 4-digit PIN to check in.</p></article></div></section>
-<section class="in-block" id="in-features"><h2 class="rv">Made for musicians</h2><p class="rv">Everything between finding a room and playing in it.</p><div class="in-grid"><div class="in-card rv" style="--d:0ms"><h3>A chat for every booking</h3><p>Ask about gear or timing without swapping phone numbers.</p></div><div class="in-card rv" style="--d:90ms"><h3>Weekly repeats</h3><p>Verified members can book the same slot for several weeks.</p></div><div class="in-card rv" style="--d:180ms"><h3>Regulars pay less</h3><p>Studios can reward you after five and fifteen sessions.</p></div><div class="in-card rv" style="--d:0ms"><h3>Honest reviews</h3><p>Only people with a completed booking can write one.</p></div><div class="in-card rv" style="--d:90ms"><h3>Saved studios</h3><p>Keep your favourite rooms one tap away.</p></div><div class="in-card rv" style="--d:180ms"><h3>Achievements</h3><p>Earn badges as you play more sessions.</p></div></div></section>
-<section class="in-block in-band" id="in-studios"><h2 class="rv">Run a studio?</h2><p class="rv">Manage requests, prices and your team in one place.</p><div class="in-grid"><div class="in-card rv" style="--d:0ms"><h3>One calendar</h3><p>See requests and sessions, and block time when you are closed.</p></div><div class="in-card rv" style="--d:90ms"><h3>Your prices</h3><p>Set rates by time of day, add-ons and coupon codes.</p></div><div class="in-card rv" style="--d:180ms"><h3>Your team</h3><p>Give staff view, editor or manager access.</p></div></div></section>
-<section class="in-block in-faq" id="in-faq"><h2 class="rv">Questions</h2><details class="rv"><summary>Is it free to join?</summary><p>Yes. You pay the studio for your session. Sound Board does not charge you to sign up.</p></details><details class="rv"><summary>When is my booking confirmed?</summary><p>When the studio accepts it. You get a notification, and unanswered requests expire at the session time.</p></details><details class="rv"><summary>How do I pay?</summary><p>You pay the studio. Some studios ask for half in advance by UPI after they accept.</p></details><details class="rv"><summary>Can I cancel?</summary><p>Yes, while the request is pending. Confirmed bookings are locked within 24 hours of the session.</p></details><details class="rv"><summary>Why can I only book once at first?</summary><p>New members hold one upcoming booking until their first check-in. After that the limit is three.</p></details></section>
-<footer class="in-end rv"><h2>Ready when you are.</h2><button type="button" class="in-go">Sign up free</button><p>One button with Google, for new and returning members.</p><div class="in-foot"><button type="button" data-info="openAboutPage">About us</button><button type="button" data-info="openHelpPage">Help</button><button type="button" data-info="openTermsPage">Terms of Service</button><button type="button" data-info="openPrivacyPage">Privacy</button><span>Sound Board, Bengaluru</span></div></footer>
+<div class="in-steps"><article><h2>Find a studio</h2><p>Search by area, equipment and free time. Play a room sample where the studio has added one.</p></article><article><h2>Choose your time</h2><p>Book from one to four hours. Unavailable times are greyed out.</p></article><article><h2>Check the price</h2><p>Add-ons and discounts are in the total before you send your request.</p></article><article><h2>Check in and play</h2><p>Once the studio confirms, you get a 4-digit PIN. Give it to them when you arrive.</p></article></div></section>
+<section class="in-block" id="in-features"><h2 class="rv">Built for every musician</h2><p class="rv">Whether you practise alone or play with others.</p><div class="in-grid"><div class="in-card rv" style="--d:0ms"><h3>Chat with the studio</h3><p>Ask about equipment or timing without sharing your number.</p></div><div class="in-card rv" style="--d:90ms"><h3>Weekly bookings</h3><p>Verified members can reserve the same time for 2 or 4 weeks.</p></div><div class="in-card rv" style="--d:180ms"><h3>Loyalty discounts</h3><p>Some studios charge less after 5 and 15 sessions.</p></div><div class="in-card rv" style="--d:0ms"><h3>Real reviews</h3><p>Only people who completed a session can write one.</p></div><div class="in-card rv" style="--d:90ms"><h3>Saved studios</h3><p>Keep the rooms you like one tap away.</p></div><div class="in-card rv" style="--d:180ms"><h3>Achievements</h3><p>Collect badges as you complete sessions.</p></div></div></section>
+<section class="in-block in-band" id="in-studios"><h2 class="rv">List your studio</h2><p class="rv">Manage requests, prices and staff in one place.</p><div class="in-grid"><div class="in-card rv" style="--d:0ms"><h3>Booking calendar</h3><p>See requests and sessions, and block the times you are closed.</p></div><div class="in-card rv" style="--d:90ms"><h3>Your own pricing</h3><p>Set rates by time of day, add-ons and coupon codes.</p></div><div class="in-card rv" style="--d:180ms"><h3>Staff access</h3><p>Give each person view, editor or manager access.</p></div></div></section>
+<section class="in-block in-faq" id="in-faq"><h2 class="rv">Common questions</h2><details class="rv"><summary>Can I book on my own?</summary><p>Yes. Solo artists and groups can both book.</p></details><details class="rv"><summary>Is it free to join?</summary><p>Yes. You pay the studio for your session. Sound Board does not charge you to sign up.</p></details><details class="rv"><summary>When is my booking confirmed?</summary><p>When the studio accepts it. You get a notification, and unanswered requests expire at the session time.</p></details><details class="rv"><summary>How do I pay?</summary><p>You pay the studio. Some studios ask for half in advance by UPI after they accept.</p></details><details class="rv"><summary>Can I cancel?</summary><p>Yes. It is free while the request is pending, and you can cancel a confirmed booking up to 24 hours before the session.</p></details><details class="rv"><summary>Why can I only book once at first?</summary><p>New members hold one upcoming booking until their first check-in. After that the limit is three.</p></details></section>
+<footer class="in-end rv"><h2>Book your next session</h2><button type="button" class="in-go">Sign up free</button><p>Sign in with Google, whether you are new or returning.</p><div class="in-foot"><button type="button" data-info="openAboutPage">About us</button><button type="button" data-info="openHelpPage">Help</button><button type="button" data-info="openTermsPage">Terms of Service</button><button type="button" data-info="openPrivacyPage">Privacy</button><span>Sound Board, Bengaluru</span></div></footer>
 </div>
   <div class="screens" id="main-content" role="main">
 
@@ -1480,7 +1484,7 @@ dialog.ask div{display:flex;gap:12px}dialog.ask button{flex:1;width:auto;height:
             <span class="brand-name">Sound Board</span>
           </div>
           <h1 style="text-align:center;">Welcome</h1>
-          <p class="auth-sub" style="text-align:center;">Find and book real rehearsal &amp; recording rooms.</p>
+          <p class="auth-sub" style="text-align:center;">Book rehearsal and recording studios by the hour.</p>
 
           <div id="google-official-wrap">
             <div id="g_id_onload"
@@ -1763,7 +1767,7 @@ dialog.ask div{display:flex;gap:12px}dialog.ask button{flex:1;width:auto;height:
         </div>
 
         <div class="eyebrow">About</div>
-        <p class="about-text clamped" id="detail-about">A live room built around a vintage analog console, tuned for bands that want their rehearsal to sound like a soundcheck. Treated acoustics, in-house backline, and an engineer on call.</p>
+        <p class="about-text clamped" id="detail-about">A live room built around a vintage analog console, tuned so a rehearsal sounds like a soundcheck. Treated acoustics, in-house backline, and an engineer on call.</p>
         <span class="about-readmore" id="detail-readmore-btn" onclick="toggleAboutExpand()">Read more</span>
 
         <div class="eyebrow">Studio Info</div>
@@ -2664,7 +2668,7 @@ dialog.ask div{display:flex;gap:12px}dialog.ask button{flex:1;width:auto;height:
   // Seasonal banner, chosen from the device's current date.
   function seasonMessage(now){
     const m = now.getMonth() + 1, d = now.getDate();
-    if(m === 12 && d >= 20 && d <= 26) return '🎄 Merry Christmas! Book a holiday jam with your band.';
+    if(m === 12 && d >= 20 && d <= 26) return '🎄 Merry Christmas! Book a holiday session.';
     if((m === 12 && d >= 27) || (m === 1 && d <= 5)) return '🎆 Happy New Year! Start it with a session.';
     if(m === 1 && d >= 24 && d <= 26) return '🇮🇳 Happy Republic Day!';
     if(m === 8 && d >= 13 && d <= 15) return '🇮🇳 Happy Independence Day!';
@@ -2830,11 +2834,13 @@ dialog.ask div{display:flex;gap:12px}dialog.ask button{flex:1;width:auto;height:
   // verified server-side by Supabase. Only wired up when BACKEND_ENABLED;
   // demo mode keeps using the existing Google Identity Services flow
   // untouched (see the window.load handler further down).
-  async function handleGoogleSignInClick(){
+  async function handleGoogleSignInClick(emailHint){
     if(!BACKEND_ENABLED){ showSetupNote(); return; }
     const { error } = await sb.auth.signInWithOAuth({
       provider: 'google',
-      options: { redirectTo: window.location.origin + window.location.pathname }
+      // Always ask which Google account, so "Add another account" cannot silently reuse the current one.
+      options: { redirectTo: window.location.origin + window.location.pathname,
+        queryParams: Object.assign({ prompt: 'select_account' }, typeof emailHint === 'string' && emailHint ? { login_hint: emailHint } : {}) }
     });
     if(error) showToast('Google sign-in failed to start.', 'error');
     // No further code runs here on success — the browser navigates to
@@ -3295,7 +3301,7 @@ dialog.ask div{display:flex;gap:12px}dialog.ask button{flex:1;width:auto;height:
       photos:[["#3A2818","#1A2624"],["#4A3320","#22201C"],["#2E2015","#1F2E28"],["#442E1C","#182420"]],
       amenities:["Parking on-site","Air conditioning","Free WiFi","Green room","Soundproofed walls"],
       chips:["🎸 Rehearsal","🎙 Recording","🅿️ Parking","❄️ AC"],
-      about:"A live room built around a vintage analog console, tuned for bands that want their rehearsal to sound like a soundcheck. Treated acoustics, in-house backline, and an engineer on call.",
+      about:"A live room built around a vintage analog console, tuned so a rehearsal sounds like a soundcheck. Treated acoustics, in-house backline, and an engineer on call.",
       equip:["Fender Twin Reverb","Pearl Export Kit","Ampeg SVT Bass Rig","Shure SM58 x4"],
       slots:["10:00","13:00","16:00","19:00","21:00"],
       reviews:[{name:"Ritvik M.",rating:5.0,text:"Tightest room we've rehearsed in. The console alone is worth the price."},{name:"Naina K.",rating:4.5,text:"Great acoustics, booking was smooth. Parking gets tight on weekends."}] },
@@ -5224,11 +5230,11 @@ dialog.ask div{display:flex;gap:12px}dialog.ask button{flex:1;width:auto;height:
       const initials = displayName.trim().charAt(0).toUpperCase() || 'U';
       const avatarHtml = a.picture
         ? '<img src="' + esc(a.picture) + '" alt="" loading="lazy" style="width:100%; height:100%; object-fit:cover;">'
-        : initials;
-      return '<div class="account-row" onclick="switchToAccount(\'' + key + '\')">'
+        : esc(initials);
+      return '<div class="account-row" onclick="switchToAccount(\'' + escJs(key) + '\')">'
         + '<div class="account-row-avatar">' + avatarHtml + '</div>'
-        + '<div style="flex:1;"><div class="account-row-name">' + displayName + '</div>'
-        + '<div class="account-row-email">' + (a.email || 'Local account') + '</div></div>'
+        + '<div style="flex:1;"><div class="account-row-name">' + esc(displayName) + '</div>'
+        + '<div class="account-row-email">' + esc(a.email || 'Local account') + '</div></div>'
         + (isActive ? '<span class="account-row-active">ACTIVE</span>' : '')
         + '</div>';
     }).join('');
@@ -5245,10 +5251,20 @@ dialog.ask div{display:flex;gap:12px}dialog.ask button{flex:1;width:auto;height:
     if(e && e.target !== e.currentTarget) return;
     document.getElementById('switch-account-overlay').classList.remove('open');
   }
-  function switchToAccount(key){
+  async function switchToAccount(key){
     if(key === profile.accountKey){ closeSwitchAccount(); return; }
     const saved = loadAccount(key);
     if(!saved){ closeSwitchAccount(); return; }
+    // Live site: another account means another Google sign-in. Swapping only the
+    // saved profile would leave the server session on the previous account.
+    if(BACKEND_ENABLED){
+      const { data } = await sb.auth.getSession();
+      if(!data.session || data.session.user.id !== saved.supabaseUserId){
+        closeSwitchAccount();
+        handleGoogleSignInClick(saved.email);
+        return;
+      }
+    }
     profile = normalizeProfile(saved);
     profile.accountKey = key;
     setActiveAccountKey(key);
@@ -9110,23 +9126,22 @@ dialog.chatx .sheet-x:focus:not(:focus-visible){outline:none}
 #intro p{color:var(--text-dim);font-size:clamp(15px,2vw,20px);line-height:1.55;margin:16px auto;max-width:34ch}
 .in-nav{position:sticky;top:0;z-index:3;display:flex;justify-content:space-between;align-items:center;padding:calc(10px + env(safe-area-inset-top)) 20px 10px;background:color-mix(in srgb,var(--bg,#14110f) 75%,transparent);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px)}
 .in-go{font:inherit;font-weight:700;font-size:16px;background:var(--amber);color:#161310;border:0;border-radius:99px;padding:15px 32px;cursor:pointer}.in-small{font-size:13px;padding:8px 18px}
-.in-hero{min-height:88vh;display:flex;flex-direction:column;justify-content:center;align-items:center;padding:24px}.in-hero small{margin-top:28px;color:var(--text-faint)}
+.in-hero{min-height:88vh;min-height:88svh;display:flex;flex-direction:column;justify-content:center;align-items:center;padding:24px}.in-hero small{margin-top:28px;color:var(--text-faint)}
 .in-eq{display:flex;align-items:center;gap:clamp(5px,1vw,10px);height:120px;margin-bottom:28px}
 .in-eq i{width:clamp(6px,1.2vw,12px);height:calc(var(--h)*100%);border-radius:9px;background:var(--amber);animation:in-eq 1.4s calc(var(--i)*-.17s) ease-in-out infinite alternate}
 @keyframes in-eq{to{transform:scaleY(.35)}}
 .in-story{display:grid;grid-template-columns:1fr 1fr;max-width:1000px;margin:auto;padding:0 20px;text-align:left}
-.in-stage{position:sticky;top:0;height:100vh;display:grid;place-items:center}
+.in-stage{position:sticky;top:0;height:100vh;height:100svh;display:grid;place-items:center}
 .in-screen{position:relative;width:min(100%,340px);aspect-ratio:4/5;border-radius:36px;border:1px solid var(--border);background:radial-gradient(circle at 50% 0,color-mix(in srgb,var(--amber) 28%,transparent),transparent 65%),var(--surface-2)}
 .in-shot{position:absolute;inset:0;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:10px;padding:20px;text-align:center;opacity:0;transform:translateY(30px) scale(.94);transition:.6s cubic-bezier(.2,.7,.2,1)}
 .in-shot.on{opacity:1;transform:none}.in-shot strong{font:700 clamp(24px,4vw,40px) 'Space Grotesk',sans-serif}.in-shot span{color:var(--text-dim)}
 .in-screen small{position:absolute;bottom:16px;width:100%;text-align:center;color:var(--text-faint)}
-.in-steps article{min-height:80vh;display:flex;flex-direction:column;justify-content:center;padding-left:40px}#intro .in-steps p{margin-left:0}
+.in-steps article{min-height:80vh;min-height:80svh;display:flex;flex-direction:column;justify-content:center;padding-left:40px}#intro .in-steps p{margin-left:0}
 .in-block{max-width:1000px;margin:auto;padding:100px 20px}
 .in-grid{display:grid;padding-top:1px;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px;margin-top:40px;text-align:left}
 .in-card{padding:28px;border-radius:24px;background:var(--surface-2);border:1px solid var(--border)}.in-card h3{margin:0;font-size:19px}#intro .in-card p{font-size:14.5px;margin:10px 0 0}
 .in-end{padding:120px 20px calc(100px + env(safe-area-inset-bottom))}
 .js-rv .rv{opacity:0;transform:translateY(40px);transition:opacity .7s var(--d,0ms),transform .7s var(--d,0ms) cubic-bezier(.2,.7,.2,1)}.js-rv .rv.in{opacity:1;transform:none}
-@media(max-width:700px){.in-story{grid-template-columns:1fr}.in-stage{height:46vh;top:56px;z-index:1;background:var(--bg,#14110f)}.in-screen{width:100%;aspect-ratio:auto;height:92%;border-radius:24px}.in-steps article{min-height:54vh;padding:0;text-align:center}#intro .in-steps p{margin:14px auto}}
 @media(prefers-reduced-motion:reduce){#intro{scroll-behavior:auto}#intro *{animation:none!important;transition:none!important}.js-rv .rv{opacity:1;transform:none}}
 </style>
 <script>
@@ -9137,12 +9152,14 @@ dialog.chatx .sheet-x:focus:not(:focus-visible){outline:none}
   try { if(Object.keys(localStorage).some(k => /^sb-.+-auth-token$/.test(k))) intro.hidden = true; } catch(e){}
   intro.querySelectorAll('.in-go').forEach(b => b.onclick = () => { history.pushState({ joined:true }, ''); intro.hidden = true; });
   addEventListener('popstate', e => { if(!(e.state && e.state.joined)) intro.hidden = false; });
+  // Menu links scroll the page without adding history entries.
+  intro.querySelectorAll('.in-links a').forEach(a => a.onclick = e => { e.preventDefault(); intro.querySelector(a.getAttribute('href')).scrollIntoView(); });
   if(!('IntersectionObserver' in window)) return;
   intro.classList.add('js-rv');
   const reveal = new IntersectionObserver(list => list.forEach(x => { if(x.isIntersecting){ x.target.classList.add('in'); reveal.unobserve(x.target); } }), { root:intro, threshold:.15 });
   intro.querySelectorAll('.rv').forEach(el => reveal.observe(el));
   const steps = [...intro.querySelectorAll('.in-steps article')], shots = intro.querySelectorAll('.in-shot');
-  const step = new IntersectionObserver(list => list.forEach(x => { if(x.isIntersecting) shots.forEach((s, i) => s.classList.toggle('on', i === steps.indexOf(x.target))); }), { root:intro, rootMargin: innerWidth > 700 ? '-50% 0px -49% 0px' : '-74% 0px -25% 0px' });
+  const step = new IntersectionObserver(list => list.forEach(x => { if(x.isIntersecting) shots.forEach((s, i) => s.classList.toggle('on', i === steps.indexOf(x.target))); }), { root:intro, rootMargin:'-50% 0px -49% 0px' });
   steps.forEach(el => step.observe(el));
 })();
 </script>
@@ -9161,7 +9178,18 @@ dialog.chatx .sheet-x:focus:not(:focus-visible){outline:none}
 #intro{background:radial-gradient(900px 500px at 50% -80px,color-mix(in srgb,var(--amber) 16%,transparent),transparent 70%),var(--bg,#14110f)}
 .in-logo{display:flex;align-items:center;gap:8px;font-family:'Space Grotesk',sans-serif}
 .in-links{display:flex;gap:28px}.in-links a{color:var(--text-dim);text-decoration:none;font-size:13px}.in-links a:hover{color:var(--amber)}
-@media(max-width:760px){.in-links{display:none}}
+@media(max-width:760px){
+.in-nav{flex-wrap:wrap;row-gap:8px}.in-links{order:3;width:100%;justify-content:space-between;gap:8px}.in-links a{font-size:12.5px;white-space:nowrap;padding:4px 0}
+#intro section[id]{scroll-margin-top:96px}
+.in-story{gap:14px;padding:0 14px}.in-screen{border-radius:24px}.in-shot{padding:10px}.in-shot strong{font-size:clamp(18px,5.2vw,22px);white-space:nowrap}.in-shot span{font-size:12px}.in-screen small{font-size:11px;bottom:10px}
+.in-steps article{min-height:64vh;min-height:64svh;padding-left:0}.in-steps article:last-child{min-height:100vh;min-height:100svh}#intro .in-steps h2{font-size:21px}#intro .in-steps p{font-size:13.5px;margin-top:10px}
+#intro .in-block{padding:64px 14px}#intro h2{text-wrap:balance}#intro p{text-wrap:pretty}
+#intro .in-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:28px}
+.in-card{padding:16px;border-radius:18px}.in-card h3{font-size:15px}#intro .in-card p{font-size:12.5px;margin-top:8px}
+.in-card:last-child:nth-child(odd){grid-column:1/-1}
+}
+/* iPhone Safari zooms into any field smaller than 16px */
+@media(pointer:coarse){input,select,textarea{font-size:16px!important}}
 .in-go{box-shadow:0 10px 40px -10px var(--amber);transition:transform .2s}.in-go:hover{transform:translateY(-2px)}
 .in-hero>*{translate:0 calc(var(--sc,0) * -40px);opacity:calc(1 - var(--sc,0))}
 .in-gear{overflow:hidden;border-block:1px solid var(--border);padding:18px 0;mask-image:linear-gradient(90deg,transparent,#000 15%,#000 85%,transparent)}
