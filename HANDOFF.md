@@ -269,3 +269,20 @@ Opening hours per weekday, staff accounts with limited access (design the permis
 ## 31 December 2026: Refunds tab
 - `phase53` applied: refund cases (studio cancel with reason, proof upload, customer confirm or dispute with statement, founder decision, studios overdue by 48h cannot take bookings). PDF allowed in `report-proof`.
 - Database flow tested rolled back; tab tested with stub data. File upload, proof viewing and signed-in use not tested.
+
+## 31 December 2026: refund fixes and statement privacy
+- `phase54_proof_privacy.sql` and `phase55_refund_fixes.sql` are applied. Do not rerun. (phase53 SQL exists only in the Supabase migration list.)
+- Fixed: a studio could open the customer's bank statement. There were 0 advances and 0 proof files when it was closed.
+- Statement optional. New outcomes: Inconclusive, No refund due. Turned-away cases (Home > Advances and refunds). PDF uploads now allowed by the bucket.
+- Block on new bookings: no proof 48h after the case opened; proof sent late; a dispute with a statement; or founder says the studio must pay. Lifted only by customer confirm or founder decision.
+- Deletion: founder presses a button in Refunds for files settled more than 90 days ago (unused uploads after 7 days). No automatic job.
+- Tested: database rules as founder, studio and customer in a rolled-back transaction. Screens with a fake backend at 390 and 1366 px. NOT tested: real file upload, opening or deleting a file, signed-in live use.
+- Open: advances stay off until the signed-in test passes and a lawyer has reviewed. A turned-away session still counts for commission until handled by hand.
+
+## 31 December 2026: case hardening (replaces parts of the entry above)
+- `phase56_case_hardening.sql` is applied. `phase53_refund_cases.sql` now holds the real SQL.
+- Inconclusive keeps the case open and the block as it was. Either side can add up to 5 pieces of evidence, private to that side and the founder.
+- Closed: an unconfirmed customer payment claim could block a studio; replaced files could be deleted during an open case; a receipt could be reused across cases; unlimited uploads (now 10 a day); profile email could differ from the sign-in email.
+- Deletions are recorded. Signed-in users can no longer read `booking_advances` directly; TRUNCATE revoked.
+- The Analog Attic UPI ID was removed. No studio has UPI, so advances are off.
+- Still open: a studio can keep trading by uploading a junk receipt on time until the founder decides; a studio that never presses received is not blocked automatically; storage reads do not check the one-login rule; anon can run some older functions (Supabase advisor); not tested signed in.

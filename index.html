@@ -5690,6 +5690,7 @@ dialog.ask div{display:flex;gap:12px}dialog.ask button{flex:1;width:auto;height:
     openSettingsSubpage('Privacy', '<div style="color:var(--text-dim); font-size:13px; line-height:1.7;">'
       + '<b>What we store</b><br>Your name, email, username and genres, plus your bookings, favourites, reviews and notifications. Pages you visit in the app are logged for usage statistics. Some of this is also kept in your browser.'
       + '<br><br><b>Who can see it</b><br>A studio owner sees your name and booking details for their studio. The Sound Board founder can see accounts and bookings. Reviews are public and show your username. A studio you book with also sees whether you are verified and how many sessions you have attended or cancelled. Messages about a booking can be read by you, the studio, its staff and the Sound Board founder.'
+      + '<br><br><b>Payment proof and statements</b><br>A studio’s refund receipt can be seen by that studio, the customer and the Sound Board founder. A customer’s bank statement is optional and can be seen only by that customer and the founder. Anything either side adds later is seen only by that side and the founder. These files are kept while a case is open and can be deleted 90 days after it is settled.'
       + '<br><br><b>Services we use</b><br>Supabase (database and sign-in), Vercel (hosting) and Google (sign-in and maps).'
       + '<br><br><b>Your choices</b><br>You can remove favourites and cancel bookings in the app, subject to the 24-hour rule. To have your account and data deleted, contact the Sound Board team.'
       + '</div>');
@@ -8424,7 +8425,7 @@ async function showRefunds(){
   if(error) return;
   const extra = (late.data || []).map(r => '<div class="refund"><b>' + esc(clean(r.studio)) + ' · ₹' + Number(r.amount) + '</b><small>' + esc(r.booking_date + ' at ' + r.time_slot) + '</small><p>Cancelled. If you paid the advance, enter its UPI reference number so the studio has to return it.</p><input class="auth-input rf-utr" inputmode="numeric" maxlength="12" placeholder="Your payment reference (12 digits)" aria-label="Payment reference"><button class="reset-btn" data-act="late" data-id="' + esc(r.booking_id) + '">I paid an advance</button></div>').join('');
   const box = slotBox('home-refunds', 'screen-home');
-  const turned = (missed.data || []).map(r => '<div class="refund"><b>' + esc(clean(r.studio)) + '</b><small>' + esc(r.booking_date + ' at ' + r.time_slot) + '</small><p>The studio did not check you in. If you were turned away, report it.</p><button class="reset-btn" data-report="' + esc(r.booking_id) + '">Report a problem</button></div>').join('');
+  const turned = (missed.data || []).map(r => '<div class="refund"><b>' + esc(clean(r.studio)) + '</b><small>' + esc(r.booking_date + ' at ' + r.time_slot) + '</small><p>The studio did not check you in. If you were turned away, report it.</p><button class="reset-btn" data-report="' + esc(r.booking_id) + '">Report a problem</button><textarea class="auth-input ta-note" rows="2" maxlength="500" placeholder="Paid an advance? Say what happened" aria-label="What happened"></textarea><button class="reset-btn" data-turned="' + esc(r.booking_id) + '">Ask for my advance back</button></div>').join('');
   box.innerHTML = data.length || extra || turned ? '<div class="refunds"><h3>Advances and refunds</h3>' + data.map(r => {
     const btn = (label, act) => '<button class="reset-btn" data-act="' + act + '" data-id="' + esc(r.booking_id) + '">' + label + '</button>';
     let text, actions = '';
@@ -8441,6 +8442,15 @@ async function showRefunds(){
     return '<div class="refund"><b>' + esc(clean(r.studio)) + ' · ₹' + Number(r.amount) + '</b><small>' + esc(r.booking_date + ' at ' + r.time_slot) + '</small><p>' + esc(text) + '</p>' + actions + '</div>';
   }).join('') + extra + turned + '</div>' : '';
   box.querySelectorAll('[data-report]').forEach(b => b.onclick = () => openReport(b.dataset.report));
+  box.querySelectorAll('[data-turned]').forEach(b => b.onclick = async () => {
+    const note = b.parentNode.querySelector('.ta-note').value.trim();
+    if(note.length < 10){ showToast('Describe what happened in at least 10 characters.', 'error'); return; }
+    if(!await askYesNo('Open a refund case?', 'The studio will see what you wrote. A false claim leads to a ban.')) return;
+    b.disabled = true;
+    const res = await sb.rpc('case_turned_away', { p_booking:b.dataset.turned, p_note:note });
+    if(res.error || res.data){ b.disabled = false; showToast(res.data || 'Could not save it. Try again.', 'error'); return; }
+    showToast('Case opened. See Refunds.');
+  });
   box.querySelectorAll('[data-act]').forEach(b => b.onclick = async () => {
     const act = b.dataset.act, id = b.dataset.id;
     const needsRef = act === 'refund' || act === 'late';
@@ -9304,10 +9314,19 @@ async function load(){
  const {data,error}=await sb.rpc('refund_cases');
  if(error){list.textContent='Could not load your cases. Try again.';return}
  all=data;draw();
+ screen.querySelector('.rc-purge')?.remove();screen.querySelector('.rc-deleted')?.remove();
+ sb.rpc('deletion_log').then(r=>{if(!r.data?.length)return;screen.querySelector('.rc-deleted')?.remove();const x=document.createElement('details');x.className='rc-card rc-deleted';x.innerHTML='<summary>Deleted evidence files</summary><ul class="rc-log">'+r.data.map(v=>'<li><span>'+esc(v.path.split('/').pop())+'</span><small>'+esc(day(v.at))+'</small></li>').join('')+'</ul>';list.after(x)});
+ const old=await sb.rpc('expired_evidence');
+ if(old.error||!old.data?.length)return;
+ const box=document.createElement('div');box.className='rc-card rc-purge';box.textContent=old.data.length+' old evidence file(s) are past the retention period.';list.before(box);
+ btn(box,'Delete them permanently','reset-btn',async b=>{if(!await askYesNo('Delete old evidence?','This cannot be undone.'))return;b.disabled=true;const r=await sb.storage.from('report-proof').remove(old.data);if(r.error||r.data.length!==old.data.length){showToast('Some files were not deleted.','error')}else showToast('Deleted.');load()});
 }
 function next(c){
  if(c.state==='closed')return 'This case is closed.';
  if(c.state==='active')return 'The advance is recorded. No action is needed unless the session is cancelled.';
+ if(c.decision==='inconclusive')return 'Sound Board needs more evidence. The case stays open. Read the decision notes and add what you can.';
+ if(c.state==='due'&&!c.ever_received&&!c.reason)return 'The customer says they paid an advance. Refund it and submit proof, or say it never arrived. Sound Board reviews unanswered claims.';
+ if(c.turned_away&&!c.decision)return 'The customer says they were turned away. Sound Board will decide after hearing both sides.';
  if(c.state==='due')return 'The studio must refund ₹'+c.amount+' and submit proof within 48 hours.';
  if(c.state==='proof')return 'The customer has 72 hours to check their bank account and respond.';
  if(c.state==='disputed')return 'Sound Board is comparing the studio’s proof with the customer’s statement.';
@@ -9327,30 +9346,44 @@ function draw(){
 function detail(el,c){
  const d=document.createElement('div');d.className='rc-body';el.append(d);
  const step=c.state==='closed'?4:c.state==='disputed'||c.state==='review'?3:c.refund_utr?2:c.state==='due'?1:0;
- d.innerHTML='<ol class="rc-steps">'+['Advance','Refund due','Proof sent','Review','Closed'].map((s,i)=>'<li class="'+(i<=step?'done':'')+'">'+s+'</li>').join('')+'</ol><p class="rc-next">'+esc(next(c))+'</p><dl>'+[['Advance reference',c.utr],['Refund reference',c.refund_utr],['Refund paid on',c.paid_on],['Studio’s reason',c.reason],['Customer’s note',c.dispute_note],['Sound Board’s decision',c.decision&&({refunded:'Refund confirmed',not_refunded:'Refund not proven. The studio must pay.',no_payment:'No advance payment found'})[c.decision]],['Decision notes',c.decided_note]].filter(r=>r[1]).map(r=>'<dt>'+r[0]+'</dt><dd>'+esc(r[1])+'</dd>').join('')+'</dl>';
- [['Studio’s payment proof',c.proof_path],['Customer’s bank statement',c.dispute_path]].forEach(([t,p])=>{if(!p)return;btn(d,'View '+t.toLowerCase(),'reset-btn',async()=>{const w=window.open('','_blank');const {data}=await sb.storage.from('report-proof').createSignedUrl(p,300);if(data&&w)w.location=data.signedUrl;else{w&&w.close();showToast('Could not open the file.','error')}})});
+ d.innerHTML='<ol class="rc-steps">'+['Advance','Refund due','Proof sent','Review','Closed'].map((s,i)=>'<li class="'+(i<=step?'done':'')+'">'+s+'</li>').join('')+'</ol><p class="rc-next">'+esc(next(c))+'</p><dl>'+[['Advance reference',c.utr],['Refund reference',c.refund_utr],['Refund paid on',c.paid_on],['Studio’s reason',c.reason],['Customer’s note',c.dispute_note],['Customer says',c.turned_away_note],['Studio says',c.studio_note],['Sound Board’s decision',c.decision&&({refunded:'Refund confirmed',not_refunded:'The studio must refund the advance.',no_payment:'No advance payment found',inconclusive:'Inconclusive so far. More evidence is needed.',no_refund_due:'No refund is due.'})[c.decision]],['Decision notes',c.decided_note]].filter(r=>r[1]).map(r=>'<dt>'+r[0]+'</dt><dd>'+esc(r[1])+'</dd>').join('')+'</dl>';
+ [['Studio’s payment proof',c.proof_path],['Customer’s bank statement',c.dispute_path]].forEach(([t,p])=>{if(!p)return;btn(d,'View '+t.toLowerCase(),'reset-btn',()=>openFile(p))});
+ if(c.is_studio&&c.blocking)d.insertAdjacentHTML('beforeend','<p class="rc-next">New bookings for your studio are paused until this case is confirmed by the customer or decided by Sound Board.</p>');
  if(c.is_studio||c.is_admin){
+  if(c.is_studio&&c.turned_away&&(!c.decision||c.decision==='inconclusive')&&!c.studio_note){const n=field(d,'Your side of what happened','textarea');btn(d,'Send reply','apply-btn',()=>run('case_reply',{p_booking:c.id,p_note:n.value},'You can reply once.'))}
   if(c.state==='active'&&['pending','confirmed'].includes(c.booking_status)){const r=field(d,'Why can you not host this session?','textarea');btn(d,'Cancel session and open refund case','apply-btn',()=>run('case_open',{p_booking:c.id,p_reason:r.value},'This cancels the session and you must refund ₹'+c.amount+'.'))}
-  if(c.state==='due'){
+  if(c.state==='due'||(c.decision==='inconclusive'&&!c.refund_utr&&['cancelled','declined'].includes(c.booking_status))){
    d.insertAdjacentHTML('beforeend','<h4>Submit refund proof</h4>');
-   const u=field(d,'UPI reference (12 digits)'),w=field(d,'Date paid','input','date'),f=field(d,'Screenshot or bank statement (image or PDF, up to 5 MB). Hide unrelated entries.','input','file');
+   const u=field(d,'UPI reference (12 digits)'),w=field(d,'Date paid','input','date'),f=field(d,'Payment receipt for this refund (image or PDF, up to 5 MB). The customer will see it, so do not send a full statement.','input','file');
    btn(d,'Submit proof','apply-btn',async b=>{const p=await upload(f,b);if(p)run('case_refund',{p_booking:c.id,p_utr:u.value.trim(),p_paid_on:w.value||null,p_proof:p},'Submit only after the money has been sent. False proof leads to a ban.')});
    if(!c.ever_received)btn(d,'The advance never arrived','reset-btn',()=>run('studio_refund',{p_booking:c.id,p_utr:null},'Sound Board will ask both sides for proof.'));
   }
  }
- if(c.is_customer&&c.refund_utr&&['proof','review'].includes(c.state)){
+ if(c.is_customer&&c.refund_utr&&c.refund_ok===false&&c.state!=='closed')btn(d,'The money has arrived: close the case','apply-btn',()=>run('answer_refund',{p_booking:c.id,p_got:true},'This closes the case.'));
+ if(c.is_customer&&c.refund_utr&&c.refund_ok!==false&&['proof','review'].includes(c.state)){
   d.insertAdjacentHTML('beforeend','<h4>Did the money reach your bank account?</h4>');
   btn(d,'Confirm refund received','apply-btn',()=>run('answer_refund',{p_booking:c.id,p_got:true},'This closes the case.'));
-  const n=field(d,'If not received, describe what you checked','textarea'),f=field(d,'Your bank statement for that date (hide unrelated entries and balance)','input','file');
-  btn(d,'Dispute: refund not received','reset-btn',async b=>{const p=await upload(f,b);if(p)run('case_dispute',{p_booking:c.id,p_note:n.value,p_proof:p},'A false dispute leads to a ban.')});
+  const n=field(d,'If not received, describe what you checked','textarea'),f=field(d,'Optional: bank statement for that date. Only you and Sound Board can see it. Hide unrelated entries and your balance.','input','file');
+  btn(d,'Dispute: refund not received','reset-btn',async b=>{let p=null;if(f.files[0]){p=await upload(f,b);if(!p)return}else if(n.value.trim().length<10){showToast('Describe what you checked first.','error');return}run('case_dispute',{p_booking:c.id,p_note:n.value,p_proof:p},'A false dispute leads to a ban.')});
+ }
+ if(['due','proof','disputed','review'].includes(c.state)){
+  const files=c.files||[];
+  if(files.length)d.insertAdjacentHTML('beforeend','<h4>Added evidence</h4>');
+  files.forEach(x=>{const who=x.side==='studio'?'Studio':'Customer';d.insertAdjacentHTML('beforeend','<p>'+who+': '+esc(x.note||'File attached')+'</p>');if(x.path)btn(d,'View '+who.toLowerCase()+' file','reset-btn',()=>openFile(x.path))});
+  if(c.is_customer||c.is_studio){
+   d.insertAdjacentHTML('beforeend','<h4>Add evidence</h4>');
+   const n=field(d,'Explain (only you and Sound Board see this)','textarea'),f=field(d,c.is_customer?'Optional file, such as a statement with other entries hidden':'Optional file','input','file');
+   btn(d,'Add to case','reset-btn',async b=>{let p=null;if(f.files[0]){p=await upload(f,b);if(!p)return}else if(n.value.trim().length<10){showToast('Attach a file or write a little more.','error');return}run('case_add_evidence',{p_booking:c.id,p_note:n.value,p_proof:p},'You cannot remove it afterwards.')});
+  }
  }
  if(c.is_admin&&['disputed','review','proof','due'].includes(c.state)){
   d.insertAdjacentHTML('beforeend','<h4>Your decision</h4>');
   const n=field(d,'What did you check?','textarea');
-  [['refunded','Refund confirmed: close'],['not_refunded','Refund not proven: studio must pay'],['no_payment','No advance was paid: close']].forEach(([k,t])=>btn(d,t,'reset-btn',()=>run('case_decide',{p_booking:c.id,p_outcome:k,p_note:n.value},t+'?')));
+  (c.turned_away?[['not_refunded','Studio must refund'],['no_refund_due','No refund due: close'],['no_payment','No advance was paid: close'],['inconclusive','Inconclusive: ask for more evidence']]:[['refunded','Refund confirmed: close'],['not_refunded','Refund not proven: studio must pay'],['no_payment','No advance was paid: close'],['inconclusive','Inconclusive: ask for more evidence']]).filter(([k])=>!(k==='inconclusive'&&c.decision==='not_refunded')).forEach(([k,t])=>btn(d,t,'reset-btn',()=>run('case_decide',{p_booking:c.id,p_outcome:k,p_note:n.value},t+'?')));
  }
  d.insertAdjacentHTML('beforeend','<h4>History</h4><ul class="rc-log">'+(c.history||[]).filter(h=>h.what).map(h=>'<li><span>'+esc(h.what)+'</span><small>'+esc(day(h.at))+'</small></li>').join('')+'</ul>');
 }
+async function openFile(p){const w=window.open('','_blank');const {data}=await sb.storage.from('report-proof').createSignedUrl(p,300);if(data&&w)w.location=data.signedUrl;else{w&&w.close();showToast('Could not open the file. It may have been deleted.','error')}}
 function field(d,label,tag='input',type){const l=document.createElement('label');l.textContent=label;const i=document.createElement(tag);i.className='auth-input';if(type)i.type=type;if(type==='file')i.accept='image/png,image/jpeg,image/webp,application/pdf';l.append(i);d.append(l);return i}
 function btn(d,t,cls,fn){const b=document.createElement('button');b.className=cls;b.textContent=t;b.onclick=()=>fn(b);d.append(b)}
 async function upload(input,b){
