@@ -328,3 +328,8 @@ Opening hours per weekday, staff accounts with limited access (design the permis
 - Featured Studios is now a looping card row (3 / 2 / 1 per view) with arrows, mouse drag, pause on hover, and catch-up after a hidden tab. Photo viewer: mouse swipe no longer closes it.
 - Test data: 18 rows in `studio_photos` (`picsum.photos/seed/sbtest-…`). Remove before launch: `delete from studio_photos where url like 'https://picsum.photos/seed/sbtest-%';`
 - Checked in headless Chromium, demo mode, 393 and 1440 px. Not tested signed in or on real devices.
+
+## 31 December 2026: photo speed, dots, touch, quick audit
+- Viewer preloads photos and shows a spinner; uploads are shrunk to 1600px; banner does not re-centre under a finger; banner arrows hidden on touch; dot styles reset (underline cause not confirmed).
+- Static check only (no browser run). Not tested on iPhone or iPad.
+- For the full security pass: `studio_reviews_v2` gives anonymous callers reviewer IDs.

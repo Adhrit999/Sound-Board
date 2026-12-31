@@ -11,6 +11,8 @@
 <style>@media (min-width:1024px){#studio-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(340px,1fr));gap:14px}}
 .finder{display:flex;gap:8px;flex-wrap:wrap;margin:0 20px 12px}.finder>*{flex:1;min-width:110px;width:auto;margin:0}</style>
 <link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://picsum.photos">
+<link rel="preconnect" href="https://fastly.picsum.photos">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600&display=swap" rel="stylesheet">
 <script src="https://accounts.google.com/gsi/client" async defer></script>
@@ -4381,7 +4383,7 @@ setTimeout(bootFinish, 6000);
     document.getElementById('detail-equip').innerHTML = [...d.equip, ...(d.gear || [])].map(e => '<div class="equip-item"><div class="dot"></div>'+e+'</div>').join('');
     document.getElementById('detail-equip').insertAdjacentHTML('beforeend', (d.audio || []).map((u, n) => '<div style="grid-column:1/-1;">Room sample ' + (n + 1) + '<audio controls preload="none" src="' + esc(u) + '" style="display:block; width:100%; margin-top:6px;"></audio></div>').join(''));
     document.getElementById('detail-amenities').innerHTML = (d.amenities || []).map(a => '<div class="equip-item"><div class="dot"></div>'+a+'</div>').join('') || '<div class="equip-item" style="color:var(--text-faint);">No amenities listed</div>';
-    studioPhotos(d).then(list => { if(d.id === currentDetailId) photoLabel(list.length); });
+    studioPhotos(d).then(list => { if(d.id === currentDetailId){ photoLabel(list.length); list.slice(0, 6).forEach(preloadPhoto); } });
 
     document.getElementById('detail-address').textContent = d.address || '—';
     document.getElementById('detail-hours').textContent = d.hours || '—';
@@ -4443,6 +4445,12 @@ setTimeout(bootFinish, 6000);
   let galleryTouchStartX = null;
 
   const photoUrl = u => /^https:\/\/[^\s"'()<>\\]+$/.test(u || '') ? u : '';
+  const photoCache = new Map();
+  function preloadPhoto(u){
+    let im = photoCache.get(u);
+    if(!im){ im = new Image(); if(u) im.src = u; photoCache.set(u, im); }
+    return im;
+  }
   async function studioPhotos(d){
     let extra = [];
     if(BACKEND_ENABLED){
@@ -4464,7 +4472,9 @@ setTimeout(bootFinish, 6000);
   }
 
   function galleryRender(){
-    document.getElementById('gallery-swatch').style.background = 'url("' + galleryPhotos[galleryIndex] + '") center/contain no-repeat';
+    const url = galleryPhotos[galleryIndex], box = document.getElementById('gallery-swatch'), im = preloadPhoto(url);
+    const show = () => { if(url !== galleryPhotos[galleryIndex]) return; box.style.background = 'url("' + url + '") center/contain no-repeat'; box.classList.remove('loading'); };
+    if(im.complete) show(); else { box.classList.add('loading'); im.addEventListener('load', show); im.addEventListener('error', show); }
     document.getElementById('gallery-counter').textContent = (galleryIndex + 1) + ' / ' + galleryPhotos.length;
     document.getElementById('gallery-dots').innerHTML = galleryPhotos.map((_, i) =>
       '<span class="' + (i === galleryIndex ? 'on' : '') + '"></span>'
@@ -7146,6 +7156,16 @@ setTimeout(bootFinish, 6000);
     uploadStudioPhoto(file);
   }
 
+  // Phone photos are often several MB: scale to 1600px before upload so they load fast.
+  async function shrinkPhoto(file){
+    try{
+      const bmp = await createImageBitmap(file), k = Math.min(1, 1600 / Math.max(bmp.width, bmp.height));
+      const c = document.createElement('canvas'); c.width = Math.round(bmp.width * k); c.height = Math.round(bmp.height * k);
+      c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height);
+      const blob = await new Promise(r => c.toBlob(r, 'image/jpeg', .82));
+      return blob && blob.size < file.size ? new File([blob], 'photo.jpg', { type:'image/jpeg' }) : file;
+    }catch(e){ return file; }
+  }
   async function uploadStudioPhoto(file){
     const s = studios.find(x => x.id === profile.ownedStudioId);
     if(!s) return;
@@ -7154,8 +7174,9 @@ setTimeout(bootFinish, 6000);
       return;
     }
     try {
-      const path = s.id + '/' + Date.now() + '_' + file.name;
-      const { error: uploadErr } = await sb.storage.from('studio-photos').upload(path, file);
+      const photo = await shrinkPhoto(file);
+      const path = s.id + '/' + Date.now() + '_' + photo.name.replace(/[^\w.-]/g, '_');
+      const { error: uploadErr } = await sb.storage.from('studio-photos').upload(path, photo, { cacheControl:'31536000' });
       if(uploadErr) throw uploadErr;
       const { data: urlData } = sb.storage.from('studio-photos').getPublicUrl(path);
       await must(sb.from('studio_photos').insert({ studio_id: s.id, url: urlData.publicUrl }));
@@ -9618,24 +9639,27 @@ function askAttended(n){
 (function(){
   const track = document.getElementById('fc-track'), dots = document.getElementById('fc-dots');
   const arrows = [...track.parentNode.querySelectorAll('.fc-arrow')];
-  let drawn = '', n = 0, cur = 0, hold = 0, hover = false, settle, hiddenAt = 0, start = null, moved = 0;
+  let drawn = '', n = 0, cur = 0, hold = 0, hover = false, settle, hiddenAt = 0, start = null, moved = 0, touching = false;
   const step = () => track.children[0] ? track.children[0].offsetWidth + 16 : 0;
   const place = () => { if(step()) track.scrollTo({ left:(n + cur) * step(), behavior:'instant' }); };
   const mark = () => [...dots.children].forEach((d, i) => d.classList.toggle('on', i === cur));
   const move = by => { if(step()) track.scrollBy({ left:by * step(), behavior:'smooth' }); };
   // After any movement, jump back to the matching card in the middle copy (looks identical).
-  const recentre = () => { if(start || !step()) return; const i = Math.round(track.scrollLeft / step()); if(i < n || i >= 2 * n) place(); };
+  const recentre = () => { if(start || touching || !step()) return; const i = Math.round(track.scrollLeft / step()); if(i < n || i >= 2 * n) place(); };
   function draw(){
     const list = [...studios].sort((a, b) => (b.verified === true) - (a.verified === true) || b.rating - a.rating).slice(0, 5);
     const key = list.map(s => [s.id, s.name, s.cover, s.price, s.rating, s.verified].join()).join();
     if(key === drawn) return;
     drawn = key; n = list.length; cur = 0;
+    list.forEach(s => preloadPhoto(s.cover || s.img));
     const card = (s, copy) => '<button type="button" class="fc-slide"' + (copy === 1 ? '' : ' tabindex="-1" aria-hidden="true"') + ' onclick="openDetail(\'' + escJs(s.id) + '\')"><i style="' + esc('background:' + studioBgCss(s)) + '">' + (s.verified ? '<u>Verified</u>' : '') + '</i><em><b>' + esc(s.name) + '<span>★ ' + Number(s.rating).toFixed(1) + '</span></b><span>' + esc(s.loc) + '</span><span>₹' + Number(s.price) + '/hr</span></em></button>';
     track.innerHTML = [0, 1, 2].map(c => list.map(s => card(s, c)).join('')).join('');
     dots.innerHTML = list.map(s => '<button type="button" aria-label="Show ' + esc(s.name) + '"></button>').join('');
     [...dots.children].forEach((d, i) => d.onclick = () => { hold = Date.now() + 10000; move(i - cur); });
     place(); mark();
   }
+  track.addEventListener('touchstart', () => touching = true, { passive:true });
+  ['touchend','touchcancel'].forEach(t => track.addEventListener(t, () => { touching = false; clearTimeout(settle); settle = setTimeout(recentre, 300); }, { passive:true }));
   arrows.forEach((b, i) => b.onclick = () => { hold = Date.now() + 8000; move(i ? 1 : -1); });
   track.addEventListener('scroll', () => {
     if(!step()) return;
@@ -9707,6 +9731,12 @@ function askAttended(n){
 .fc-dots button{width:24px;height:24px;border:0;background:none;padding:0;cursor:pointer}
 .fc-dots button::before{content:'';display:block;width:8px;height:8px;margin:auto;border-radius:9px;background:var(--border)}
 .fc-dots button.on::before{width:20px;background:var(--amber)}
+.fc-dots button{appearance:none;-webkit-appearance:none;border:0!important;box-shadow:none!important;text-decoration:none!important;outline:0!important;user-select:none}
+.fc-dots button:focus-visible::before{outline:2px solid var(--amber);outline-offset:3px}
+@media(hover:none){.fc-arrow{display:none}}
+#gallery-swatch.loading{opacity:.35}
+.gallery-stage:has(.loading)::after{content:'';position:absolute;left:calc(50% - 18px);top:calc(50% - 18px);width:36px;height:36px;border-radius:50%;border:3px solid rgba(255,255,255,.25);border-top-color:#fff;animation:fcspin .8s linear infinite}
+@keyframes fcspin{to{transform:rotate(360deg)}}
 </style>
 <script>
 function leaveStudio(){
