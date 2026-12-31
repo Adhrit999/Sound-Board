@@ -304,3 +304,9 @@ Opening hours per weekday, staff accounts with limited access (design the permis
 
 ## 31 December 2026: wording and loading screen
 - Tab title is "Sound Board". "Contact & payment" replaces "Studio phone". New animated loading screen. Demo-mode check only.
+
+## 31 December 2026: live updates, phone, attendance prompt, UI
+- `phase60_live_phone_attend` applied live: `notifications.booking_id`, `studio_phone()`, more tables in realtime.
+- Open views refresh on database events and every 20 seconds (not while typing or with a popup open).
+- Founder sets the studio phone in the UPI card. Attendance popup, full loading bar, time-button and booking-review spacing fixed.
+- Checked in demo mode only. Signed-in live updates NOT tested.

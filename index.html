@@ -1410,18 +1410,23 @@ dialog.sheet p{margin:0 0 12px;line-height:1.55;overflow-wrap:anywhere}
 #boot .eq i:nth-child(2){animation-delay:.15s}#boot .eq i:nth-child(3){animation-delay:.3s}#boot .eq i:nth-child(4){animation-delay:.45s}#boot .eq i:nth-child(5){animation-delay:.6s}
 @keyframes eq{0%,100%{transform:scaleY(.3)}50%{transform:scaleY(1)}}
 #boot .bn{font:700 22px 'Space Grotesk',system-ui,sans-serif;letter-spacing:.04em}
-#boot .bar{width:140px;height:2px;border-radius:2px;background:linear-gradient(90deg,transparent,#F0A63C,transparent) #2c2720;background-size:60% 100%;background-repeat:no-repeat;animation:slide 1.2s linear infinite}
+#boot .bar{width:140px;height:3px;border-radius:3px;background:#2c2720;overflow:hidden}#boot .bar i{display:block;height:100%;width:100%;background:#F0A63C;transform-origin:left;animation:boot-fill 3s cubic-bezier(.1,.7,.2,1) both;transition:transform .25s}
+@keyframes boot-fill{from{transform:scaleX(0)}to{transform:scaleX(.92)}}
 @keyframes slide{from{background-position:-150% 0}to{background-position:250% 0}}
 </style>
 </head>
 <body>
-<div id="boot" role="status" aria-label="Loading Sound Board"><div class="eq"><i></i><i></i><i></i><i></i><i></i></div><div class="bn">Sound Board</div><div class="bar"></div></div>
+<div id="boot" role="status" aria-label="Loading Sound Board"><div class="eq"><i></i><i></i><i></i><i></i><i></i></div><div class="bn">Sound Board</div><div class="bar"><i></i></div></div>
 <script>
+function bootFinish(){
+  const bar = document.querySelector('#boot .bar i');
+  if(bar){ bar.style.transform = getComputedStyle(bar).transform; bar.style.animation = 'none'; bar.offsetWidth; bar.style.transform = 'scaleX(1)'; }
+  setTimeout(() => document.getElementById('boot')?.remove(), 400);
+}
 window.bootDone = function(){
-  const go = () => setTimeout(() => document.getElementById('boot')?.remove(), 250);
-  document.readyState === 'loading' ? document.addEventListener('DOMContentLoaded', go) : go();
+  document.readyState === 'loading' ? document.addEventListener('DOMContentLoaded', bootFinish) : bootFinish();
 };
-setTimeout(() => document.getElementById('boot')?.remove(), 6000);
+setTimeout(bootFinish, 6000);
 </script>
 
 <a href="#main-content" class="skip-link">Skip to main content</a>
@@ -3021,7 +3026,9 @@ setTimeout(() => document.getElementById('boot')?.remove(), 6000);
           filter: 'user_id=eq.' + profile.supabaseUserId,
         }, (payload) => {
           updateNotifBadge(unreadNotificationCount + 1);
-          showToast(payload.new.title);
+          if(payload.new.title === 'Did you still attend?') askAttended(payload.new);
+          else showToast(payload.new.title, /cancel|declin|expired|not received|removed/i.test(payload.new.title) ? 'info' : '');
+          if(document.querySelector('#screen-notifications.active')){ const n = subpageStack.length; openNotificationCenter(); subpageStack.length = n; }
           refreshBookingsView();
         })
         .subscribe()
@@ -4994,7 +5001,7 @@ setTimeout(() => document.getElementById('boot')?.remove(), 6000);
     if(!window._toastHome) window._toastHome = t.parentNode;
     (Array.from(document.querySelectorAll('dialog[open]')).pop() || window._toastHome).append(t);
     document.getElementById('toast-text').textContent = msg;
-    document.getElementById('toast-icon').textContent = type === 'error' ? '⚠️' : '✓';
+    document.getElementById('toast-icon').textContent = type === 'error' ? '⚠️' : type === 'info' ? 'ℹ️' : '✓';
     t.classList.toggle('toast-error', type === 'error');
     t.classList.add('show');
     clearTimeout(window._toastTimer);
@@ -5857,7 +5864,7 @@ setTimeout(() => document.getElementById('boot')?.remove(), 6000);
     _founderActivityChannel = trackRealtimeChannel(
       sb.channel('founder-activity')
         .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'bookings' }, () => {
-          showToast('New booking activity — tap ⟳ Refresh to update.');
+          window.liveRefresh && liveRefresh();
         })
         .subscribe()
     );
@@ -7968,6 +7975,16 @@ function openClassic(founder){
   if(history.state && history.state.ws){ addEventListener('popstate', () => setTimeout(show, 0), { once:true }); closeConsole(); }
   else { closeConsole(); show(); }
 }
+wsEl('ws-main').addEventListener('input', () => ws.dirty = true);
+window.wsLive = async function(){
+  if(!wsEl('console-root').classList.contains('open')) return;
+  if(ws.detail){
+    const id = ws.detail, before = JSON.stringify(ws.rows.find(r => r.id === id));
+    await loadRows();
+    const now = ws.rows.find(r => r.id === id);
+    if(ws.detail === id && now && JSON.stringify(now) !== before) openBooking(id);
+  } else await consoleShow(ws.section, true);
+};
 async function loadRows(){
   const { data, error } = await sb.rpc('dashboard_bookings', { p_studio_id: ws.founder ? null : ws.staff ? ws.studio : profile.ownedStudioId });
   if(error) throw error;
@@ -7976,19 +7993,20 @@ async function loadRows(){
 function bookingTable(list, empty){
   return wsTable(['Date','Time','Customer','Studio'].concat(ws.staff ? [] : ['Price'], ['Status','']), list.map(r => [esc(r.booking_date), esc(r.time_slot), esc(r.customer), esc(r.studio)].concat(ws.staff ? [] : [rupees(r.price)], esc(r.status) + (ws.staff ? '' : ' · ' + esc(r.payment_status)), wsBtn('View', "openBooking('" + escJs(r.id) + "')"))), empty);
 }
-async function consoleShow(section){
+async function consoleShow(section, quiet){
   const turn = ws.turn = (ws.turn || 0) + 1; // only the newest request may draw
-  wsEl('ws-main').scrollTop = 0;
+  if(!quiet){ wsEl('ws-main').scrollTop = 0; ws.dirty = false; }
+  ws.detail = null;
   ws.section = section;
   wsEl('console-root').dataset.section = section;
   document.querySelectorAll('#ws-side button').forEach(b => b.classList.toggle('on', b.dataset.s === section));
   const box = wsEl('ws-main'), title = '<h2>' + section + '</h2>';
-  box.innerHTML = title + '<p class="empty-note">Loading…</p>';
+  if(!quiet) box.innerHTML = title + '<p class="empty-note">Loading…</p>';
   try{
     if(['Today','Bookings','Calendar','Customers','Reports'].includes(section)) await loadRows();
     const html = await (section === 'Commission' ? commissionView() : wsViews[section]());
-    if(ws.turn === turn){ box.innerHTML = title + html; wsCards(box); if(section === 'Bookings') filterBookings(); if(section === 'Today') securityTip(box); }
-  }catch(err){ if(ws.turn === turn) box.innerHTML = title + '<p class="empty-note">Could not load this. ' + esc(err.message || '') + '</p>' + wsBtn('Try again', "consoleShow('" + section + "')"); }
+    if(ws.turn === turn && !(quiet && (ws.dirty || html === ws.last))){ const q = quiet && wsEl('ws-q') ? wsEl('ws-q').value : '', top = box.scrollTop; ws.last = html; box.innerHTML = title + html; wsCards(box); if(section === 'Bookings'){ if(q) wsEl('ws-q').value = q; filterBookings(); } if(section === 'Today') securityTip(box); box.scrollTop = top; }
+  }catch(err){ if(ws.turn === turn && !quiet) box.innerHTML = title + '<p class="empty-note">Could not load this. ' + esc(err.message || '') + '</p>' + wsBtn('Try again', "consoleShow('" + section + "')"); }
 }
 // A suggestion only. Nothing is blocked if it is ignored, and it can be hidden for good.
 function securityTip(box){
@@ -8082,7 +8100,7 @@ const wsViews = {
     const upi = ws.founder ? await must2(sb.from('studio_upi').select('upi_id, payee_name, policy, advance_percent').eq('studio_id', s.id).maybeSingle()) : null;
     const codes = await must2(sb.from('coupons').select('*').order('created_at', { ascending:false }));
     const pick = ws.founder ? '<select class="auth-input" aria-label="Studio" onchange="ws.studio=this.value; consoleShow(\'Pricing\')">' + studios.map(x => '<option value="' + esc(x.id) + '"' + (x.id === s.id ? ' selected' : '') + '>' + esc(x.name) + '</option>').join('') + '</select>' : '';
-    return pick + (ws.founder ? upiCard(upi || {}) : '')
+    return pick + (ws.founder ? upiCard(Object.assign({}, upi, { phone:(await sb.rpc('studio_phone', { p_studio:ws.studio })).data })) : '')
       + '<h3>Price by time</h3><p class="empty-note">Leave a time blank to use the normal rate of ' + rupees(own.price_per_hour) + '.</p><div class="ws-kpis">'
       + s.slots.map(t => '<label class="ws-card">' + esc(t) + '<input class="auth-input ws-price" type="number" min="1" max="100000" data-slot="' + esc(t) + '" value="' + esc(own.slot_prices[t] || '') + '"></label>').join('') + '</div>' + wsBtn('Save prices', 'savePrices()')
       + '<h3>Weekly repeat discount</h3><div class="ws-card"><label for="ws-repeat">Percent off each week of a 2 or 4 week booking (0 to 25)</label><input class="auth-input" id="ws-repeat" type="number" min="0" max="25" step="1" value="' + Number(own.recurring_discount_pct) + '"></div>' + wsBtn('Save discount', 'saveRepeatDiscount()')
@@ -8226,6 +8244,7 @@ function exportWorkspace(){ boards.ws = wsFiltered(); const keep = filtered; fil
 function openBooking(id){
   const r = ws.rows.find(x => x.id === id), act = (label, patch) => wsBtn(label, "changeBooking('" + escJs(id) + "','" + patch + "')");
   wsEl('console-root').dataset.section = 'detail';
+  ws.detail = id;
   wsEl('ws-main').innerHTML = '<h2>Booking ' + esc(id.slice(0,8).toUpperCase()) + '</h2><div class="ws-card">'
     + [['Customer', r.customer], ['Studio', r.studio], ['Session', r.booking_date + ' at ' + r.time_slot + ' · ' + r.hours + ' hr'], ['Customer note', r.note || 'None'], ['Status', r.status]].concat(ws.staff ? [] : [['Price', rupees(r.price)], ['Payment', r.payment_status]]).map(([k, v]) => '<p>' + k + ': <b>' + esc(v) + '</b></p>').join('')
     + (r.status === 'pending' ? act('Accept', 'confirmed') + act('Decline', 'declined') : '') + (r.status === 'confirmed' && !ws.staff ? act('Cancel booking', 'cancelled') : '')
@@ -8301,7 +8320,7 @@ function addBookingOptions(d, slot){
   box.innerHTML = '<label for="booking-hours">How long?</label><select class="auth-input" id="booking-hours">'
     + Array.from({ length:max }, (_, i) => '<option value="' + (i + 1) + '">' + (i + 1) + (i ? ' hours' : ' hour') + '</option>').join('')
     + '</select><div id="booking-total" style="display:flex; justify-content:space-between; font-weight:700;"></div>'
-    + '<p style="color:var(--text-faint); font-size:11.5px;"><b>Payment:</b> pay the studio directly when you arrive. Sound Board does not collect or hold your money.</p>';
+    + '<p id="pay-line" style="color:var(--text-faint); font-size:11.5px;"><b>Payment:</b> pay the studio directly when you arrive. Sound Board does not collect or hold your money.</p>';
   button.before(box);
   if(BACKEND_ENABLED) document.getElementById('booking-total').insertAdjacentHTML('beforebegin', '<label for="booking-weeks">Repeat weekly</label><select class="auth-input" id="booking-weeks"><option value="1">Just once</option><option value="2">2 weeks, same day and time</option><option value="4">4 weeks, same day and time</option></select>');
   const coupon = document.createElement('input');
@@ -9403,19 +9422,22 @@ input[type=file]::file-selector-button{font:inherit;font-weight:600;margin-right
 // Direct UPI advance: approved by the founder, paid straight to the studio, never confirmed by Sound Board.
 function upiCard(u){
   const f = (id, label, v, max) => '<label for="' + id + '">' + label + '</label><input class="auth-input" id="' + id + '" maxlength="' + max + '" value="' + esc(v || '') + '">';
-  return '<h3>Direct UPI advance</h3><div class="ws-card upi-card">' + f('ws-upi', 'UPI ID (blank switches it off)', u.upi_id, 97) + f('ws-payee', 'Payee name', u.payee_name, 80)
+  return '<h3>Direct UPI advance</h3><div class="ws-card upi-card">' + f('ws-phone', 'Studio phone (shown to customers with a confirmed booking)', u.phone, 20) + f('ws-upi', 'UPI ID (blank switches it off)', u.upi_id, 97) + f('ws-payee', 'Payee name', u.payee_name, 80)
     + f('ws-pct', 'Advance percent', u.advance_percent || 50, 3) + f('ws-policy', 'Cancellation policy', u.policy, 400)
     + '<label class="tick"><input type="checkbox" id="ws-upi-checked"> <span>I checked this UPI ID belongs to the studio or its operator.</span></label>' + wsBtn('Save', 'saveUpi()') + '</div>';
 }
 function saveUpi(){
   const v = id => wsEl(id).value.trim();
   if(v('ws-upi') && !wsEl('ws-upi-checked').checked){ showToast('Tick the box after checking the UPI ID.', 'error'); return; }
-  wsRun(sb.rpc('set_direct_upi', { p_studio:ws.studio, p_upi:v('ws-upi'), p_payee:v('ws-payee'), p_policy:v('ws-policy'), p_percent:Number(v('ws-pct')) || 50 })
-    .then(r => r.data ? { error:{ message:r.data } } : r), v('ws-upi') ? 'Saved.' : 'UPI advance switched off.');
+  const phone = v('ws-phone');
+  if(phone && !/^\+?[\d ()-]{8,20}$/.test(phone)){ showToast('Enter a valid phone number.', 'error'); return; }
+  const savePhone = phone ? sb.from('studios').update({ phone }).eq('id', ws.studio).select('id').single() : Promise.resolve({});
+  wsRun(savePhone.then(x => x.error ? x : sb.rpc('set_direct_upi', { p_studio:ws.studio, p_upi:v('ws-upi'), p_payee:v('ws-payee'), p_policy:v('ws-policy'), p_percent:Number(v('ws-pct')) || 50 })
+    .then(r => r.data ? { error:{ message:r.data } } : r)), 'Saved.');
 }
 function showPay(body, id, d){
   const p = d.pay;
-  body.innerHTML = '<p>' + esc(clean(d.studio)) + (d.phone ? ': ' + esc(d.phone) : ' has not added a phone number yet.') + '</p>';
+  body.innerHTML = '<p>' + esc(clean(d.studio)) + (d.phone ? ': ' + esc(d.phone) : ' has not added a phone number. Message them in the chat.') + '</p>';
   if(!d.ack){
     body.insertAdjacentHTML('beforeend', advBox(p.cancellation_policy) + '<button class="apply-btn">Show payment details</button>');
     body.querySelector('button').onclick = async () => {
@@ -9439,6 +9461,8 @@ function advBox(policy){
     const wrap = document.createElement('div'); wrap.id = 'adv-wrap';
     document.getElementById('confirm-booking-btn').before(wrap);
     sb.rpc('studio_advance', { p_studio:d.id }).then(({ data }) => {
+      const line = document.getElementById('pay-line');
+      if(data && line) line.innerHTML = '<b>Payment:</b> a ' + Number(data.percent) + '% advance goes straight to the studio’s UPI, the rest when you arrive. Sound Board does not collect or hold your money.';
       if(data) wrap.innerHTML = '<p class="empty-note">This studio asks for a ' + Number(data.percent) + '% advance after it accepts.</p>' + advBox(data.policy);
     });
   };
@@ -9455,6 +9479,80 @@ function advBox(policy){
     window.advOk = false;
     return done.apply(this, arguments);
   };
+})();
+</script>
+<style>
+/* Time buttons stay inside their row */
+.slot-row{padding:4px 2px;margin-top:-4px}
+.slot:hover{transform:none!important;box-shadow:none!important;border-color:var(--amber)}
+/* Booking review: one column, aligned, evenly spaced */
+#booking-review-page-body{max-width:560px;margin-inline:auto;box-sizing:border-box;width:100%}
+#booking-review-page-body label:not(.tick):not(.addon-row){display:block;margin:0 0 6px;font-weight:600}
+#booking-review-page-body .auth-input{width:100%;max-width:none;margin:0 0 14px;box-sizing:border-box;min-height:46px}
+#booking-review-page-body .empty-note{text-align:left;padding:10px 12px;margin:0 0 14px;border:1px solid var(--border);border-radius:12px;background:var(--surface);font-size:12px;line-height:1.5}
+#booking-total{padding:14px 0 6px;border-top:1px solid var(--border);font-size:15px}
+#adv-wrap{margin-bottom:14px}
+#adv-wrap .tick{display:flex;gap:10px;align-items:flex-start;padding:12px;border:1px solid var(--border);border-radius:12px;font-size:12px;line-height:1.6;text-align:left}
+#adv-wrap .tick input{flex:none;width:18px;height:18px;margin-top:2px;accent-color:var(--amber)}
+#adv-wrap:not(:empty)~*{margin-top:0}
+</style>
+<script>
+// Asked when a studio cancels a confirmed booking.
+function askAttended(n){
+  if(document.querySelector('dialog.attend')) return;
+  const body = sheet('Did you still attend?'); body.closest('dialog').classList.add('attend');
+  body.innerHTML = '<p>' + esc(n.body || '') + '</p>' + (n.booking_id ? '<button class="apply-btn" style="width:100%">I attended, get help</button><button class="reset-btn" style="width:100%;margin-top:10px">No, I did not attend</button>' : '<button class="apply-btn" style="width:100%">OK</button>');
+  const done = () => { sb.from('notifications').update({ read:true }).eq('id', n.id).then(() => refreshUnreadNotificationCount()); };
+  const [yes, no] = body.querySelectorAll('button');
+  yes.onclick = () => { done(); n.booking_id ? swapSheet(body, () => openReport(n.booking_id)) : body.closest('dialog').close(); };
+  if(no) no.onclick = () => { done(); body.closest('dialog').close(); };
+}
+// Live updates: database events, plus a 20 second check for what events cannot carry.
+(function(){
+  if(!BACKEND_ENABLED) return;
+  let channel = null, timer = 0, running = false, again = false, listings = false, asked = '';
+  const on = id => document.querySelector('#screen-' + id + '.active');
+  const busy = () => document.querySelector('dialog[open], .modal-overlay.open') || /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement && document.activeElement.tagName);
+  async function refresh(){
+    if(document.hidden || !profile.supabaseUserId) return;
+    if(running){ again = true; return; }
+    running = true;
+    try{
+      if(listings){ listings = false; await loadListings(); }
+      refreshBookingsView();
+      refreshUnreadNotificationCount();
+      if(!busy()){
+        await window.wsLive();
+        if(on('founder-dashboard')){ await loadFounderDashboard(); const t = document.querySelector('#screen-founder-dashboard .dash-tab.on'); if(t && t.dataset.tab) setFounderTab(t.dataset.tab); }
+        if(on('studio-dashboard')){ await loadStudioDashboard(); const t = document.querySelector('#screen-studio-dashboard .dash-tab.on'); if(t && t.dataset.tab) setStudioTab(t.dataset.tab); }
+        if(on('messages')) await loadInbox();
+        if(document.querySelector('#app-root.showing-detail')) await markTakenSlots();
+        if(on('home') || on('profile')) await showProfileExtras();
+      }
+    } catch(e){ console.warn('live refresh', e); }
+    running = false;
+    if(again){ again = false; liveRefresh(); }
+  }
+  window.liveRefresh = () => { clearTimeout(timer); timer = setTimeout(refresh, 700); };
+  function connect(){
+    const uid = profile.supabaseUserId;
+    if(!uid) return;
+    if(!channel || !activeRealtimeChannels.includes(channel)){
+      channel = sb.channel('live-' + uid + '-' + Date.now());
+      ['studios','bookings','reviews','feedback','studio_applications','chat_reports','studio_blocked_slots','coupons','studio_photos','commission_payments','commission_terms','platform_settings','studio_staff'].forEach(table =>
+        channel.on('postgres_changes', { event:'*', schema:'public', table }, () => { if(table === 'studios') listings = true; liveRefresh(); }));
+      trackRealtimeChannel(channel.subscribe(state => { if(state === 'SUBSCRIBED') liveRefresh(); }));
+    }
+    if(asked !== uid){
+      asked = uid;
+      sb.from('notifications').select('*').eq('user_id', uid).eq('read', false).eq('title', 'Did you still attend?').not('booking_id', 'is', null).order('created_at', { ascending:false }).limit(1)
+        .then(({ data }) => { if(data && data[0]) askAttended(data[0]); });
+    }
+  }
+  setInterval(connect, 2000);
+  setInterval(refresh, 20000);
+  document.addEventListener('visibilitychange', () => { if(!document.hidden) liveRefresh(); });
+  addEventListener('online', () => liveRefresh());
 })();
 </script>
 </body>
