@@ -1554,7 +1554,7 @@ dialog.ask div{display:flex;gap:12px}dialog.ask button{flex:1;width:auto;height:
     <!-- ============ HOME ============ -->
     <div class="screen" id="screen-home">
      <div class="content">
-      <div id="season-banner" role="status" hidden style="margin-bottom:14px; padding:10px 14px; border-radius:12px; border:1px solid var(--teal); font-size:13px; font-weight:600; text-align:center;"></div>
+      <div id="season-banner" role="status" hidden style="margin:14px 16px 0; padding:10px 14px; border-radius:12px; border:1px solid var(--teal); font-size:13px; font-weight:600; text-align:center;"></div>
       <div class="home-header">
         <div>
           <div class="greet-label" id="greet-time">Good Evening</div>
@@ -2033,8 +2033,6 @@ dialog.ask div{display:flex;gap:12px}dialog.ask button{flex:1;width:auto;height:
 
       <div class="dash-layout">
         <div class="dash-sidebar">
-          <div id="fd-apps" class="board"></div>
-        <div id="fd-board" class="board"></div>
         <div class="dash-tabs">
             <div class="dash-tab on" data-tab="overview" onclick="setFounderTab('overview')">Overview</div>
             <div class="dash-tab" data-tab="users" onclick="setFounderTab('users')">Users</div>
@@ -2071,6 +2069,8 @@ dialog.ask div{display:flex;gap:12px}dialog.ask button{flex:1;width:auto;height:
 
           <div class="eyebrow">Signups (Last 14 Days)</div>
           <div id="fd-signup-growth" style="margin-bottom:30px;"></div>
+          <div id="fd-apps" class="board"></div>
+  <div id="fd-board" class="board"></div>
         </div>
 
         <div class="dash-panel" id="fd-panel-users">
@@ -2183,7 +2183,6 @@ dialog.ask div{display:flex;gap:12px}dialog.ask button{flex:1;width:auto;height:
 
       <div class="dash-layout">
         <div class="dash-sidebar">
-          <div id="sd-board" class="board"></div>
         <div class="dash-tabs">
             <div class="dash-tab on" data-tab="overview" onclick="setStudioTab('overview')">Overview</div>
             <div class="dash-tab" data-tab="calendar" onclick="setStudioTab('calendar')">Calendar</div>
@@ -2221,6 +2220,7 @@ dialog.ask div{display:flex;gap:12px}dialog.ask button{flex:1;width:auto;height:
 
           <div class="eyebrow">Top Customers</div>
           <div style="border:1px solid var(--border); border-radius:var(--radius-md); overflow:hidden; margin-bottom:30px;" id="sd-top-customers"></div>
+          <div id="sd-board" class="board"></div>
         </div>
 
         <div class="dash-panel" id="sd-panel-calendar">
@@ -7869,7 +7869,7 @@ select.tool{margin-left:auto}
 .list-item{border-radius:0!important}.list-item > .chev{flex:none;margin-left:auto}
 .look{padding:14px 20px 0;display:flex;flex-wrap:wrap;gap:12px}.look label{display:flex;flex-direction:column;gap:6px;font-size:12px;color:var(--text-dim);flex:1 1 180px;max-width:224px}.look .auth-input{margin:0}
 </style>
-<div id="console-root" role="dialog" aria-label="Workspace"><nav class="ws-side" id="ws-side"></nav><button class="ws-btn" id="ws-menu" onclick="event.stopPropagation(); this.parentNode.classList.toggle('menu')">☰ Menu</button><main class="ws-main" id="ws-main"></main></div>
+<div id="console-root" role="dialog" aria-label="Workspace"><nav class="ws-side" id="ws-side"></nav><button class="ws-btn" id="ws-menu" onclick="event.stopPropagation(); this.parentNode.classList.toggle('menu')">☰ Menu</button><button class="ws-btn" id="ws-back" onclick="exitWorkspace()">← Exit</button><main class="ws-main" id="ws-main"></main></div>
 <script>
 document.addEventListener('click', e => {
   const root = document.getElementById('console-root');
@@ -7896,7 +7896,7 @@ async function openConsole(founder){
   const groups = [['Operations', ['Today','Bookings','Calendar']], ['Management', ['Studios','Pricing','Team','Applications']], ['Insights', ['Customers','Reports','Commission','Reviews','Support','Announcements','Activity']], ['System', ['Settings']]];
   wsEl('ws-side').innerHTML = '<div class="ws-brand"><div class="vu on"><span></span><span></span><span></span><span></span></div><span class="brand-name">Sound Board</span></div>'
     + groups.map(([title, list]) => '<h4>' + title + '</h4>' + list.filter(n => names.includes(n)).map(n => '<button data-s="' + n + '" onclick="consoleShow(\'' + n + '\')">' + (n === 'Pricing' ? 'Pricing & Coupons' : n) + '</button>').join('')).join('')
-    + '<button class="ws-exit" onclick="closeConsole()">← Exit Workspace</button>';
+    + '<button class="ws-exit" onclick="exitWorkspace()">← Exit Workspace</button>';
   wsEl('console-root').classList.add('open');
   await consoleShow('Today');
 }
@@ -7929,7 +7929,13 @@ function saveFreeUntil(){
   if(!date){ showToast('Pick the last free date.', 'error'); return; }
   wsRun(sb.from('commission_terms').upsert({ studio_id: wsEl('ws-free-studio').value, free_until: date }), 'Saved.');
 }
-function closeConsole(){ wsEl('console-root').classList.remove('open'); }
+function closeConsole(){ wsEl('console-root').classList.remove('open', 'menu'); }
+// The Exit buttons go Home. closeConsole() alone only reveals the classic dashboard underneath.
+function exitWorkspace(){
+  if(history.state && history.state.ws) addEventListener('popstate', () => setTimeout(() => nav('home'), 0), { once:true });
+  else nav('home');
+  closeConsole();
+}
 async function loadRows(){
   const { data, error } = await sb.rpc('dashboard_bookings', { p_studio_id: ws.founder ? null : ws.staff ? ws.studio : profile.ownedStudioId });
   if(error) throw error;
@@ -8128,7 +8134,7 @@ function blockTime(){
 function unblockTime(id){ wsRun(sb.from('studio_blocked_slots').delete().eq('id', id).select('id').single(), 'Unblocked.'); }
 async function openStaffWorkspace(studioId){
   ws.founder = false; ws.staff = true; ws.studio = studioId; ws.week = 0;
-  wsEl('ws-side').innerHTML = ['Today','Bookings','Calendar','Block time'].map(n => '<button data-s="' + n + '" onclick="consoleShow(\'' + n + '\')">' + n + '</button>').join('') + '<button onclick="closeConsole()">← Exit</button>';
+  wsEl('ws-side').innerHTML = ['Today','Bookings','Calendar','Block time'].map(n => '<button data-s="' + n + '" onclick="consoleShow(\'' + n + '\')">' + n + '</button>').join('') + '<button onclick="exitWorkspace()">← Exit</button>';
   wsEl('console-root').classList.add('open');
   await consoleShow('Today');
 }
@@ -8397,7 +8403,7 @@ function passCard(b){
 }
 function slotBox(id, screenId){
   let box = document.getElementById(id);
-  if(!box){ box = document.createElement('div'); box.id = id; const s = document.getElementById(screenId), c = s.querySelector('.content') || s; screenId === 'screen-home' ? c.prepend(box) : c.append(box); }
+  if(!box){ box = document.createElement('div'); box.id = id; const s = document.getElementById(screenId), c = s.querySelector('.content') || s; screenId === 'screen-home' ? c.querySelector('.home-header').after(box) : c.append(box); }
   return box;
 }
 let myFeatured = [];
@@ -9157,8 +9163,14 @@ dialog.chatx .sheet-x:focus:not(:focus-visible){outline:none}
   if(!('IntersectionObserver' in window)) return;
   intro.classList.add('js-rv');
   const reveal = new IntersectionObserver(list => list.forEach(x => { if(x.isIntersecting){ x.target.classList.add('in'); reveal.unobserve(x.target); } }), { root:intro, threshold:.15 });
+  // Phones get each preview card directly above its own step.
+  intro.querySelectorAll('.in-steps article').forEach((a, i) => {
+    const box = document.createElement('div'); box.className = 'in-mini rv'; box.setAttribute('aria-hidden', 'true');
+    box.innerHTML = '<div class="in-screen">' + intro.querySelectorAll('.in-stage .in-shot')[i].outerHTML + '<small>Example</small></div>';
+    a.prepend(box);
+  });
   intro.querySelectorAll('.rv').forEach(el => reveal.observe(el));
-  const steps = [...intro.querySelectorAll('.in-steps article')], shots = intro.querySelectorAll('.in-shot');
+  const steps = [...intro.querySelectorAll('.in-steps article')], shots = intro.querySelectorAll('.in-stage .in-shot');
   const step = new IntersectionObserver(list => list.forEach(x => { if(x.isIntersecting) shots.forEach((s, i) => s.classList.toggle('on', i === steps.indexOf(x.target))); }), { root:intro, rootMargin:'-50% 0px -49% 0px' });
   steps.forEach(el => step.observe(el));
 })();
@@ -9228,6 +9240,47 @@ dialog.chatx .sheet-x:focus:not(:focus-visible){outline:none}
 .app.theme-light{--text-faint:#6F6657}
 .theme-light :is(.eyebrow,.see-all,.rating,.price,.chip.on,.new,.ws-kpis b.big,.board .v){color:color-mix(in srgb,var(--amber) 62%,#000)!important}
 .featured-tag{color:#F0A63C!important;background:#161310!important}
+</style>
+<style>
+/* Phone and tablet fixes */
+.board .card.scroll,.board .scroll{min-height:0}
+@media(max-width:700px){.board .card.scroll{max-height:none}}
+.dash-body>.dash-panel>.board{margin-inline:0}
+#ws-back{display:none}
+@media(max-width:1100px){#ws-menu{grid-area:1/1}#ws-back{display:block;grid-area:1/1;justify-self:end;align-self:start;margin:calc(10px + env(safe-area-inset-top)) 16px 0;padding:10px 14px}#console-root .ws-main{grid-row:2;min-height:0}}
+/* Check-in PIN card */
+#home-pass>.pass,#profile-extras>.pass{margin:16px 20px}
+#profile-extras>h3,#profile-extras>.empty-note{padding-inline:20px}
+@media(max-width:600px){.pass{flex-direction:column;gap:16px;text-align:center;padding:20px 16px}.pass .pin{justify-content:center}.pass-info{align-items:center;align-self:stretch}.pass a.ws-btn{justify-content:center;align-self:stretch}}
+.section>.row-note{padding-inline:0}
+/* Chat quick replies wrap instead of scrolling sideways under the message box */
+.chatx .cx-quick{flex-wrap:wrap;overflow:visible;padding:10px 18px}.chatx .cx-quick[hidden]{display:none}
+/* The floating PIN never sits on top of buttons or content */
+body:has(.modal-overlay.open,dialog[open],#screen-detail.active,#screen-gallery.active,#screen-filters.active,#screen-booking-review.active) #pin-strip{display:none}
+@media(max-width:1023px){body:has(#pin-strip):not(.on-home) .screen{padding-bottom:160px}}
+@media(max-width:600px){
+.cl-item{align-items:baseline}.cl-item em{margin-left:auto}.cl-item span{order:3;flex-basis:100%}
+[id^="rv-text-"]{flex-basis:100%}
+}
+.about-text,.about-readmore{margin-bottom:22px}
+input[type=file]{max-width:100%;color:var(--text-dim);font:inherit;font-size:13px}
+input[type=file]::file-selector-button{font:inherit;font-weight:600;margin-right:12px;padding:9px 14px;border-radius:10px;border:1px solid var(--border);background:var(--surface-2);color:var(--text);cursor:pointer}
+/* Welcome story on phones: one full-width card above its own text, nothing pinned or squeezed */
+.in-mini{display:none}
+@media(max-width:760px){
+#intro .in-story{display:block;padding:0 20px;text-align:center}
+#intro .in-stage{display:none}
+#intro .in-steps article{min-height:0;padding:40px 0;align-items:center}
+#intro .in-steps article:last-child{min-height:0}
+#intro .in-mini{display:block;width:min(100%,360px);margin-bottom:24px}
+#intro .in-mini small{left:0}
+#intro .in-mini .in-screen{width:100%;aspect-ratio:5/4;border-radius:32px}
+#intro .in-mini .in-shot{opacity:1;transform:none;padding:20px}
+#intro .in-mini .in-shot strong{font-size:clamp(28px,8.5vw,38px)}
+#intro .in-mini .in-shot span{font-size:15px}
+#intro .in-steps h2{font-size:30px}
+#intro .in-steps p{font-size:16px;margin:12px auto 0}
+}
 </style>
 </body>
 </html>

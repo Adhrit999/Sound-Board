@@ -240,3 +240,7 @@ Opening hours per weekday, staff accounts with limited access (design the permis
 - Menu links no longer add history entries. Form fields are 16px on touch screens (stops iPhone zoom). Studios filter button no longer cut off.
 - Checked in Chromium (demo mode) at 360, 375, 393, 820 and 1366 px. NOT tested in Safari, on a real iPhone or signed in.
 - Sample studio descriptions stored in the database may still mention bands only; not checked.
+
+## 31 December 2026: phone and tablet layout
+- Fixed: founder dashboard overlap, check-in PIN card, chat quick replies, welcome story on phones, Exit button in the workspace (goes Home; "Open classic dashboard" still opens it).
+- Tested in headless Chromium at 360, 393, 820 and 1440 px with a stubbed Supabase. Not tested in Safari or on real devices. Pricing, workspace Settings, booking detail screens and a live chat were not covered by the stub.
