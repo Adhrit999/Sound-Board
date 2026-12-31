@@ -8419,10 +8419,11 @@ function slotBox(id, screenId){
 let myFeatured = [];
 // Advances on cancelled bookings (and, for studios, upcoming ones they may need to cancel).
 async function showRefunds(){
-  const { data, error } = await sb.rpc('my_refunds');
+  const [{ data, error }, late] = await Promise.all([sb.rpc('my_refunds'), sb.rpc('my_late_advances')]);
   if(error) return;
+  const extra = (late.data || []).map(r => '<div class="refund"><b>' + esc(clean(r.studio)) + ' · ₹' + Number(r.amount) + '</b><small>' + esc(r.booking_date + ' at ' + r.time_slot) + '</small><p>Cancelled. If you paid the advance, enter its UPI reference number so the studio has to return it.</p><input class="auth-input rf-utr" inputmode="numeric" maxlength="12" placeholder="Your payment reference (12 digits)" aria-label="Payment reference"><button class="reset-btn" data-act="late" data-id="' + esc(r.booking_id) + '">I paid an advance</button></div>').join('');
   const box = slotBox('home-refunds', 'screen-home');
-  box.innerHTML = data.length ? '<div class="refunds"><h3>Advances and refunds</h3>' + data.map(r => {
+  box.innerHTML = data.length || extra ? '<div class="refunds"><h3>Advances and refunds</h3>' + data.map(r => {
     const btn = (label, act) => '<button class="reset-btn" data-act="' + act + '" data-id="' + esc(r.booking_id) + '">' + label + '</button>';
     let text, actions = '';
     if(r.never_received) text = 'The studio says the advance never arrived. Sound Board has been sent a report.';
@@ -8436,14 +8437,15 @@ async function showRefunds(){
       actions = '<input class="auth-input rf-utr" inputmode="numeric" maxlength="12" placeholder="Refund reference (12 digits)" aria-label="Refund reference">' + btn(r.status === 'confirmed' ? 'Refund and cancel' : 'Send refund reference', 'refund') + (r.received ? '' : btn('Money never arrived', 'never'));
     }
     return '<div class="refund"><b>' + esc(clean(r.studio)) + ' · ₹' + Number(r.amount) + '</b><small>' + esc(r.booking_date + ' at ' + r.time_slot) + '</small><p>' + esc(text) + '</p>' + actions + '</div>';
-  }).join('') + '</div>' : '';
+  }).join('') + extra + '</div>' : '';
   box.querySelectorAll('[data-act]').forEach(b => b.onclick = async () => {
     const act = b.dataset.act, id = b.dataset.id;
-    const utr = act === 'refund' ? b.parentNode.querySelector('.rf-utr').value.trim() : null;
-    if(act === 'refund' && !/^[0-9]{12}$/.test(utr)){ showToast('Enter the 12-digit refund reference number.', 'error'); return; }
-    if(!await askYesNo('Are you sure?', act === 'refund' ? 'Only do this after you have sent the money back.' : act === 'never' ? 'This cancels the booking if it is still active and sends Sound Board a report.' : act === 'got' ? 'Confirm the refund reached you.' : 'This sends Sound Board a report.')) return;
+    const needsRef = act === 'refund' || act === 'late';
+    const utr = needsRef ? b.parentNode.querySelector('.rf-utr').value.trim() : null;
+    if(needsRef && !/^[0-9]{12}$/.test(utr)){ showToast('Enter the 12-digit reference number.', 'error'); return; }
+    if(!await askYesNo('Are you sure?', act === 'refund' ? 'Only do this after you have sent the money back.' : act === 'never' ? 'This cancels the booking if it is still active and sends Sound Board a report.' : act === 'late' ? 'Only send this if you really paid. The studio will see it.' : act === 'got' ? 'Confirm the refund reached you.' : 'This sends Sound Board a report.')) return;
     b.disabled = true;
-    const res = act === 'got' || act === 'missing' ? await sb.rpc('answer_refund', { p_booking:id, p_got:act === 'got' }) : await sb.rpc('studio_refund', { p_booking:id, p_utr:utr });
+    const res = act === 'late' ? await sb.rpc('late_advance', { p_booking:id, p_utr:utr }) : act === 'got' || act === 'missing' ? await sb.rpc('answer_refund', { p_booking:id, p_got:act === 'got' }) : await sb.rpc('studio_refund', { p_booking:id, p_utr:utr });
     if(res.error || res.data){ b.disabled = false; showToast(res.data || 'Could not save it. Try again.', 'error'); return; }
     showToast('Saved.'); showRefunds();
   });

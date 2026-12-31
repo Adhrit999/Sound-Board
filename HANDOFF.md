@@ -251,3 +251,8 @@ Opening hours per weekday, staff accounts with limited access (design the permis
 - phase48 and phase49 are applied. A studio cannot cancel a booking with a recorded advance without a refund reference (or "never arrived", which files a report). Customer confirms the refund on Home > Advances and refunds, or reports it. The founder is not blocked.
 - Flow tested in a rolled-back transaction. Screens checked once at 393 px with a fake backend. Not tested signed in.
 - Limit: a customer who pays and never enters the reference, and whose studio never presses received, is not protected.
+
+## 31 December 2026: refund follow-up
+- `phase50_refund_followup.sql` is applied. Customers can add a missed advance reference for 7 days after a confirmed booking is cancelled. Hourly job: reminder after 1 day, founder report after 3 days (no answer, or not refunded). Report when a studio says "never arrived" twice in 90 days. A refund reference cannot be reused.
+- Database tested in a rolled-back transaction (not the twice-in-90-days report). 24-hour rule rechecked. Screen checked only with a stubbed backend. Not tested signed in.
+- Still impossible without a payment gateway: forcing a refund, or checking that a UPI reference is real.
