@@ -319,3 +319,7 @@ Opening hours per weekday, staff accounts with limited access (design the permis
 ## 31 December 2026: Home tidy-up
 - Featured Studios is a sliding banner (verified first, then rating, up to 5).
 - Report a problem moved to the laptop sidebar and Settings. PIN hides when the session ends; Home shows the PIN card only on the day. Demo-mode check only.
+
+## 31 December 2026: banner, slider, studio page
+- Festival banner is date-based. Lunar dates are listed for 2027 only: add 2028 in `seasonMessage`.
+- Featured Studios: mouse drag, photo beside text on wide screens. Studio page: Back button, Studios tab highlighted. Demo-mode check only.
