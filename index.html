@@ -721,9 +721,16 @@
     background:var(--surface-2);
   }
   .detail-hero .swatch{ position:absolute; inset:0; }
+  /* Whole photo, never cropped: a blurred copy fills the sides, the full picture sits on top. */
+  .detail-hero{ height:clamp(230px,70vw,420px)!important; }
+  #detail-swatch{ overflow:hidden; }
+  #detail-swatch::before, #detail-swatch::after{ content:""; position:absolute; inset:0; background:inherit; }
+  #detail-swatch::before{ filter:blur(24px) brightness(.55); transform:scale(1.15); }
+  #detail-swatch::after{ background-size:contain,auto!important; background-repeat:no-repeat!important; }
   .detail-hero::after{
     content:""; position:absolute; inset:0;
-    background:linear-gradient(180deg, rgba(10,9,8,0.1) 0%, rgba(10,9,8,0.85) 100%);
+    background:linear-gradient(180deg, transparent 55%, rgba(10,9,8,0.85) 100%);
+    pointer-events:none;
   }
   .back-btn{
     position:absolute; top:18px; left:18px; z-index:5;

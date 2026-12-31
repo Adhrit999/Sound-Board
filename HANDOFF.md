@@ -337,3 +337,6 @@ Opening hours per weekday, staff accounts with limited access (design the permis
 ## 31 December 2026: security audit
 - `phase62_evidence_list.sql` applied: any signed-in user could list expired proof file names; now founder only. Not tested signed in.
 - Reviewed: write policies, profile role guard, definer functions without a caller check, payment endpoints. No other change.
+
+## 31 December 2026: studio page photo
+- The hero shows the whole photo over a blurred copy (CSS only). Not tested in a browser.
