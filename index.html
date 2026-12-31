@@ -5054,10 +5054,10 @@ setTimeout(bootFinish, 6000);
   // like studio cards, since it's delegated on document).
   document.addEventListener('keydown', function(e){
     if(e.key !== 'Enter' && e.key !== ' ') return;
-    const el = e.target.closest('[role="button"], [role="switch"], [role="link"]');
-    if(!el) return;
-    // Links open with Enter only; real <a> and <button> elements already do this natively.
-    if(el.getAttribute('role') === 'link' && (e.key !== 'Enter' || /^(A|BUTTON)$/.test(el.tagName))) return;
+    const el = e.target.closest('[role="button"], [role="switch"], [role="link"], [role="radio"], button, a[href]');
+    // Real buttons and links already handle the keyboard themselves.
+    if(!el || /^(A|BUTTON)$/.test(el.tagName)) return;
+    if(el.getAttribute('role') === 'link' && e.key !== 'Enter') return;
     // Only intercept Space for these — a real <input>/<textarea> inside
     // one of these roles should keep its normal typing behavior.
     const tag = e.target.tagName;
@@ -5121,6 +5121,16 @@ setTimeout(bootFinish, 6000);
       }
     }
   });
+
+  // Clickable <div>/<span> elements (menu rows, tabs, actions) get keyboard focus too,
+  // including ones drawn later. Backdrops and the photo stage are left alone.
+  (function(){
+    const pick = ':is(div,span)[onclick]:not([tabindex]):not(.modal-overlay):not(#gallery-stage):not([onclick^="event.stopPropagation"])';
+    let queued = false;
+    const tag = () => { queued = false; document.querySelectorAll(pick).forEach(el => { el.tabIndex = 0; if(!el.hasAttribute('role')) el.setAttribute('role', 'button'); }); };
+    new MutationObserver(() => { if(!queued){ queued = true; requestAnimationFrame(tag); } }).observe(document.body, { childList:true, subtree:true });
+    tag();
+  })();
 
   document.querySelectorAll('.theme-opt').forEach(el => {
     el.addEventListener('click', () => {

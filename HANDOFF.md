@@ -343,3 +343,6 @@ Opening hours per weekday, staff accounts with limited access (design the permis
 
 ## 31 December 2026: accessibility fixes
 - Enter opens role=link menu items; both sliders have labels; darker accent text for active menu and sort items in light theme. Not tested in a browser. Other amber text in light theme not audited.
+
+## 31 December 2026: keyboard pass
+- Enter/Space now works on radio options; clickable divs/spans are made focusable buttons automatically. Static checks: no missing handlers, IDs, RPCs or tables. Not tested in a browser.
