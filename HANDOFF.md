@@ -298,3 +298,6 @@ Opening hours per weekday, staff accounts with limited access (design the permis
 - `phase59_direct_upi` applied: founder-only `set_direct_upi`, frozen `bookings.payment_snapshot`, `advance_ack_at`. UPI is off for every studio.
 - No payment confirmation anywhere: "Mark paid" buttons removed. Old `advances_off` trigger remains on `booking_advances`.
 - Database tested in a rolled-back transaction. Screens not tested signed in.
+
+## 31 December 2026: screenshot fixes
+- Book Now bar is sticky at the bottom; loading cover (`#boot`) hides the page until sign-in is restored; clearer phone messages; spacing for UPI fields and tick boxes. Front end only. Checked in demo mode at 627px, not signed in.

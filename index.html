@@ -890,7 +890,7 @@
   .review-text{ font-size:12px; color:var(--text-dim); line-height:1.55; }
 
   .book-bar{
-    position:absolute; bottom:0; left:0; right:0;
+    position:sticky; bottom:0;
     padding:14px 20px calc(22px + env(safe-area-inset-bottom, 0px));
     background:linear-gradient(180deg, transparent, var(--bg) 30%);
     display:flex; align-items:center; gap:14px; z-index:10;
@@ -1398,8 +1398,24 @@ dialog.ask div{display:flex;gap:12px}dialog.ask button{flex:1;width:auto;height:
 #pin-strip b{font-size:22px;letter-spacing:6px}body.on-home #pin-strip{display:none}
 @media (prefers-reduced-motion:reduce){.confetti{display:none}}
 </style>
+<style>
+.tick{display:flex;gap:10px;align-items:flex-start;text-align:left;margin:12px 0;font-size:12.5px;line-height:1.55;color:var(--text-dim)}
+.tick input{flex:none;margin:2px 0 0}
+.upi-card{display:flex;flex-direction:column;gap:8px}.upi-card .auth-input,.upi-card .tick{margin:0 0 6px}
+dialog.sheet p{margin:0 0 12px;line-height:1.55;overflow-wrap:anywhere}
+#screen-detail{padding-bottom:0!important}
+#boot{position:fixed;inset:0;z-index:2147483647;display:flex;align-items:center;justify-content:center;background:#14120F;color:#F0A63C;font:700 20px system-ui,sans-serif}
+</style>
 </head>
 <body>
+<div id="boot">Sound Board</div>
+<script>
+window.bootDone = function(){
+  const go = () => setTimeout(() => document.getElementById('boot')?.remove(), 250);
+  document.readyState === 'loading' ? document.addEventListener('DOMContentLoaded', go) : go();
+};
+setTimeout(() => document.getElementById('boot')?.remove(), 6000);
+</script>
 
 <a href="#main-content" class="skip-link">Skip to main content</a>
 
@@ -2851,11 +2867,12 @@ dialog.ask div{display:flex;gap:12px}dialog.ask button{flex:1;width:auto;height:
   // script-parse time (before any redirect-return processing happens), so
   // supabase-js's automatic OAuth callback handling is always caught.
   async function restoreSupabaseSession(){
-    if(!BACKEND_ENABLED) return;
+    if(!BACKEND_ENABLED){ bootDone(); return; }
     try {
       const { data: { session } } = await sb.auth.getSession();
       if(session) await handleSupabaseSession(session);
     } catch(e){ /* no session yet, or restore failed — demo/local state stands */ }
+    bootDone();
 
     sb.auth.onAuthStateChange((event, session) => {
       if(event === 'SIGNED_IN' && session) handleSupabaseSession(session);
@@ -8845,7 +8862,9 @@ async function showStudioPhone(id){
   const { data, error } = await sb.rpc('booking_contact', { p_booking:id });
   if(error){ body.textContent = 'Could not load this. Try again.'; return; }
   if(data && data.pay){ showPay(body, id, data); return; }
-  body.textContent = data && data.phone ? data.studio + ': ' + data.phone : 'The number shows here after the studio accepts your booking. Until then, send a message.';
+  body.textContent = !data ? 'Only the customer who made this booking can see this, once the studio accepts it.'
+    : data.phone ? data.studio + ': ' + data.phone
+    : data.studio + ' has not added a phone number yet. Please send a message instead.';
 }
 </script>
 <style>
@@ -9374,9 +9393,9 @@ input[type=file]::file-selector-button{font:inherit;font-weight:600;margin-right
 // Direct UPI advance: approved by the founder, paid straight to the studio, never confirmed by Sound Board.
 function upiCard(u){
   const f = (id, label, v, max) => '<label for="' + id + '">' + label + '</label><input class="auth-input" id="' + id + '" maxlength="' + max + '" value="' + esc(v || '') + '">';
-  return '<h3>Direct UPI advance</h3><div class="ws-card">' + f('ws-upi', 'UPI ID (blank switches it off)', u.upi_id, 97) + f('ws-payee', 'Payee name', u.payee_name, 80)
+  return '<h3>Direct UPI advance</h3><div class="ws-card upi-card">' + f('ws-upi', 'UPI ID (blank switches it off)', u.upi_id, 97) + f('ws-payee', 'Payee name', u.payee_name, 80)
     + f('ws-pct', 'Advance percent', u.advance_percent || 50, 3) + f('ws-policy', 'Cancellation policy', u.policy, 400)
-    + '<label class="empty-note"><input type="checkbox" id="ws-upi-checked"> I checked this UPI ID belongs to the studio or its operator.</label>' + wsBtn('Save', 'saveUpi()') + '</div>';
+    + '<label class="tick"><input type="checkbox" id="ws-upi-checked"> <span>I checked this UPI ID belongs to the studio or its operator.</span></label>' + wsBtn('Save', 'saveUpi()') + '</div>';
 }
 function saveUpi(){
   const v = id => wsEl(id).value.trim();
@@ -9386,7 +9405,7 @@ function saveUpi(){
 }
 function showPay(body, id, d){
   const p = d.pay;
-  body.innerHTML = '<p>' + esc(clean(d.studio)) + (d.phone ? ': ' + esc(d.phone) : '') + '</p>';
+  body.innerHTML = '<p>' + esc(clean(d.studio)) + (d.phone ? ': ' + esc(d.phone) : ' has not added a phone number yet.') + '</p>';
   if(!d.ack){
     body.insertAdjacentHTML('beforeend', advBox(p.cancellation_policy) + '<button class="apply-btn">Show payment details</button>');
     body.querySelector('button').onclick = async () => {
@@ -9398,7 +9417,7 @@ function showPay(body, id, d){
   body.insertAdjacentHTML('beforeend', '<p>Advance: <b>₹' + Number(p.advance_amount) + '</b><br>UPI ID: <b>' + esc(p.upi_id) + '</b><br>Payee: <b>' + esc(p.payee_name) + '</b></p><p class="empty-note">Check the payee name in your UPI app before paying. The money goes straight to the studio.</p><p class="empty-note">Cancellation policy: ' + esc(p.cancellation_policy) + '</p>');
 }
 function advBox(policy){
-  return '<label class="empty-note" style="display:block"><input type="checkbox" id="adv-ok"> I understand the advance goes straight to the studio’s UPI. Sound Board does not hold it or guarantee a refund. Studios that break their policy can be removed.<br>Cancellation policy: ' + esc(policy) + '</label>';
+  return '<label class="tick"><input type="checkbox" id="adv-ok"><span>I understand the advance goes straight to the studio’s UPI. Sound Board does not hold it or guarantee a refund. Studios that break their policy can be removed.<br><br>Cancellation policy: ' + esc(policy) + '</span></label>';
 }
 (function(){
   if(!BACKEND_ENABLED) return;
