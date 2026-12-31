@@ -323,3 +323,8 @@ Opening hours per weekday, staff accounts with limited access (design the permis
 ## 31 December 2026: banner, slider, studio page
 - Festival banner is date-based. Lunar dates are listed for 2027 only: add 2028 in `seasonMessage`.
 - Featured Studios: mouse drag, photo beside text on wide screens. Studio page: Back button, Studios tab highlighted. Demo-mode check only.
+
+## 31 December 2026: banner rebuilt as cards
+- Featured Studios is now a looping card row (3 / 2 / 1 per view) with arrows, mouse drag, pause on hover, and catch-up after a hidden tab. Photo viewer: mouse swipe no longer closes it.
+- Test data: 18 rows in `studio_photos` (`picsum.photos/seed/sbtest-…`). Remove before launch: `delete from studio_photos where url like 'https://picsum.photos/seed/sbtest-%';`
+- Checked in headless Chromium, demo mode, 393 and 1440 px. Not tested signed in or on real devices.

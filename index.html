@@ -1624,7 +1624,7 @@ setTimeout(bootFinish, 6000);
 
       <div class="section" id="featured-section" style="margin-top:20px;">
         <div class="eyebrow">Featured Studios</div>
-        <div class="fc-track" id="fc-track"></div>
+        <div class="fc-wrap"><div class="fc-track" id="fc-track"></div><button type="button" class="fc-arrow fc-prev" aria-label="Previous studio">‹</button><button type="button" class="fc-arrow fc-next" aria-label="Next studio">›</button></div>
         <div class="fc-dots" id="fc-dots"></div>
       </div>
 
@@ -9612,45 +9612,68 @@ function askAttended(n){
 })();
 </script>
 <style>
-.fc-track{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;border-radius:18px}
-.fc-track::-webkit-scrollbar{display:none}
-.fc-slide{flex:0 0 100%;scroll-snap-align:start;height:220px;display:flex;flex-direction:column;justify-content:flex-end;align-items:flex-start;padding:22px;box-sizing:border-box;border:0;color:#fff;text-align:left;font:inherit;cursor:pointer;position:relative;overflow:hidden}
-.fc-slide i{position:absolute;inset:0}
-.fc-slide i+i{background:linear-gradient(transparent 25%,rgba(10,9,8,.85))}
-.fc-slide b{position:relative;font:700 22px 'Space Grotesk',sans-serif}
-.fc-slide span{position:relative;font-size:13px;margin-top:6px;opacity:.85}
-.fc-dots{display:flex;justify-content:center;gap:2px;margin-top:6px}
-.fc-dots button{width:24px;height:24px;border:0;background:none;padding:0;cursor:pointer}
-.fc-dots button::before{content:'';display:block;width:8px;height:8px;margin:auto;border-radius:9px;background:var(--border);transition:width .2s}
-.fc-dots button.on::before{width:20px;background:var(--amber)}
-.help-nav{display:none}
-#seasonal-banner{display:none!important}
-@media(min-width:1024px){.help-nav{display:flex}}
 </style>
 <script>
-// Featured Studios: verified studios first, then by rating. Slides every 5 seconds.
+// Featured Studios: endless card row. Three copies are drawn and the view is kept in the middle one.
 (function(){
   const track = document.getElementById('fc-track'), dots = document.getElementById('fc-dots');
-  let drawn = '', hold = 0;
-  const at = () => Math.round(track.scrollLeft / (track.clientWidth || 1));
-  const go = i => track.scrollTo({ left:i * track.clientWidth, behavior:'smooth' });
-  const mark = () => [...dots.children].forEach((d, i) => d.classList.toggle('on', i === at()));
+  const arrows = [...track.parentNode.querySelectorAll('.fc-arrow')];
+  let drawn = '', n = 0, cur = 0, hold = 0, hover = false, settle, hiddenAt = 0, start = null, moved = 0;
+  const step = () => track.children[0] ? track.children[0].offsetWidth + 16 : 0;
+  const place = () => { if(step()) track.scrollTo({ left:(n + cur) * step(), behavior:'instant' }); };
+  const mark = () => [...dots.children].forEach((d, i) => d.classList.toggle('on', i === cur));
+  const move = by => { if(step()) track.scrollBy({ left:by * step(), behavior:'smooth' }); };
+  // After any movement, jump back to the matching card in the middle copy (looks identical).
+  const recentre = () => { if(start || !step()) return; const i = Math.round(track.scrollLeft / step()); if(i < n || i >= 2 * n) place(); };
   function draw(){
     const list = [...studios].sort((a, b) => (b.verified === true) - (a.verified === true) || b.rating - a.rating).slice(0, 5);
-    const key = list.map(s => s.id + s.name + s.cover).join();
+    const key = list.map(s => [s.id, s.name, s.cover, s.price, s.rating, s.verified].join()).join();
     if(key === drawn) return;
-    drawn = key;
-    track.innerHTML = list.map(s => '<button type="button" class="fc-slide" onclick="openDetail(\'' + escJs(s.id) + '\')"><i style="' + esc('background:' + studioBgCss(s)) + '"></i><i></i><em><b>' + esc(s.name) + '</b><span>' + esc(s.loc) + ' · ₹' + Number(s.price) + '/hr</span></em></button>').join('');
-    dots.innerHTML = list.map((s, i) => '<button type="button" aria-label="Show ' + esc(s.name) + '"></button>').join('');
-    [...dots.children].forEach((d, i) => d.onclick = () => { hold = Date.now() + 10000; go(i); });
-    mark();
+    drawn = key; n = list.length; cur = 0;
+    const card = (s, copy) => '<button type="button" class="fc-slide"' + (copy === 1 ? '' : ' tabindex="-1" aria-hidden="true"') + ' onclick="openDetail(\'' + escJs(s.id) + '\')"><i style="' + esc('background:' + studioBgCss(s)) + '">' + (s.verified ? '<u>Verified</u>' : '') + '</i><em><b>' + esc(s.name) + '<span>★ ' + Number(s.rating).toFixed(1) + '</span></b><span>' + esc(s.loc) + '</span><span>₹' + Number(s.price) + '/hr</span></em></button>';
+    track.innerHTML = [0, 1, 2].map(c => list.map(s => card(s, c)).join('')).join('');
+    dots.innerHTML = list.map(s => '<button type="button" aria-label="Show ' + esc(s.name) + '"></button>').join('');
+    [...dots.children].forEach((d, i) => d.onclick = () => { hold = Date.now() + 10000; move(i - cur); });
+    place(); mark();
   }
-  track.addEventListener('scroll', mark, { passive:true });
-  ['pointerdown','pointermove','touchstart','wheel','focusin'].forEach(t => track.addEventListener(t, () => hold = Date.now() + 6000, { passive:true }));
+  arrows.forEach((b, i) => b.onclick = () => { hold = Date.now() + 8000; move(i ? 1 : -1); });
+  track.addEventListener('scroll', () => {
+    if(!step()) return;
+    cur = ((Math.round(track.scrollLeft / step()) % n) + n) % n; mark();
+    clearTimeout(settle); settle = setTimeout(recentre, 140);
+  }, { passive:true });
+  track.parentNode.addEventListener('pointerenter', e => { if(e.pointerType === 'mouse') hover = true; });
+  track.parentNode.addEventListener('pointerleave', () => hover = false);
+  ['touchstart','touchmove','wheel'].forEach(t => track.addEventListener(t, () => hold = Date.now() + 6000, { passive:true }));
+  track.addEventListener('pointerdown', e => { moved = 0; if(e.pointerType !== 'mouse' || e.button) return; e.preventDefault(); recentre(); start = { x:e.clientX, left:track.scrollLeft }; });
+  addEventListener('pointermove', e => {
+    if(!start) return;
+    const dx = e.clientX - start.x; moved = Math.max(moved, Math.abs(dx));
+    if(moved > 5){ track.classList.add('drag'); track.scrollLeft = start.left - dx; }
+  });
+  const drop = e => {
+    if(!start) return;
+    const dx = e.clientX - start.x, w = step() || 1;
+    let i = Math.round((start.left - dx) / w);
+    if(i === Math.round(start.left / w) && Math.abs(dx) > 60) i += dx < 0 ? 1 : -1;
+    start = null; hold = Date.now() + 6000;
+    if(!track.classList.contains('drag')) return;
+    track.scrollTo({ left:i * w, behavior:'smooth' });
+    setTimeout(() => track.classList.remove('drag'), 450);
+  };
+  addEventListener('pointerup', drop); addEventListener('pointercancel', drop);
+  track.addEventListener('click', e => { if(moved > 5){ e.stopPropagation(); e.preventDefault(); moved = 0; } }, true);
   setInterval(() => {
-    if(document.hidden || Date.now() < hold || !track.clientWidth || matchMedia('(prefers-reduced-motion:reduce)').matches) return;
-    go((at() + 1) % dots.children.length);
+    if(document.hidden || hover || start || Date.now() < hold || !step() || matchMedia('(prefers-reduced-motion:reduce)').matches) return;
+    move(1);
   }, 5000);
+  // Browsers throttle hidden tabs, so on return skip ahead by the time that passed.
+  document.addEventListener('visibilitychange', () => {
+    if(document.hidden){ hiddenAt = Date.now(); hover = false; return; }
+    hold = 0;
+    if(hiddenAt && n){ cur = (cur + Math.floor((Date.now() - hiddenAt) / 5000)) % n; place(); mark(); }
+  });
+  new ResizeObserver(place).observe(track);
   const base = renderHome;
   renderHome = function(){ base.apply(this, arguments); draw(); };
   draw();
@@ -9665,18 +9688,25 @@ function askAttended(n){
 #screen-detail .content>.back-btn::after{content:'Back';font-size:13px;font-weight:600}
 #screen-detail .booking-card{margin-top:22px;top:20px}
 }
-/* Featured Studios */
-.fc-track{cursor:grab;user-select:none}
+/* Featured Studios: looping card row */
+.fc-wrap{position:relative}
+.fc-track{display:flex;gap:16px;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;cursor:grab;user-select:none}
+.fc-track::-webkit-scrollbar{display:none}
 .fc-track.drag{cursor:grabbing;scroll-snap-type:none}
-.fc-track.drag .fc-slide{cursor:grabbing}
-.fc-slide{aspect-ratio:4/3;height:auto}
-@media(min-width:760px){
-.fc-slide{aspect-ratio:auto;flex-direction:row;justify-content:flex-start;align-items:stretch;padding:0;background:var(--surface-2);color:var(--text)}
-.fc-slide i{position:static;flex:0 0 55%;order:2;aspect-ratio:16/9;max-height:340px}
-.fc-slide i+i{display:none}
-.fc-slide em{flex:1;min-width:0;display:flex;flex-direction:column;justify-content:center;padding:28px}
-}
-.fc-slide em{position:relative;display:flex;flex-direction:column;font-style:normal}
+.fc-slide{flex:0 0 84%;scroll-snap-align:start;display:flex;flex-direction:column;padding:0;border:1px solid var(--border);border-radius:16px;overflow:hidden;background:var(--surface-2);color:var(--text);text-align:left;cursor:inherit}
+.fc-slide i{display:block;width:100%;aspect-ratio:3/2;position:relative}
+.fc-slide i u{position:absolute;left:10px;top:10px;padding:4px 10px;border-radius:99px;background:#161310;color:#F0A63C;font:600 11px sans-serif;text-decoration:none}
+.fc-slide em{display:flex;flex-direction:column;gap:6px;padding:14px 16px 16px;font-style:normal}
+.fc-slide b{font:700 17px 'Space Grotesk',sans-serif;display:flex;justify-content:space-between;gap:8px}
+.fc-slide span{font-size:13px;color:var(--text-dim)}
+@media(min-width:700px){.fc-slide{flex-basis:calc((100% - 16px)/2)}}
+@media(min-width:1024px){.fc-slide{flex-basis:calc((100% - 32px)/3)}}
+.fc-arrow{position:absolute;top:38%;width:44px;height:44px;border-radius:50%;border:1px solid var(--border);background:var(--surface);color:var(--text);font-size:24px;cursor:pointer;z-index:3}
+.fc-prev{left:8px}.fc-next{right:8px}
+.fc-dots{display:flex;justify-content:center;gap:2px;margin-top:6px}
+.fc-dots button{width:24px;height:24px;border:0;background:none;padding:0;cursor:pointer}
+.fc-dots button::before{content:'';display:block;width:8px;height:8px;margin:auto;border-radius:9px;background:var(--border)}
+.fc-dots button.on::before{width:20px;background:var(--amber)}
 </style>
 <script>
 function leaveStudio(){
@@ -9696,27 +9726,11 @@ function leaveStudio(){
     if(!page.classList.contains('active')) return;
     document.querySelectorAll('.nav-item[data-screen]').forEach(n => { const on = n.dataset.screen === 'studios'; n.classList.toggle('active', on); on ? n.setAttribute('aria-current', 'page') : n.removeAttribute('aria-current'); });
   }).observe(page, { attributes:true, attributeFilter:['class'] });
-  // Mouse drag for Featured Studios (touch already swipes).
-  const track = document.getElementById('fc-track');
-  let start = null, moved = 0;
-  track.addEventListener('pointerdown', e => { if(e.pointerType !== 'mouse' || e.button) return; e.preventDefault(); start = { x:e.clientX, left:track.scrollLeft }; moved = 0; });
-  addEventListener('pointermove', e => {
-    if(!start) return;
-    const dx = e.clientX - start.x; moved = Math.max(moved, Math.abs(dx));
-    if(moved > 5){ track.classList.add('drag'); track.scrollLeft = start.left - dx; }
-  });
-  const drop = e => {
-    if(!start) return;
-    const w = track.clientWidth || 1, dx = e.clientX - start.x;
-    let i = Math.round(start.left / w);
-    if(Math.abs(dx) > 60) i += dx < 0 ? 1 : -1;
-    start = null;
-    if(!track.classList.contains('drag')) return;
-    track.scrollTo({ left:i * w, behavior:'smooth' });
-    setTimeout(() => track.classList.remove('drag'), 450);
-  };
-  addEventListener('pointerup', drop); addEventListener('pointercancel', drop);
-  track.addEventListener('click', e => { if(moved > 5){ e.stopPropagation(); e.preventDefault(); moved = 0; } }, true);
+  // Mouse swipe in the photo viewer (touch already swipes).
+  const stage = document.getElementById('gallery-stage'); let x = null, swiped = false;
+  document.addEventListener('click', e => { if(swiped){ e.stopPropagation(); e.preventDefault(); } }, true);
+  stage.addEventListener('pointerdown', e => { if(e.pointerType === 'mouse' && !e.button){ e.preventDefault(); x = e.clientX; } });
+  addEventListener('pointerup', e => { if(x !== null && Math.abs(e.clientX - x) > 40){ swiped = true; galleryStep(e.clientX < x ? 1 : -1); setTimeout(() => swiped = false, 50); } x = null; });
 })();
 </script>
 </body>
