@@ -246,3 +246,8 @@ Opening hours per weekday, staff accounts with limited access (design the permis
 - Tested in headless Chromium at 360, 393, 820 and 1440 px with a stubbed Supabase. Not tested in Safari or on real devices. Pricing, workspace Settings, booking detail screens and a live chat were not covered by the stub.
 
 - Studios filters on phone/iPad are now one bottom sheet (desktop unchanged, pending owner approval). phase47 applied: customer is notified when "paid" is undone or the studio cancels a confirmed booking.
+
+## 31 December 2026: advance refunds
+- phase48 and phase49 are applied. A studio cannot cancel a booking with a recorded advance without a refund reference (or "never arrived", which files a report). Customer confirms the refund on Home > Advances and refunds, or reports it. The founder is not blocked.
+- Flow tested in a rolled-back transaction. Screens checked once at 393 px with a fake backend. Not tested signed in.
+- Limit: a customer who pays and never enters the reference, and whose studio never presses received, is not protected.

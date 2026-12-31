@@ -5709,7 +5709,7 @@ dialog.ask div{display:flex;gap:12px}dialog.ask button{flex:1;width:auto;height:
   }
 
   function openTermsPage(){
-    openSettingsSubpage('Terms of Service', '<div style="color:var(--text-dim); font-size:13px; line-height:1.7;"><b>Using Sound Board</b><br>Sign in with your own Google account and keep your details accurate. One person, one account.<br><br><b>Bookings</b><br>A booking is a request until the studio accepts it. Studios provide the rooms and are responsible for them.<br><br><b>Payments</b><br>You pay the studio directly. A studio may ask for half in advance by UPI. Sound Board cannot verify or refund that payment; refunds are between you and the studio.<br><br><b>Cancellations</b><br>You can cancel a pending request. Confirmed bookings are locked within 24 hours of the session.<br><br><b>At the studio</b><br>Follow the studio rules, arrive on time and take care of the room and gear.<br><br><b>Messages and reviews</b><br>Be honest and respectful. No abuse, spam, links or phone numbers. Content that breaks this may be removed and accounts restricted.<br><br><b>Changes</b><br>These terms may change as Sound Board grows. Continuing to use it means you accept the current version.</div>');
+    openSettingsSubpage('Terms of Service', '<div style="color:var(--text-dim); font-size:13px; line-height:1.7;"><b>Using Sound Board</b><br>Sign in with your own Google account and keep your details accurate. One person, one account.<br><br><b>Bookings</b><br>A booking is a request until the studio accepts it. Studios provide the rooms and are responsible for them.<br><br><b>Payments</b><br>You pay the studio directly. A studio may ask for half in advance by UPI. Sound Board cannot verify or refund that payment; refunds are between you and the studio.<br><br><b>Cancellations</b><br>The advance is returned in full if the studio cancels or declines, or if you cancel in the app (possible up to 24 hours before a confirmed session). If you do not attend, the studio keeps it. You can cancel a pending request. Confirmed bookings are locked within 24 hours of the session.<br><br><b>At the studio</b><br>Follow the studio rules, arrive on time and take care of the room and gear.<br><br><b>Messages and reviews</b><br>Be honest and respectful. No abuse, spam, links or phone numbers. Content that breaks this may be removed and accounts restricted.<br><br><b>Changes</b><br>These terms may change as Sound Board grows. Continuing to use it means you accept the current version.</div>');
   }
 
   function openLicensesPage(){
@@ -8278,7 +8278,7 @@ function addBookingOptions(d, slot){
   box.innerHTML = '<label for="booking-hours">How long?</label><select class="auth-input" id="booking-hours">'
     + Array.from({ length:max }, (_, i) => '<option value="' + (i + 1) + '">' + (i + 1) + (i ? ' hours' : ' hour') + '</option>').join('')
     + '</select><div id="booking-total" style="display:flex; justify-content:space-between; font-weight:700;"></div>'
-    + '<p style="color:var(--text-faint); font-size:11.5px;"><b>Cancellation:</b> free while the request is pending. Once confirmed, you can cancel or reschedule up to 24 hours before the session. If the studio takes a 50% advance, pay it by UPI once accepted; the rest is paid at the studio.</p>';
+    + '<p style="color:var(--text-faint); font-size:11.5px;"><b>Advance:</b> if the studio asks for one, it is returned in full if the studio cancels or declines, or if you cancel in the app. If you do not attend, the studio keeps it.<br><b>Cancellation:</b> free while the request is pending. Once confirmed, you can cancel or reschedule up to 24 hours before the session. If the studio takes a 50% advance, pay it by UPI once accepted; the rest is paid at the studio.</p>';
   button.before(box);
   if(BACKEND_ENABLED) document.getElementById('booking-total').insertAdjacentHTML('beforebegin', '<label for="booking-weeks">Repeat weekly</label><select class="auth-input" id="booking-weeks"><option value="1">Just once</option><option value="2">2 weeks, same day and time</option><option value="4">4 weeks, same day and time</option></select>');
   const coupon = document.createElement('input');
@@ -8417,9 +8417,41 @@ function slotBox(id, screenId){
   return box;
 }
 let myFeatured = [];
+// Advances on cancelled bookings (and, for studios, upcoming ones they may need to cancel).
+async function showRefunds(){
+  const { data, error } = await sb.rpc('my_refunds');
+  if(error) return;
+  const box = slotBox('home-refunds', 'screen-home');
+  box.innerHTML = data.length ? '<div class="refunds"><h3>Advances and refunds</h3>' + data.map(r => {
+    const btn = (label, act) => '<button class="reset-btn" data-act="' + act + '" data-id="' + esc(r.booking_id) + '">' + label + '</button>';
+    let text, actions = '';
+    if(r.never_received) text = 'The studio says the advance never arrived. Sound Board has been sent a report.';
+    else if(r.refund_ok === false) text = 'Refund reported as not received. Sound Board has been sent a report.';
+    else if(r.mine){
+      if(r.refund_utr){ text = 'Studio refund reference: ' + r.refund_utr + '. Check your account.'; actions = btn('I got my refund', 'got') + btn('I did not', 'missing'); }
+      else text = 'The studio has to return your advance.';
+    } else if(r.refund_utr) text = 'Refund sent. Waiting for the customer to confirm.';
+    else {
+      text = (r.status === 'confirmed' ? 'Advance on an upcoming session. To cancel, first return it' : 'Return this advance') + ' by UPI, then enter the refund reference number.';
+      actions = '<input class="auth-input rf-utr" inputmode="numeric" maxlength="12" placeholder="Refund reference (12 digits)" aria-label="Refund reference">' + btn(r.status === 'confirmed' ? 'Refund and cancel' : 'Send refund reference', 'refund') + (r.received ? '' : btn('Money never arrived', 'never'));
+    }
+    return '<div class="refund"><b>' + esc(clean(r.studio)) + ' · ₹' + Number(r.amount) + '</b><small>' + esc(r.booking_date + ' at ' + r.time_slot) + '</small><p>' + esc(text) + '</p>' + actions + '</div>';
+  }).join('') + '</div>' : '';
+  box.querySelectorAll('[data-act]').forEach(b => b.onclick = async () => {
+    const act = b.dataset.act, id = b.dataset.id;
+    const utr = act === 'refund' ? b.parentNode.querySelector('.rf-utr').value.trim() : null;
+    if(act === 'refund' && !/^[0-9]{12}$/.test(utr)){ showToast('Enter the 12-digit refund reference number.', 'error'); return; }
+    if(!await askYesNo('Are you sure?', act === 'refund' ? 'Only do this after you have sent the money back.' : act === 'never' ? 'This cancels the booking if it is still active and sends Sound Board a report.' : act === 'got' ? 'Confirm the refund reached you.' : 'This sends Sound Board a report.')) return;
+    b.disabled = true;
+    const res = act === 'got' || act === 'missing' ? await sb.rpc('answer_refund', { p_booking:id, p_got:act === 'got' }) : await sb.rpc('studio_refund', { p_booking:id, p_utr:utr });
+    if(res.error || res.data){ b.disabled = false; showToast(res.data || 'Could not save it. Try again.', 'error'); return; }
+    showToast('Saved.'); showRefunds();
+  });
+}
 async function showProfileExtras(){
   if(!BACKEND_ENABLED || !profile.supabaseUserId){ document.getElementById('pin-strip')?.remove(); return; }
   const uid = profile.supabaseUserId;
+  showRefunds();
   const [mine, pub] = await Promise.all([
     sb.from('bookings').select('id, studio_id, booking_date, time_slot, hours, price, status, addons, booking_pins(pin), checked_in_at, series_id, created_at, studios(title)').eq('user_id', uid),
     sb.rpc('public_badges', { p_user: uid })]);
@@ -8839,12 +8871,22 @@ async function openAdvance(id){
   if(a.received){ body.textContent = 'The studio has received your advance of ₹' + a.amount + '.'; return; }
   if(a.paid){ body.textContent = 'This booking is already marked as paid.'; return; }
   if(!['pending','confirmed'].includes(a.status)){ body.textContent = 'This booking is not active.'; return; }
+  if(a.claimed){ body.textContent = 'You told the studio you paid ₹' + a.amount + '. It will confirm once the money arrives. The advance is returned in full if the studio cancels or declines, or if you cancel in the app (possible up to 24 hours before a confirmed session). If you do not attend, the studio keeps it.'; return; }
   if(!a.upi){ body.textContent = 'This studio has not set up UPI yet. Use Message studio to ask how to pay.'; return; }
   const link = 'upi://pay?pa=' + encodeURIComponent(a.upi) + '&pn=' + encodeURIComponent(a.studio) + '&am=' + Number(a.amount) + '&cu=INR&tn=' + encodeURIComponent('Sound Board ' + id.slice(0,8).toUpperCase());
   body.innerHTML = '<p>Pay <b>₹' + Number(a.amount) + '</b> to <b>' + esc(a.upi) + '</b>. The money goes straight to the studio, not to Sound Board.</p><div class="qr"></div>'
     + '<a class="reset-btn" style="display:block; text-align:center; text-decoration:none;" href="' + esc(link) + '">Open my UPI app</a>'
-    + '<p class="empty-note">The studio confirms here once the money reaches it. You will get a notification.</p><button class="apply-btn">Chat with the studio</button>';
-  body.querySelector('.apply-btn').onclick = () => swapSheet(body, () => openChat(id));
+    + '<p class="empty-note">The studio confirms here once the money reaches it. You will get a notification.</p><p class="empty-note">The advance is returned in full if the studio cancels or declines, or if you cancel in the app (possible up to 24 hours before a confirmed session). If you do not attend, the studio keeps it.</p>'
+    + (a.status === 'confirmed' ? '<label class="empty-note">After paying, enter the 12-digit UPI reference number (UTR)<input class="auth-input adv-utr" inputmode="numeric" maxlength="12"></label><button class="apply-btn adv-paid">I have paid</button>' : '<p class="empty-note">Once the studio accepts, come back here to enter your payment reference.</p>')
+    + '<button class="reset-btn adv-chat">Chat with the studio</button>';
+  body.querySelector('.adv-chat').onclick = () => swapSheet(body, () => openChat(id));
+  const paid = body.querySelector('.adv-paid');
+  if(paid) paid.onclick = async () => {
+    paid.disabled = true;
+    const r = await sb.rpc('claim_advance', { p_booking:id, p_utr:body.querySelector('.adv-utr').value.trim() });
+    if(r.error || r.data){ paid.disabled = false; showToast(r.data || 'Could not send it. Try again.', 'error'); return; }
+    body.textContent = 'Sent. The studio will confirm once the money arrives.';
+  };
   const qr = body.querySelector('.qr');
   loadQr().then(() => new QRCode(qr, { text:link, width:200, height:200 })).catch(() => { qr.textContent = 'The QR code did not load. Use the button below or the UPI ID above.'; });
 }
@@ -9371,6 +9413,12 @@ input[type=file]::file-selector-button{font:inherit;font-weight:600;margin-right
 #intro .in-steps h2{font-size:30px}
 #intro .in-steps p{font-size:16px;margin:12px auto 0}
 }
+</style>
+<style>
+.refunds{margin:16px 20px;text-align:left}.refunds h3{margin:0 0 10px}
+.refund{display:flex;flex-direction:column;gap:8px;padding:16px;margin-bottom:12px;border:1px solid var(--amber-dim);border-radius:18px;background:var(--surface-2)}
+.refund small{color:var(--text-dim)}.refund p{margin:0;font-size:13px;line-height:1.5}.refund .auth-input,.refund .reset-btn{margin:0;width:100%}
+.adv-utr{display:block;width:100%;margin:8px 0}dialog .adv-paid,dialog .adv-chat{display:block;width:100%;margin:10px 0 0}dialog label.empty-note{display:block}dialog .empty-note{padding:0;margin:12px 0;text-align:left}
 </style>
 </body>
 </html>
