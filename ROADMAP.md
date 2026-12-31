@@ -18,7 +18,7 @@
 
 ## Stage 4: security and reliability
 - [x] Anonymous access to private database functions removed (phase 11)
-- [ ] Security headers (vercel.json)
+- [x] Security headers (vercel.json)
 - [ ] Audit log of founder and owner actions
 - [ ] Rate limits on bookings, bug reports, applications
 - [ ] Review photo storage rules
