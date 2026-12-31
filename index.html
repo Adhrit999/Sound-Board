@@ -1465,6 +1465,10 @@ setTimeout(bootFinish, 6000);
         <div class="label">Settings</div>
         <div class="nav-indicator"></div>
       </div>
+    <div class="nav-item help-nav" onclick="openHelpDesk()" role="button" tabindex="0">
+      <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 8v5M12 16.5v.5"/></svg>
+      <div class="label">Report a problem</div>
+    </div>
     </div>
     <div class="side-extra" id="side-extra"></div>
     <button class="side-user" id="side-user" onclick="nav('profile')"></button>
@@ -1618,21 +1622,11 @@ setTimeout(bootFinish, 6000);
         </div>
       </div>
 
-      <div class="section" style="margin-top:20px;">
-        <div class="eyebrow">Featured studio</div>
-        <div class="featured-card" onclick="openDetail('a1000000-0000-4000-8000-000000000001')" role="button" tabindex="0" aria-label="View featured studio, Basement 9 Studios">
-          <div class="featured-tag">
-            <div class="vu on"><span></span><span></span><span></span><span></span></div>
-            Featured
-          </div>
-          <div class="featured-body">
-            <h3>Basement 9 Studios</h3>
-            <p>Live room · Analog console · Koramangala</p>
-          </div>
-        </div>
+      <div class="section" id="featured-section" style="margin-top:20px;">
+        <div class="eyebrow">Featured Studios</div>
+        <div class="fc-track" id="fc-track"></div>
+        <div class="fc-dots" id="fc-dots"></div>
       </div>
-
-      <div class="meter-divider"><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span></div>
 
       <div class="section" id="recently-viewed-section" style="display:none; margin-top:0;">
         <div class="section-head"><h2>Recently viewed</h2><span class="see-all" onclick="openVisitedStudios()" role="button" tabindex="0">See all</span></div>
@@ -2000,6 +1994,7 @@ setTimeout(bootFinish, 6000);
           <div class="list-item" onclick="openPrivacyPage()"><div class="list-icon">🔒</div><span>Privacy</span><span class="chev">›</span></div>
           <div class="list-item" onclick="openSettingsSubpage('Payments', payoutsPagePlaceholder())"><div class="list-icon">🧾</div><span>Payments</span><span class="chev">›</span></div>
           <div class="list-item" onclick="openAboutPage()"><div class="list-icon">🎚️</div><span>About</span><span class="chev">›</span></div>
+          <div class="list-item" onclick="openHelpDesk()"><div class="list-icon">⚠️</div><span>Report a problem</span><span class="chev">›</span></div>
           <div class="list-item" onclick="openHelpPage()"><div class="list-icon">💬</div><span>Help</span><span class="chev">›</span></div>
         </div>
       </div>
@@ -8480,31 +8475,40 @@ function slotBox(id, screenId){
   return box;
 }
 let myFeatured = [];
-// Sessions with no check-in: let the customer report a problem.
-async function showRefunds(){
+// Help desk: sessions with no check-in, plus app bugs.
+async function openHelpDesk(){
+  const body = sheet('Report a problem');
+  body.innerHTML = '<div class="rows"></div><button class="reset-btn" style="width:100%">Report a bug in the app</button>';
+  const list = body.querySelector('.rows');
+  body.querySelector('button').onclick = () => swapSheet(body, openReportBug);
+  if(!BACKEND_ENABLED || !profile.supabaseUserId){ list.textContent = 'Sign in to report a problem with a session.'; return; }
+  list.textContent = 'Loading…';
   const { data, error } = await sb.rpc('my_no_checkins');
-  if(error) return;
-  const box = slotBox('home-refunds', 'screen-home');
-  box.innerHTML = (data || []).length ? '<div class="refunds"><h3>Had a problem?</h3>' + data.map(r => '<div class="refund"><b>' + esc(clean(r.studio)) + '</b><small>' + esc(r.booking_date + ' at ' + r.time_slot) + '</small><button class="reset-btn" data-report="' + esc(r.booking_id) + '">Report a problem</button></div>').join('') + '</div>' : '';
-  box.querySelectorAll('[data-report]').forEach(b => b.onclick = () => openReport(b.dataset.report));
+  list.textContent = error ? 'Could not load your sessions.' : data.length ? 'Choose the session.' : 'No recent sessions to report.';
+  (data || []).forEach(r => list.append(rowButton('<span><strong>' + esc(clean(r.studio)) + '</strong><small>' + esc(r.booking_date + ' at ' + r.time_slot) + '</small></span>', () => swapSheet(body, () => openReport(r.booking_id)))));
 }
+function sessionEnd(b){ return new Date(b.booking_date + 'T' + b.time_slot + ':00').getTime() + (b.hours || 1) * 36e5; }
+setInterval(() => {
+  const strip = document.getElementById('pin-strip'); if(!strip) return;
+  strip.querySelectorAll('[data-end]').forEach(x => { if(Date.now() > Number(x.dataset.end)) x.remove(); });
+  if(!strip.children.length) strip.remove();
+}, 30000);
 async function showProfileExtras(){
   if(!BACKEND_ENABLED || !profile.supabaseUserId){ document.getElementById('pin-strip')?.remove(); return; }
   const uid = profile.supabaseUserId;
-  showRefunds();
   const [mine, pub] = await Promise.all([
     sb.from('bookings').select('id, studio_id, booking_date, time_slot, hours, price, status, addons, booking_pins(pin), checked_in_at, series_id, created_at, studios(title)').eq('user_id', uid),
     sb.rpc('public_badges', { p_user: uid })]);
   if(mine.error || pub.error) return;
   mine.data.forEach(b => b.checkin_pin = b.booking_pins ? b.booking_pins.pin : '');
   const now = localDate(new Date());
-  const next = mine.data.filter(b => b.status === 'confirmed' && b.booking_date >= now).sort((a, b) => (a.booking_date + a.time_slot).localeCompare(b.booking_date + b.time_slot))[0];
-  slotBox('home-pass', 'screen-home').innerHTML = next ? passCard(next) : '';
+  const next = mine.data.filter(b => b.status === 'confirmed' && sessionEnd(b) > Date.now()).sort((a, b) => (a.booking_date + a.time_slot).localeCompare(b.booking_date + b.time_slot))[0];
+  slotBox('home-pass', 'screen-home').innerHTML = next && next.booking_date === now ? passCard(next) : '';
   document.getElementById('pin-strip')?.remove();
-  const today = mine.data.filter(b => b.status === 'confirmed' && b.booking_date === now && !b.checked_in_at).sort((a, b) => a.time_slot.localeCompare(b.time_slot));
+  const today = mine.data.filter(b => b.status === 'confirmed' && b.booking_date === now && !b.checked_in_at && sessionEnd(b) > Date.now()).sort((a, b) => a.time_slot.localeCompare(b.time_slot));
   if(today.length){
     const strip = document.createElement('button'); strip.id = 'pin-strip';
-    strip.innerHTML = today.map(b => '<span>Today ' + esc(b.time_slot) + ' · ' + esc(b.studios ? b.studios.title : 'Studio') + ' · PIN <b>' + esc(b.checkin_pin) + '</b></span>').join('');
+    strip.innerHTML = today.map(b => '<span data-end="' + sessionEnd(b) + '">Today ' + esc(b.time_slot) + ' · ' + esc(b.studios ? b.studios.title : 'Studio') + ' · PIN <b>' + esc(b.checkin_pin) + '</b></span>').join('');
     strip.onclick = () => nav('home');
     document.body.append(strip);
   }
@@ -9604,6 +9608,51 @@ function askAttended(n){
     if(d.length > 10 && d.startsWith('91')) d = d.slice(2);
     f.value = d.slice(0, 10); f.inputMode = 'numeric';
   });
+})();
+</script>
+<style>
+.fc-track{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;border-radius:18px}
+.fc-track::-webkit-scrollbar{display:none}
+.fc-slide{flex:0 0 100%;scroll-snap-align:start;height:220px;display:flex;flex-direction:column;justify-content:flex-end;align-items:flex-start;padding:22px;box-sizing:border-box;border:0;color:#fff;text-align:left;font:inherit;cursor:pointer;position:relative;overflow:hidden}
+.fc-slide i{position:absolute;inset:0}
+.fc-slide i+i{background:linear-gradient(transparent 25%,rgba(10,9,8,.85))}
+.fc-slide b{position:relative;font:700 22px 'Space Grotesk',sans-serif}
+.fc-slide span{position:relative;font-size:13px;margin-top:6px;opacity:.85}
+.fc-dots{display:flex;justify-content:center;gap:2px;margin-top:6px}
+.fc-dots button{width:24px;height:24px;border:0;background:none;padding:0;cursor:pointer}
+.fc-dots button::before{content:'';display:block;width:8px;height:8px;margin:auto;border-radius:9px;background:var(--border);transition:width .2s}
+.fc-dots button.on::before{width:20px;background:var(--amber)}
+.help-nav{display:none}
+#season-banner,#seasonal-banner{display:none!important}
+@media(min-width:1024px){.help-nav{display:flex}}
+</style>
+<script>
+// Featured Studios: verified studios first, then by rating. Slides every 5 seconds.
+(function(){
+  const track = document.getElementById('fc-track'), dots = document.getElementById('fc-dots');
+  let drawn = '', hold = 0;
+  const at = () => Math.round(track.scrollLeft / (track.clientWidth || 1));
+  const go = i => track.scrollTo({ left:i * track.clientWidth, behavior:'smooth' });
+  const mark = () => [...dots.children].forEach((d, i) => d.classList.toggle('on', i === at()));
+  function draw(){
+    const list = [...studios].sort((a, b) => (b.verified === true) - (a.verified === true) || b.rating - a.rating).slice(0, 5);
+    const key = list.map(s => s.id + s.name + s.cover).join();
+    if(key === drawn) return;
+    drawn = key;
+    track.innerHTML = list.map(s => '<button type="button" class="fc-slide" onclick="openDetail(\'' + escJs(s.id) + '\')"><i style="' + esc('background:' + studioBgCss(s)) + '"></i><i></i><b>' + esc(s.name) + '</b><span>' + esc(s.loc) + ' · ₹' + Number(s.price) + '/hr</span></button>').join('');
+    dots.innerHTML = list.map((s, i) => '<button type="button" aria-label="Show ' + esc(s.name) + '"></button>').join('');
+    [...dots.children].forEach((d, i) => d.onclick = () => { hold = Date.now() + 10000; go(i); });
+    mark();
+  }
+  track.addEventListener('scroll', mark, { passive:true });
+  ['pointerdown','pointermove','touchstart','wheel','focusin'].forEach(t => track.addEventListener(t, () => hold = Date.now() + 6000, { passive:true }));
+  setInterval(() => {
+    if(document.hidden || Date.now() < hold || !track.clientWidth || matchMedia('(prefers-reduced-motion:reduce)').matches) return;
+    go((at() + 1) % dots.children.length);
+  }, 5000);
+  const base = renderHome;
+  renderHome = function(){ base.apply(this, arguments); draw(); };
+  draw();
 })();
 </script>
 </body>

@@ -315,3 +315,7 @@ Opening hours per weekday, staff accounts with limited access (design the permis
 - `phase61_phone_slots` applied live: 10-digit mobiles enforced, junk number removed, `slot_changes` live signal.
 - Fixed: studio page shown unfilled after reload (blank calendar, empty Similar studios, dead photos button); gallery shows real images; times re-checked on return; recently viewed lasts 30 days and includes booked studios.
 - Checked in demo mode only. Signed-in live times NOT tested. Sample studio pictures are random stock images.
+
+## 31 December 2026: Home tidy-up
+- Featured Studios is a sliding banner (verified first, then rating, up to 5).
+- Report a problem moved to the laptop sidebar and Settings. PIN hides when the session ends; Home shows the PIN card only on the day. Demo-mode check only.
