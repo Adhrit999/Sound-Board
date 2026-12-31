@@ -1950,7 +1950,7 @@ setTimeout(bootFinish, 6000);
             <div class="toggle on" id="reminders-toggle" onclick="onToggleReminders(this)" role="switch" tabindex="0" aria-checked="true" aria-label="Booking reminders"></div>
           </div>
           <div class="reminder-slider-row" id="reminder-slider-row">
-            <input type="range" id="reminder-hours-slider" min="1" max="24" step="1" value="1" oninput="onReminderHoursChange(this.value)">
+            <input type="range" id="reminder-hours-slider" aria-label="Reminder time in hours before the session" min="1" max="24" step="1" value="1" oninput="onReminderHoursChange(this.value)">
           </div>
           <div class="notif-blocked-msg" id="notif-blocked-msg" style="display:none; padding:10px 14px; font-size:11.5px; color:var(--text-faint); line-height:1.5; border-top:1px solid var(--border);">
             Notifications are blocked for this site. To get booking reminders, enable notifications for Sound Board in your browser's site settings.
@@ -2375,7 +2375,7 @@ setTimeout(bootFinish, 6000);
             <div class="filter-label">💰 Max Price</div>
             <span class="range-readout mono" id="price-readout">₹1000/hr</span>
           </div>
-          <input type="range" id="price-slider" min="300" max="1000" step="50" value="1000" oninput="onPriceChange(this.value)">
+          <input type="range" id="price-slider" aria-label="Maximum price per hour in rupees" min="300" max="1000" step="50" value="1000" oninput="onPriceChange(this.value)">
         </div>
 
         <div class="filter-block">
@@ -5054,8 +5054,10 @@ setTimeout(bootFinish, 6000);
   // like studio cards, since it's delegated on document).
   document.addEventListener('keydown', function(e){
     if(e.key !== 'Enter' && e.key !== ' ') return;
-    const el = e.target.closest('[role="button"], [role="switch"]');
+    const el = e.target.closest('[role="button"], [role="switch"], [role="link"]');
     if(!el) return;
+    // Links open with Enter only; real <a> and <button> elements already do this natively.
+    if(el.getAttribute('role') === 'link' && (e.key !== 'Enter' || /^(A|BUTTON)$/.test(el.tagName))) return;
     // Only intercept Space for these — a real <input>/<textarea> inside
     // one of these roles should keep its normal typing behavior.
     const tag = e.target.tagName;
@@ -9417,7 +9419,7 @@ dialog.chatx .sheet-x:focus:not(:focus-visible){outline:none}
 /* Readable small text in both themes */
 :root{--text-faint:#8F877A}
 .app.theme-light{--text-faint:#6F6657}
-.theme-light :is(.eyebrow,.see-all,.rating,.price,.chip.on,.new,.ws-kpis b.big,.board .v){color:color-mix(in srgb,var(--amber) 62%,#000)!important}
+.theme-light :is(.eyebrow,.see-all,.rating,.price,.chip.on,.new,.ws-kpis b.big,.board .v,.nav-item.active,.sort-opt.active){color:color-mix(in srgb,var(--amber) 62%,#000)!important}
 .featured-tag{color:#F0A63C!important;background:#161310!important}
 </style>
 <style>
