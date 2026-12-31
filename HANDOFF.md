@@ -256,3 +256,8 @@ Opening hours per weekday, staff accounts with limited access (design the permis
 - `phase50_refund_followup.sql` is applied. Customers can add a missed advance reference for 7 days after a confirmed booking is cancelled. Hourly job: reminder after 1 day, founder report after 3 days (no answer, or not refunded). Report when a studio says "never arrived" twice in 90 days. A refund reference cannot be reused.
 - Database tested in a rolled-back transaction (not the twice-in-90-days report). 24-hour rule rechecked. Screen checked only with a stubbed backend. Not tested signed in.
 - Still impossible without a payment gateway: forcing a refund, or checking that a UPI reference is real.
+
+## 31 December 2026: advance loopholes
+- `phase51_advance_loopholes.sql` and a column grant (last line below) are applied. Closed: received/undo then "never arrived"; confirmed moved back to pending; studio deleted with advances open; late reference blocked by removing UPI or marking paid; automatic reports visible to customers. Every advance change is logged in `advance_events`. Founder report view shows booking details, history and a required resolution note.
+- Database tested as studio, customer and founder in a rolled-back transaction. Report screen tested with a stub only. Not tested signed in on the live site.
+- Open: a studio that keeps the booking but turns the customer away (customer must report within the chat window); UPI references cannot be verified; a late reference after 7 days is not accepted.

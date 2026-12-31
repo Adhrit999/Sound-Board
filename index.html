@@ -8992,9 +8992,15 @@ async function drawReports(){
     const body = sheet('Report');
     body.innerHTML = '<p>' + esc(r.body) + '</p>';
     if(r.proof){ const { data:link } = await sb.storage.from('report-proof').createSignedUrl(r.proof, 300); if(link) body.insertAdjacentHTML('beforeend', '<img alt="Screenshot proof" style="max-width:100%;border-radius:10px" src="' + esc(link.signedUrl) + '">'); }
+    if(admin.data === true){
+      const { data:info } = await sb.rpc('report_details', { p_id:r.id });
+      if(info) body.insertAdjacentHTML('beforeend', Object.entries(info).filter(e => e[1] !== null).map(([k, v]) => '<p style="font-size:13px;overflow-wrap:anywhere"><b>' + esc(k) + ':</b> ' + (Array.isArray(v) ? '<br>' + v.map(x => esc(x)).join('<br>') : esc(String(v))) + '</p>').join(''));
+    }
     if(admin.data === true && !r.resolved_at){
+      const note = document.createElement('input'); note.className = 'auth-input'; note.maxLength = 300; note.placeholder = 'What did you check and decide?';
+      body.append(note);
       const done = document.createElement('button'); done.className = 'apply-btn'; done.textContent = 'Mark resolved';
-      done.onclick = async () => { const { error } = await sb.from('chat_reports').update({ resolved_at:new Date().toISOString() }).eq('id', r.id); if(error){ showToast('That did not save.', 'error'); return; } body.closest('dialog').close(); drawReports(); };
+      done.onclick = async () => { if(!note.value.trim()){ showToast('Write what you decided first.', 'error'); return; } const { error } = await sb.from('chat_reports').update({ resolved_at:new Date().toISOString(), resolve_note:note.value.trim() }).eq('id', r.id); if(error){ showToast('That did not save.', 'error'); return; } body.closest('dialog').close(); drawReports(); };
       body.append(done);
     }
   })));
