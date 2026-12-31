@@ -261,3 +261,7 @@ Opening hours per weekday, staff accounts with limited access (design the permis
 - `phase51_advance_loopholes.sql` and a column grant (last line below) are applied. Closed: received/undo then "never arrived"; confirmed moved back to pending; studio deleted with advances open; late reference blocked by removing UPI or marking paid; automatic reports visible to customers. Every advance change is logged in `advance_events`. Founder report view shows booking details, history and a required resolution note.
 - Database tested as studio, customer and founder in a rolled-back transaction. Report screen tested with a stub only. Not tested signed in on the live site.
 - Open: a studio that keeps the booking but turns the customer away (customer must report within the chat window); UPI references cannot be verified; a late reference after 7 days is not accepted.
+
+## 31 December 2026: permanent receipt history
+- Applied live: `phase52_advance_history` and `phase52b` (summary in `phase52_advance_history.sql`). Full SQL is in the Supabase migration list, not in the repo.
+- Home shows "Report a problem" for sessions with no PIN check-in (30 days). Not tested signed in.

@@ -8419,11 +8419,12 @@ function slotBox(id, screenId){
 let myFeatured = [];
 // Advances on cancelled bookings (and, for studios, upcoming ones they may need to cancel).
 async function showRefunds(){
-  const [{ data, error }, late] = await Promise.all([sb.rpc('my_refunds'), sb.rpc('my_late_advances')]);
+  const [{ data, error }, late, missed] = await Promise.all([sb.rpc('my_refunds'), sb.rpc('my_late_advances'), sb.rpc('my_no_checkins')]);
   if(error) return;
   const extra = (late.data || []).map(r => '<div class="refund"><b>' + esc(clean(r.studio)) + ' · ₹' + Number(r.amount) + '</b><small>' + esc(r.booking_date + ' at ' + r.time_slot) + '</small><p>Cancelled. If you paid the advance, enter its UPI reference number so the studio has to return it.</p><input class="auth-input rf-utr" inputmode="numeric" maxlength="12" placeholder="Your payment reference (12 digits)" aria-label="Payment reference"><button class="reset-btn" data-act="late" data-id="' + esc(r.booking_id) + '">I paid an advance</button></div>').join('');
   const box = slotBox('home-refunds', 'screen-home');
-  box.innerHTML = data.length || extra ? '<div class="refunds"><h3>Advances and refunds</h3>' + data.map(r => {
+  const turned = (missed.data || []).map(r => '<div class="refund"><b>' + esc(clean(r.studio)) + '</b><small>' + esc(r.booking_date + ' at ' + r.time_slot) + '</small><p>The studio did not check you in. If you were turned away, report it.</p><button class="reset-btn" data-report="' + esc(r.booking_id) + '">Report a problem</button></div>').join('');
+  box.innerHTML = data.length || extra || turned ? '<div class="refunds"><h3>Advances and refunds</h3>' + data.map(r => {
     const btn = (label, act) => '<button class="reset-btn" data-act="' + act + '" data-id="' + esc(r.booking_id) + '">' + label + '</button>';
     let text, actions = '';
     if(r.never_received) text = 'The studio says the advance never arrived. Sound Board has been sent a report.';
@@ -8437,7 +8438,8 @@ async function showRefunds(){
       actions = '<input class="auth-input rf-utr" inputmode="numeric" maxlength="12" placeholder="Refund reference (12 digits)" aria-label="Refund reference">' + btn(r.status === 'confirmed' ? 'Refund and cancel' : 'Send refund reference', 'refund') + (r.received ? '' : btn('Money never arrived', 'never'));
     }
     return '<div class="refund"><b>' + esc(clean(r.studio)) + ' · ₹' + Number(r.amount) + '</b><small>' + esc(r.booking_date + ' at ' + r.time_slot) + '</small><p>' + esc(text) + '</p>' + actions + '</div>';
-  }).join('') + extra + '</div>' : '';
+  }).join('') + extra + turned + '</div>' : '';
+  box.querySelectorAll('[data-report]').forEach(b => b.onclick = () => openReport(b.dataset.report));
   box.querySelectorAll('[data-act]').forEach(b => b.onclick = async () => {
     const act = b.dataset.act, id = b.dataset.id;
     const needsRef = act === 'refund' || act === 'late';

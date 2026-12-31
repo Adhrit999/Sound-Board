@@ -1,0 +1,7 @@
+-- APPLIED to the live database (migrations phase52 and phase52b). Do not run. Record of changes:
+-- * Reports cannot be deleted by users. advance_events also stores the previous values (old_data).
+-- * "Received" is permanent history (ever_received). Undo keeps the row and the customer's reference; "never arrived" is refused afterwards.
+-- * A customer can add their reference to a studio-made advance row.
+-- * Late reference window 30 days (was 7). Report details show PIN check-in.
+-- * A studio with payment or report history cannot be deleted.
+-- * my_no_checkins(): past 30 days, sessions with no PIN check-in, so the customer can report being turned away.
