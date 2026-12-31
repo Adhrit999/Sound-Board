@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Sound Board: music studios by the hour</title>
+<title>Sound Board</title>
 <meta name="description" content="Book rehearsal and recording studios in Bengaluru by the hour, for solo artists, bands and producers.">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png?v=2">
@@ -1404,11 +1404,18 @@ dialog.ask div{display:flex;gap:12px}dialog.ask button{flex:1;width:auto;height:
 .upi-card{display:flex;flex-direction:column;gap:8px}.upi-card .auth-input,.upi-card .tick{margin:0 0 6px}
 dialog.sheet p{margin:0 0 12px;line-height:1.55;overflow-wrap:anywhere}
 #screen-detail{padding-bottom:0!important}
-#boot{position:fixed;inset:0;z-index:2147483647;display:flex;align-items:center;justify-content:center;background:#14120F;color:#F0A63C;font:700 20px system-ui,sans-serif}
+#boot{position:fixed;inset:0;z-index:2147483647;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;background:#14120F;color:#F4EFE6}
+#boot .eq{display:flex;align-items:center;gap:5px;height:40px}
+#boot .eq i{width:5px;height:40px;border-radius:3px;background:#F0A63C;animation:eq 1s ease-in-out infinite}
+#boot .eq i:nth-child(2){animation-delay:.15s}#boot .eq i:nth-child(3){animation-delay:.3s}#boot .eq i:nth-child(4){animation-delay:.45s}#boot .eq i:nth-child(5){animation-delay:.6s}
+@keyframes eq{0%,100%{transform:scaleY(.3)}50%{transform:scaleY(1)}}
+#boot .bn{font:700 22px 'Space Grotesk',system-ui,sans-serif;letter-spacing:.04em}
+#boot .bar{width:140px;height:2px;border-radius:2px;background:linear-gradient(90deg,transparent,#F0A63C,transparent) #2c2720;background-size:60% 100%;background-repeat:no-repeat;animation:slide 1.2s linear infinite}
+@keyframes slide{from{background-position:-150% 0}to{background-position:250% 0}}
 </style>
 </head>
 <body>
-<div id="boot">Sound Board</div>
+<div id="boot" role="status" aria-label="Loading Sound Board"><div class="eq"><i></i><i></i><i></i><i></i><i></i></div><div class="bn">Sound Board</div><div class="bar"></div></div>
 <script>
 window.bootDone = function(){
   const go = () => setTimeout(() => document.getElementById('boot')?.remove(), 250);
@@ -8742,7 +8749,7 @@ const LIVE_ID = /^[0-9a-f-]{36}$/i;
 function bookingExtras(b){
   if(!BACKEND_ENABLED || !LIVE_ID.test(b.id)) return '';
   return '<div style="display:flex; gap:8px; flex-wrap:wrap;"><button class="reset-btn" onclick="openChat(\'' + escJs(b.id) + '\')">Message studio</button>'
-    + (['pending','confirmed'].includes(b.status) ? '<button class="reset-btn" onclick="showStudioPhone(\'' + escJs(b.id) + '\')">Phone and payment</button>' : '') + '</div>';
+    + (['pending','confirmed'].includes(b.status) ? '<button class="reset-btn" onclick="showStudioPhone(\'' + escJs(b.id) + '\')">Contact &amp; payment</button>' : '') + '</div>';
 }
 // A popup that the Back button closes without leaving the screen underneath.
 function sheet(title){
@@ -8806,7 +8813,7 @@ async function openChat(first){
     who.querySelector('small').textContent = h.as_studio ? (h.verified ? 'Verified customer · tap for history' : 'Not verified yet · tap for history') : 'View studio page';
     trust.innerHTML = trustText(h);
     q('.cx-strip span').textContent = h.when + ' · ' + h.status;
-    q('.cx-act').textContent = h.as_studio ? 'Send discount code' : 'Studio phone';
+    q('.cx-act').textContent = h.as_studio ? 'Send discount code' : 'Contact & payment';
     q('.cx-act').hidden = !['pending','confirmed'].includes(h.status) || (h.as_studio && !['owner','manager'].includes(h.my_role));
     if(h.my_role === 'viewer'){ box.style.display = 'none'; q('.cx-quick').style.display = 'none'; } else { box.style.display = ''; q('.cx-quick').style.display = ''; }
     const quick = q('.cx-quick'); quick.textContent = '';
@@ -8857,14 +8864,17 @@ function loadQr(){
   });
 }
 async function showStudioPhone(id){
-  const body = sheet('Phone and payment');
+  const body = sheet('Contact & payment');
   body.textContent = 'Loading…';
   const { data, error } = await sb.rpc('booking_contact', { p_booking:id });
   if(error){ body.textContent = 'Could not load this. Try again.'; return; }
   if(data && data.pay){ showPay(body, id, data); return; }
-  body.textContent = !data ? 'Only the customer who made this booking can see this, once the studio accepts it.'
-    : data.phone ? data.studio + ': ' + data.phone
-    : data.studio + ' has not added a phone number yet. Please send a message instead.';
+  if(!data){ body.textContent = 'Contact details appear here for the customer once the studio accepts the booking.'; return; }
+  const line = (label, text) => { const p = document.createElement('p'); const k = document.createElement('b'); k.textContent = label + ': '; p.append(k, text); body.append(p); };
+  body.textContent = '';
+  line('Studio', data.studio);
+  line('Phone', data.phone || 'Not added yet. Please send a message instead.');
+  line('Payment', data.status === 'confirmed' || data.status === 'completed' ? 'Pay the studio directly when you arrive.' : 'No payment is due.');
 }
 </script>
 <style>

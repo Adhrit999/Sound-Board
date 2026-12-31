@@ -301,3 +301,6 @@ Opening hours per weekday, staff accounts with limited access (design the permis
 
 ## 31 December 2026: screenshot fixes
 - Book Now bar is sticky at the bottom; loading cover (`#boot`) hides the page until sign-in is restored; clearer phone messages; spacing for UPI fields and tick boxes. Front end only. Checked in demo mode at 627px, not signed in.
+
+## 31 December 2026: wording and loading screen
+- Tab title is "Sound Board". "Contact & payment" replaces "Studio phone". New animated loading screen. Demo-mode check only.
