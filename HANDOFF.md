@@ -332,4 +332,8 @@ Opening hours per weekday, staff accounts with limited access (design the permis
 ## 31 December 2026: photo speed, dots, touch, quick audit
 - Viewer preloads photos and shows a spinner; uploads are shrunk to 1600px; banner does not re-centre under a finger; banner arrows hidden on touch; dot styles reset (underline cause not confirmed).
 - Static check only (no browser run). Not tested on iPhone or iPad.
-- For the full security pass: `studio_reviews_v2` gives anonymous callers reviewer IDs.
+- Correction: `studio_reviews_v2` gives reviewer IDs only to signed-in users (public profiles), not anonymous ones.
+
+## 31 December 2026: security audit
+- `phase62_evidence_list.sql` applied: any signed-in user could list expired proof file names; now founder only. Not tested signed in.
+- Reviewed: write policies, profile role guard, definer functions without a caller check, payment endpoints. No other change.
