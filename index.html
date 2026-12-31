@@ -3047,6 +3047,7 @@ dialog.ask div{display:flex;gap:12px}dialog.ask button{flex:1;width:auto;height:
     document.querySelectorAll('.nav-item[data-screen="' + screen + '"]').forEach(t => { t.classList.add('active'); t.setAttribute('aria-current', 'page'); });
     document.getElementById('screen-' + screen).scrollTop = 0;
     if(screen === 'messages') loadInbox();
+    if(screen === 'refunds' && window.loadRefunds) loadRefunds();
     logPageView(screen);
     saveActiveScreen(screen);
     // A primary tab switch is a fresh context, not "going deeper" — clear
@@ -8419,7 +8420,7 @@ function slotBox(id, screenId){
 let myFeatured = [];
 // Advances on cancelled bookings (and, for studios, upcoming ones they may need to cancel).
 async function showRefunds(){
-  const [{ data, error }, late, missed] = await Promise.all([sb.rpc('my_refunds'), sb.rpc('my_late_advances'), sb.rpc('my_no_checkins')]);
+  const [{ data, error }, late, missed] = await Promise.all([Promise.resolve({ data:[] }), sb.rpc('my_late_advances'), sb.rpc('my_no_checkins')]);
   if(error) return;
   const extra = (late.data || []).map(r => '<div class="refund"><b>' + esc(clean(r.studio)) + ' · ₹' + Number(r.amount) + '</b><small>' + esc(r.booking_date + ' at ' + r.time_slot) + '</small><p>Cancelled. If you paid the advance, enter its UPI reference number so the studio has to return it.</p><input class="auth-input rf-utr" inputmode="numeric" maxlength="12" placeholder="Your payment reference (12 digits)" aria-label="Payment reference"><button class="reset-btn" data-act="late" data-id="' + esc(r.booking_id) + '">I paid an advance</button></div>').join('');
   const box = slotBox('home-refunds', 'screen-home');
@@ -8881,7 +8882,7 @@ async function openAdvance(id){
   body.innerHTML = '<p>Pay <b>₹' + Number(a.amount) + '</b> to <b>' + esc(a.upi) + '</b>. The money goes straight to the studio, not to Sound Board.</p><div class="qr"></div>'
     + '<a class="reset-btn" style="display:block; text-align:center; text-decoration:none;" href="' + esc(link) + '">Open my UPI app</a>'
     + '<p class="empty-note">The studio confirms here once the money reaches it. You will get a notification.</p><p class="empty-note">The advance is returned in full if the studio cancels or declines, or if you cancel in the app (possible up to 24 hours before a confirmed session). If you do not attend, the studio keeps it.</p>'
-    + (a.status === 'confirmed' ? '<label class="empty-note">After paying, enter the 12-digit UPI reference number (UTR)<input class="auth-input adv-utr" inputmode="numeric" maxlength="12"></label><button class="apply-btn adv-paid">I have paid</button>' : '<p class="empty-note">Once the studio accepts, come back here to enter your payment reference.</p>')
+    + (a.status === 'confirmed' ? '<label class="empty-note">After paying, enter the 12-digit UPI reference number (UTR)<input class="auth-input adv-utr" inputmode="numeric" maxlength="12"></label><button class="apply-btn adv-paid">Submit payment reference</button>' : '<p class="empty-note">Once the studio accepts, come back here to enter your payment reference.</p>')
     + '<button class="reset-btn adv-chat">Chat with the studio</button>';
   body.querySelector('.adv-chat').onclick = () => swapSheet(body, () => openChat(id));
   const paid = body.querySelector('.adv-paid');
@@ -9287,6 +9288,93 @@ dialog.chatx .sheet-x:focus:not(:focus-visible){outline:none}
 .js-rv .rv{opacity:0;transform:translateY(40px);transition:opacity .7s var(--d,0ms),transform .7s var(--d,0ms) cubic-bezier(.2,.7,.2,1)}.js-rv .rv.in{opacity:1;transform:none}
 @media(prefers-reduced-motion:reduce){#intro{scroll-behavior:auto}#intro *{animation:none!important;transition:none!important}.js-rv .rv{opacity:1;transform:none}}
 </style>
+<script>
+(function(){
+const LABEL={active:'Advance held',due:'Refund due',proof:'Awaiting customer',disputed:'Disputed',review:'Under review',closed:'Closed'};
+let all=[],tab='open',openId=null;
+const screen=document.createElement('div');screen.className='screen';screen.id='screen-refunds';
+screen.innerHTML='<div class="content"><div class="studios-head"><div class="page-title">Refunds</div></div><div class="section rc"><p class="rc-sub">Every advance, refund and dispute, with its proof and history. Sound Board does not hold your money.</p><div class="inbox-tabs rc-tabs"><button class="chip on" data-t="open">Open cases</button><button class="chip" data-t="active">Advances</button><button class="chip" data-t="closed">Closed</button></div><div class="rc-list"></div></div></div>';
+document.getElementById('screen-messages').after(screen);
+document.querySelectorAll('.nav-item[data-screen="messages"]').forEach(m=>{const n=m.cloneNode(true);n.dataset.screen='refunds';n.setAttribute('onclick',"nav('refunds')");n.querySelector('.label').textContent='Refunds';n.querySelectorAll('[id]').forEach(e=>e.remove());const s=n.querySelector('svg');if(s)s.outerHTML='<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 9h11a5 5 0 0 1 0 10H9M4 9l4-4M4 9l4 4"/></svg>';window.loadRefunds=load;m.after(n)});
+const list=screen.querySelector('.rc-list'),day=v=>new Date(v).toLocaleString('en-IN',{day:'numeric',month:'short',hour:'numeric',minute:'2-digit'});
+screen.querySelectorAll('[data-t]').forEach(t=>t.onclick=()=>{tab=t.dataset.t;openId=null;screen.querySelectorAll('[data-t]').forEach(x=>x.classList.toggle('on',x===t));draw()});
+async function load(){
+ if(!BACKEND_ENABLED||!profile.supabaseUserId){list.textContent='Sign in to see your refunds.';return}
+ list.textContent='Loading…';
+ const {data,error}=await sb.rpc('refund_cases');
+ if(error){list.textContent='Could not load your cases. Try again.';return}
+ all=data;draw();
+}
+function next(c){
+ if(c.state==='closed')return 'This case is closed.';
+ if(c.state==='active')return 'The advance is recorded. No action is needed unless the session is cancelled.';
+ if(c.state==='due')return 'The studio must refund ₹'+c.amount+' and submit proof within 48 hours.';
+ if(c.state==='proof')return 'The customer has 72 hours to check their bank account and respond.';
+ if(c.state==='disputed')return 'Sound Board is comparing the studio’s proof with the customer’s statement.';
+ return 'Sound Board is reviewing this case.';
+}
+function draw(){
+ const shown=all.filter(c=>tab==='closed'?c.state==='closed':tab==='active'?c.state==='active':!['closed','active'].includes(c.state));
+ list.innerHTML=shown.length?'':'<div class="rc-card">Nothing here.</div>';
+ shown.forEach(c=>{
+  const el=document.createElement('div');el.className='rc-card';
+  el.innerHTML='<button class="rc-head"><span><strong>'+esc(clean(c.studio))+'</strong><small>'+esc(c.booking_date+' at '+c.time_slot)+' · Case '+esc(c.id.slice(0,8).toUpperCase())+'</small></span><span class="rc-side"><b>₹'+Number(c.amount)+'</b><em class="rc-'+c.state+'">'+LABEL[c.state]+'</em></span></button>';
+  el.firstChild.onclick=()=>{openId=openId===c.id?null:c.id;draw()};
+  if(openId===c.id)detail(el,c);
+  list.append(el);
+ });
+}
+function detail(el,c){
+ const d=document.createElement('div');d.className='rc-body';el.append(d);
+ const step=c.state==='closed'?4:c.state==='disputed'||c.state==='review'?3:c.refund_utr?2:c.state==='due'?1:0;
+ d.innerHTML='<ol class="rc-steps">'+['Advance','Refund due','Proof sent','Review','Closed'].map((s,i)=>'<li class="'+(i<=step?'done':'')+'">'+s+'</li>').join('')+'</ol><p class="rc-next">'+esc(next(c))+'</p><dl>'+[['Advance reference',c.utr],['Refund reference',c.refund_utr],['Refund paid on',c.paid_on],['Studio’s reason',c.reason],['Customer’s note',c.dispute_note],['Sound Board’s decision',c.decision&&({refunded:'Refund confirmed',not_refunded:'Refund not proven. The studio must pay.',no_payment:'No advance payment found'})[c.decision]],['Decision notes',c.decided_note]].filter(r=>r[1]).map(r=>'<dt>'+r[0]+'</dt><dd>'+esc(r[1])+'</dd>').join('')+'</dl>';
+ [['Studio’s payment proof',c.proof_path],['Customer’s bank statement',c.dispute_path]].forEach(([t,p])=>{if(!p)return;btn(d,'View '+t.toLowerCase(),'reset-btn',async()=>{const w=window.open('','_blank');const {data}=await sb.storage.from('report-proof').createSignedUrl(p,300);if(data&&w)w.location=data.signedUrl;else{w&&w.close();showToast('Could not open the file.','error')}})});
+ if(c.is_studio||c.is_admin){
+  if(c.state==='active'&&['pending','confirmed'].includes(c.booking_status)){const r=field(d,'Why can you not host this session?','textarea');btn(d,'Cancel session and open refund case','apply-btn',()=>run('case_open',{p_booking:c.id,p_reason:r.value},'This cancels the session and you must refund ₹'+c.amount+'.'))}
+  if(c.state==='due'){
+   d.insertAdjacentHTML('beforeend','<h4>Submit refund proof</h4>');
+   const u=field(d,'UPI reference (12 digits)'),w=field(d,'Date paid','input','date'),f=field(d,'Screenshot or bank statement (image or PDF, up to 5 MB). Hide unrelated entries.','input','file');
+   btn(d,'Submit proof','apply-btn',async b=>{const p=await upload(f,b);if(p)run('case_refund',{p_booking:c.id,p_utr:u.value.trim(),p_paid_on:w.value||null,p_proof:p},'Submit only after the money has been sent. False proof leads to a ban.')});
+   if(!c.ever_received)btn(d,'The advance never arrived','reset-btn',()=>run('studio_refund',{p_booking:c.id,p_utr:null},'Sound Board will ask both sides for proof.'));
+  }
+ }
+ if(c.is_customer&&c.refund_utr&&['proof','review'].includes(c.state)){
+  d.insertAdjacentHTML('beforeend','<h4>Did the money reach your bank account?</h4>');
+  btn(d,'Confirm refund received','apply-btn',()=>run('answer_refund',{p_booking:c.id,p_got:true},'This closes the case.'));
+  const n=field(d,'If not received, describe what you checked','textarea'),f=field(d,'Your bank statement for that date (hide unrelated entries and balance)','input','file');
+  btn(d,'Dispute: refund not received','reset-btn',async b=>{const p=await upload(f,b);if(p)run('case_dispute',{p_booking:c.id,p_note:n.value,p_proof:p},'A false dispute leads to a ban.')});
+ }
+ if(c.is_admin&&['disputed','review','proof','due'].includes(c.state)){
+  d.insertAdjacentHTML('beforeend','<h4>Your decision</h4>');
+  const n=field(d,'What did you check?','textarea');
+  [['refunded','Refund confirmed: close'],['not_refunded','Refund not proven: studio must pay'],['no_payment','No advance was paid: close']].forEach(([k,t])=>btn(d,t,'reset-btn',()=>run('case_decide',{p_booking:c.id,p_outcome:k,p_note:n.value},t+'?')));
+ }
+ d.insertAdjacentHTML('beforeend','<h4>History</h4><ul class="rc-log">'+(c.history||[]).filter(h=>h.what).map(h=>'<li><span>'+esc(h.what)+'</span><small>'+esc(day(h.at))+'</small></li>').join('')+'</ul>');
+}
+function field(d,label,tag='input',type){const l=document.createElement('label');l.textContent=label;const i=document.createElement(tag);i.className='auth-input';if(type)i.type=type;if(type==='file')i.accept='image/png,image/jpeg,image/webp,application/pdf';l.append(i);d.append(l);return i}
+function btn(d,t,cls,fn){const b=document.createElement('button');b.className=cls;b.textContent=t;b.onclick=()=>fn(b);d.append(b)}
+async function upload(input,b){
+ const f=input.files[0];if(!f||f.size>5*1048576){showToast('Attach a file up to 5 MB.','error');return null}
+ b.disabled=true;const path=profile.supabaseUserId+'/'+Date.now()+'.'+(f.type.split('/')[1]||'bin');
+ const {error}=await sb.storage.from('report-proof').upload(path,f,{contentType:f.type});b.disabled=false;
+ if(error){showToast('The file did not upload.','error');return null}return path;
+}
+async function run(fn,args,warn){
+ if(!await askYesNo('Please confirm',warn))return;
+ const r=await sb.rpc(fn,args);
+ if(r.error||r.data){showToast(r.data||'That did not save. Try again.','error');return}
+ showToast('Saved.');load();
+}
+})();
+</script>
+<style>
+.rc{max-width:760px}.rc-sub{color:var(--text-dim);font-size:13px}.rc-card{border:1px solid var(--border);border-radius:18px;background:var(--surface-2);margin:12px 0;padding:16px}
+.rc-head{all:unset;cursor:pointer;display:flex;justify-content:space-between;gap:12px;width:100%}.rc-head:focus-visible{outline:2px solid var(--amber)}.rc-head span{display:flex;flex-direction:column;gap:4px}.rc-head small,.rc-log small,.rc dt{color:var(--text-dim)}.rc-side{align-items:flex-end}
+.rc-side em{font-style:normal;font-size:12px;padding:3px 10px;border-radius:99px;border:1px solid var(--amber);color:var(--amber)}.rc-side em.rc-closed{border-color:var(--border);color:var(--text-dim)}
+.rc-body{margin-top:14px;display:flex;flex-direction:column;gap:10px}.rc-steps{display:flex;gap:4px;list-style:none;padding:0;margin:0}.rc-steps li{flex:1;border-top:4px solid var(--border);padding-top:6px;font-size:10px}.rc-steps li.done{border-color:var(--amber)}
+.rc dl{margin:0}.rc dt{font-size:12px}.rc dd{margin:0 0 8px;overflow-wrap:anywhere}.rc label{display:flex;flex-direction:column;gap:6px;font-size:13px}.rc-body button{margin:0;width:100%}.rc-log{list-style:none;padding:0;margin:0}.rc-log li{display:flex;justify-content:space-between;gap:10px;padding:7px 0;border-bottom:1px solid var(--border);font-size:13px}
+</style>
+
 <script>
 // Public homepage, shown to signed-out visitors before sign-in. Back returns to it.
 (function(){

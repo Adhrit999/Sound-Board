@@ -265,3 +265,7 @@ Opening hours per weekday, staff accounts with limited access (design the permis
 ## 31 December 2026: permanent receipt history
 - Applied live: `phase52_advance_history` and `phase52b` (summary in `phase52_advance_history.sql`). Full SQL is in the Supabase migration list, not in the repo.
 - Home shows "Report a problem" for sessions with no PIN check-in (30 days). Not tested signed in.
+
+## 31 December 2026: Refunds tab
+- `phase53` applied: refund cases (studio cancel with reason, proof upload, customer confirm or dispute with statement, founder decision, studios overdue by 48h cannot take bookings). PDF allowed in `report-proof`.
+- Database flow tested rolled back; tab tested with stub data. File upload, proof viewing and signed-in use not tested.
