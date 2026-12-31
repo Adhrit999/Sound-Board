@@ -310,3 +310,8 @@ Opening hours per weekday, staff accounts with limited access (design the permis
 - Open views refresh on database events and every 20 seconds (not while typing or with a popup open).
 - Founder sets the studio phone in the UPI card. Attendance popup, full loading bar, time-button and booking-review spacing fixed.
 - Checked in demo mode only. Signed-in live updates NOT tested.
+
+## 31 December 2026: second screenshot round
+- `phase61_phone_slots` applied live: 10-digit mobiles enforced, junk number removed, `slot_changes` live signal.
+- Fixed: studio page shown unfilled after reload (blank calendar, empty Similar studios, dead photos button); gallery shows real images; times re-checked on return; recently viewed lasts 30 days and includes booked studios.
+- Checked in demo mode only. Signed-in live times NOT tested. Sample studio pictures are random stock images.

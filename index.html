@@ -1619,7 +1619,7 @@ setTimeout(bootFinish, 6000);
       </div>
 
       <div class="section" style="margin-top:20px;">
-        <div class="eyebrow">On the board tonight</div>
+        <div class="eyebrow">Featured studio</div>
         <div class="featured-card" onclick="openDetail('a1000000-0000-4000-8000-000000000001')" role="button" tabindex="0" aria-label="View featured studio, Basement 9 Studios">
           <div class="featured-tag">
             <div class="vu on"><span></span><span></span><span></span><span></span></div>
@@ -3026,7 +3026,7 @@ setTimeout(bootFinish, 6000);
           filter: 'user_id=eq.' + profile.supabaseUserId,
         }, (payload) => {
           updateNotifBadge(unreadNotificationCount + 1);
-          if(payload.new.title === 'Did you still attend?') askAttended(payload.new);
+          if(payload.new.title === 'Cancelled by the studio') askAttended(payload.new);
           else showToast(payload.new.title, /cancel|declin|expired|not received|removed/i.test(payload.new.title) ? 'info' : '');
           if(document.querySelector('#screen-notifications.active')){ const n = subpageStack.length; openNotificationCenter(); subpageStack.length = n; }
           refreshBookingsView();
@@ -3069,6 +3069,11 @@ setTimeout(bootFinish, 6000);
   window.addEventListener('focus', restoreActiveScreenIfNeeded);
 
   function nav(screen){
+    if(['detail','gallery','booking-review','booking-confirmation'].includes(screen)){
+      let id = currentDetailId; try { id = id || sessionStorage.getItem('sb_detail'); } catch(e){}
+      if(studios.some(s => s.id === id)) return openDetail(id);
+      screen = 'home';
+    }
     if(!document.getElementById('screen-' + screen)) screen = 'home';
     window.viewTurn = (window.viewTurn || 0) + 1; closeInfoModal();
     document.getElementById('app-root').classList.remove('showing-detail');
@@ -3962,7 +3967,9 @@ setTimeout(bootFinish, 6000);
   // the active profile, nothing hardcoded.
   function renderHome(){
     // ---- Continue browsing (single most-recent studio) ----
-    const lastVisitedId = profile.visitedStudios[0];
+    const seenAt = profile.visitedAt || (profile.visitedAt = {}), now = Date.now();
+    profile.visitedStudios = profile.visitedStudios.filter(id => now - (seenAt[id] || (seenAt[id] = now)) < 30 * 864e5);
+    const lastVisitedId = null; // the list below already starts with the latest studio
     const lastVisited = lastVisitedId ? studios.find(s => s.id === lastVisitedId) : null;
     const continueSection = document.getElementById('continue-browsing-section');
     if(lastVisited){
@@ -3976,7 +3983,7 @@ setTimeout(bootFinish, 6000);
     }
 
     // ---- Recently viewed (up to 6, excluding the one already shown above) ----
-    const recentlyViewedIds = profile.visitedStudios.slice(1, 7);
+    const recentlyViewedIds = profile.visitedStudios.slice(0, 6);
     const recentlyViewedSection = document.getElementById('recently-viewed-section');
     if(recentlyViewedIds.length){
       recentlyViewedSection.style.display = 'block';
@@ -4378,7 +4385,7 @@ setTimeout(bootFinish, 6000);
     document.getElementById('detail-equip').innerHTML = [...d.equip, ...(d.gear || [])].map(e => '<div class="equip-item"><div class="dot"></div>'+e+'</div>').join('');
     document.getElementById('detail-equip').insertAdjacentHTML('beforeend', (d.audio || []).map((u, n) => '<div style="grid-column:1/-1;">Room sample ' + (n + 1) + '<audio controls preload="none" src="' + esc(u) + '" style="display:block; width:100%; margin-top:6px;"></audio></div>').join(''));
     document.getElementById('detail-amenities').innerHTML = (d.amenities || []).map(a => '<div class="equip-item"><div class="dot"></div>'+a+'</div>').join('') || '<div class="equip-item" style="color:var(--text-faint);">No amenities listed</div>';
-    document.getElementById('detail-gallery-count').textContent = (d.photos && d.photos.length) || 1;
+    studioPhotos(d).then(list => { if(d.id === currentDetailId) photoLabel(list.length); });
 
     document.getElementById('detail-address').textContent = d.address || '—';
     document.getElementById('detail-hours').textContent = d.hours || '—';
@@ -4421,6 +4428,7 @@ setTimeout(bootFinish, 6000);
     const wasNew = !profile.visitedStudios.includes(id);
     profile.visitedStudios = profile.visitedStudios.filter(v => v !== id);
     profile.visitedStudios.unshift(id);
+    (profile.visitedAt || (profile.visitedAt = {}))[id] = Date.now();
     saveProfile();
     if(wasNew) updateStats();
     renderHome();
@@ -4429,6 +4437,8 @@ setTimeout(bootFinish, 6000);
     document.getElementById('screen-detail').classList.add('active');
     document.getElementById('screen-detail').scrollTop = 0;
     document.getElementById('app-root').classList.add('showing-detail');
+    try { sessionStorage.setItem('sb_detail', id); } catch(e){}
+    saveActiveScreen('detail');
   }
 
   // ---- STUDIO PHOTO GALLERY (fullscreen lightbox) ----
@@ -4436,18 +4446,29 @@ setTimeout(bootFinish, 6000);
   let galleryIndex = 0;
   let galleryTouchStartX = null;
 
-  function openGallery(){
+  const photoUrl = u => /^https:\/\/[^\s"'()<>\\]+$/.test(u || '') ? u : '';
+  async function studioPhotos(d){
+    let extra = [];
+    if(BACKEND_ENABLED){
+      const { data } = await sb.from('studio_photos').select('url').eq('studio_id', d.id).eq('approved', true);
+      extra = (data || []).map(p => p.url);
+    }
+    return [...new Set([d.cover || d.img, ...extra].map(photoUrl).filter(Boolean))];
+  }
+  function photoLabel(n){ document.getElementById('detail-gallery-hint').innerHTML = '🖼️ <span id="detail-gallery-count">' + n + '</span> ' + (n === 1 ? 'photo' : 'photos'); }
+  async function openGallery(){
     const d = studios.find(s => s.id === currentDetailId);
     if(!d) return;
-    galleryPhotos = (d.photos && d.photos.length) ? d.photos : [d.swatch];
-    galleryIndex = 0;
+    const list = await studioPhotos(d);
+    if(d.id !== currentDetailId) return;
+    if(!list.length){ showToast('This studio has not added photos yet.', 'info'); return; }
+    galleryPhotos = list; galleryIndex = 0;
     openSubpage('gallery');
     galleryRender();
   }
 
   function galleryRender(){
-    const [c1, c2] = galleryPhotos[galleryIndex];
-    document.getElementById('gallery-swatch').style.background = 'linear-gradient(135deg,' + c1 + ',' + c2 + ')';
+    document.getElementById('gallery-swatch').style.background = 'url("' + galleryPhotos[galleryIndex] + '") center/contain no-repeat';
     document.getElementById('gallery-counter').textContent = (galleryIndex + 1) + ' / ' + galleryPhotos.length;
     document.getElementById('gallery-dots').innerHTML = galleryPhotos.map((_, i) =>
       '<span class="' + (i === galleryIndex ? 'on' : '') + '"></span>'
@@ -9430,7 +9451,7 @@ function saveUpi(){
   const v = id => wsEl(id).value.trim();
   if(v('ws-upi') && !wsEl('ws-upi-checked').checked){ showToast('Tick the box after checking the UPI ID.', 'error'); return; }
   const phone = v('ws-phone');
-  if(phone && !/^\+?[\d ()-]{8,20}$/.test(phone)){ showToast('Enter a valid phone number.', 'error'); return; }
+  if(phone && !/^[6-9]\d{9}$/.test(phone)){ showToast('Enter a 10-digit mobile number.', 'error'); return; }
   const savePhone = phone ? sb.from('studios').update({ phone }).eq('id', ws.studio).select('id').single() : Promise.resolve({});
   wsRun(savePhone.then(x => x.error ? x : sb.rpc('set_direct_upi', { p_studio:ws.studio, p_upi:v('ws-upi'), p_payee:v('ws-payee'), p_policy:v('ws-policy'), p_percent:Number(v('ws-pct')) || 50 })
     .then(r => r.data ? { error:{ message:r.data } } : r)), 'Saved.');
@@ -9500,8 +9521,8 @@ function advBox(policy){
 // Asked when a studio cancels a confirmed booking.
 function askAttended(n){
   if(document.querySelector('dialog.attend')) return;
-  const body = sheet('Did you still attend?'); body.closest('dialog').classList.add('attend');
-  body.innerHTML = '<p>' + esc(n.body || '') + '</p>' + (n.booking_id ? '<button class="apply-btn" style="width:100%">I attended, get help</button><button class="reset-btn" style="width:100%;margin-top:10px">No, I did not attend</button>' : '<button class="apply-btn" style="width:100%">OK</button>');
+  const body = sheet('Booking cancelled by the studio'); body.closest('dialog').classList.add('attend');
+  body.innerHTML = '<p>' + esc(n.body || '') + '</p>' + (n.booking_id ? '<button class="apply-btn" style="width:100%">Report that I attended</button><button class="reset-btn" style="width:100%;margin-top:10px">I did not attend</button>' : '<button class="apply-btn" style="width:100%">OK</button>');
   const done = () => { sb.from('notifications').update({ read:true }).eq('id', n.id).then(() => refreshUnreadNotificationCount()); };
   const [yes, no] = body.querySelectorAll('button');
   yes.onclick = () => { done(); n.booking_id ? swapSheet(body, () => openReport(n.booking_id)) : body.closest('dialog').close(); };
@@ -9539,13 +9560,13 @@ function askAttended(n){
     if(!uid) return;
     if(!channel || !activeRealtimeChannels.includes(channel)){
       channel = sb.channel('live-' + uid + '-' + Date.now());
-      ['studios','bookings','reviews','feedback','studio_applications','chat_reports','studio_blocked_slots','coupons','studio_photos','commission_payments','commission_terms','platform_settings','studio_staff'].forEach(table =>
-        channel.on('postgres_changes', { event:'*', schema:'public', table }, () => { if(table === 'studios') listings = true; liveRefresh(); }));
+      ['studios','bookings','reviews','feedback','studio_applications','chat_reports','studio_blocked_slots','coupons','studio_photos','commission_payments','commission_terms','platform_settings','studio_staff','slot_changes'].forEach(table =>
+        channel.on('postgres_changes', { event:'*', schema:'public', table }, () => { if(table === 'studios') listings = true; if(table === 'slot_changes' && document.querySelector('#app-root.showing-detail')) markTakenSlots(); liveRefresh(); }));
       trackRealtimeChannel(channel.subscribe(state => { if(state === 'SUBSCRIBED') liveRefresh(); }));
     }
     if(asked !== uid){
       asked = uid;
-      sb.from('notifications').select('*').eq('user_id', uid).eq('read', false).eq('title', 'Did you still attend?').not('booking_id', 'is', null).order('created_at', { ascending:false }).limit(1)
+      sb.from('notifications').select('*').eq('user_id', uid).eq('read', false).eq('title', 'Cancelled by the studio').not('booking_id', 'is', null).order('created_at', { ascending:false }).limit(1)
         .then(({ data }) => { if(data && data[0]) askAttended(data[0]); });
     }
   }
@@ -9553,6 +9574,36 @@ function askAttended(n){
   setInterval(refresh, 20000);
   document.addEventListener('visibilitychange', () => { if(!document.hidden) liveRefresh(); });
   addEventListener('online', () => liveRefresh());
+})();
+</script>
+<style>
+#cal-widget{max-width:440px}
+#waitlist-box{margin:12px 0 22px!important}
+#waitlist-box select{max-width:180px}
+</style>
+<script>
+// Studio page: times are re-checked on every return, and the booking card follows the selected time.
+(function(){
+  const base = markTakenSlots;
+  markTakenSlots = async function(){ await base(); refreshSlotLabel(); };
+  const page = document.getElementById('screen-detail');
+  let shown = page.classList.contains('active');
+  new MutationObserver(() => { const on = page.classList.contains('active'); if(on && !shown && currentDetailId) markTakenSlots(); shown = on; }).observe(page, { attributes:true, attributeFilter:['class'] });
+  const booked = openBookingConfirmation;
+  openBookingConfirmation = function(booking){
+    const id = booking.studioId;
+    if(id){ profile.visitedStudios = [id, ...profile.visitedStudios.filter(v => v !== id)]; (profile.visitedAt || (profile.visitedAt = {}))[id] = Date.now(); saveProfile(); renderHome(); }
+    markTakenSlots();
+    return booked.apply(this, arguments);
+  };
+  // Phone fields take a 10-digit mobile number and nothing else.
+  document.addEventListener('input', e => {
+    const f = e.target;
+    if(f.tagName !== 'INPUT' || !/phone/i.test(f.id)) return;
+    let d = f.value.replace(/\D/g, '');
+    if(d.length > 10 && d.startsWith('91')) d = d.slice(2);
+    f.value = d.slice(0, 10); f.inputMode = 'numeric';
+  });
 })();
 </script>
 </body>
