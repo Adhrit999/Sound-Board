@@ -9047,6 +9047,81 @@ dialog.chatx .sheet-x:focus:not(:focus-visible){outline:none}
   try { if(sessionStorage.getItem('sb_kicked')){ sessionStorage.removeItem('sb_kicked'); setTimeout(() => showToast('You were signed out because this account logged in on another device.', 'error'), 800); } } catch(e){}
 })();
 </script>
+<style>
+/* Studios on phone and iPad: search, one row of shortcuts, everything else in a sheet */
+.fs-sortchip,.fs{display:none}
+@media(max-width:1023px){
+#screen-studios .studio-tools,#screen-studios .sort-wrap,#screen-studios #view-toggle-row{display:none}
+#screen-studios .studios-head .tool{background:none;border:0;color:var(--amber);min-height:44px;padding:0}
+#screen-studios #cat-row,#screen-studios .fs-chips{display:flex;flex-wrap:nowrap;overflow-x:auto;gap:8px;scrollbar-width:none;padding:12px 20px 4px}
+#screen-studios .fs-chips>*{flex:none}
+#screen-studios #cat-row{padding:0;overflow:visible}
+#screen-studios .filter-btn{position:relative;min-width:48px;min-height:48px}
+#screen-studios .filter-btn[data-n]:not([data-n="0"])::after{content:attr(data-n);position:absolute;top:-6px;right:-6px;min-width:20px;height:20px;border-radius:99px;background:var(--amber);color:#161310;font:700 11px/20px Inter,sans-serif;text-align:center}
+#screen-studios .filter-dot{display:none}
+#screen-studios .section-head #view-toggle{display:flex}
+.fs-sortchip{display:block}
+.fs[open]{display:flex;flex-direction:column;position:fixed;inset:auto 0 0 0;margin:0 auto;width:min(100%,600px);max-width:100%;max-height:88dvh;padding:0;border:1px solid var(--border);border-bottom:0;border-radius:28px 28px 0 0;background:var(--bg,#14110f);color:var(--text)}
+.fs::backdrop{background:rgba(0,0,0,.6);backdrop-filter:blur(4px)}
+.fs header,.fs footer{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px 20px}
+.fs header{border-bottom:1px solid var(--border);font:700 18px 'Space Grotesk',sans-serif}
+.fs footer{border-top:1px solid var(--border);padding-bottom:calc(14px + env(safe-area-inset-bottom))}
+.fs-body{overflow:auto;padding:4px 20px 20px}
+.fs h3{font-size:15px;margin:22px 0 12px}
+.fs-opts{display:flex;flex-wrap:wrap;gap:8px}
+.fs button{font:inherit;cursor:pointer;color:var(--text)}
+.fs .cat-chip{min-height:44px;padding:0 18px}
+.fs .fs-link{background:none;border:0;padding:12px 0;min-height:44px;color:var(--amber);font-weight:600}
+.fs .fs-go{flex:1;max-width:260px;min-height:50px;border:0;border-radius:14px;background:var(--amber);color:#161310;font-weight:700}
+.fs .finder{padding:0;margin:0}.fs .finder[hidden]{display:flex!important;flex-wrap:wrap;gap:8px}
+}
+</style>
+<script>
+(() => {
+  const $ = q => document.querySelector(q), screen = $('#screen-studios');
+  const row = $('#cat-row'), wrap = document.createElement('div'); wrap.className = 'fs-chips';
+  const sortChip = document.createElement('button'); sortChip.type = 'button'; sortChip.className = 'cat-chip fs-sortchip';
+  row.before(wrap); wrap.append(sortChip, row);
+  const sheet = document.createElement('dialog'); sheet.className = 'fs'; sheet.setAttribute('aria-label', 'Sort and filter');
+  sheet.innerHTML = '<header>Sort and filter<button type="button" class="fs-link fs-x">Close</button></header><div class="fs-body"><h3>Sort by</h3><div class="fs-opts fs-sort"></div><h3>Filters</h3><div class="fs-opts fs-pins"></div><button type="button" class="fs-link fs-more">Price, distance and rating</button><h3>Free on</h3><div class="fs-avail"></div><h3>Gear</h3><div class="fs-gear"></div><button type="button" class="fs-link fs-edit">Edit shortcuts</button></div><footer><button type="button" class="fs-link fs-clear">Clear all</button><button type="button" class="fs-go"></button></footer>';
+  screen.append(sheet);
+  const select = $('#sort-select'), phone = matchMedia('(max-width:1023px)');
+  const moved = [['#avail-panel', '.fs-avail'], ['.gear-row', '.fs-gear'], ['#view-toggle', '#screen-studios .section-head']].map(([from, to]) => {
+    const node = $(from); if(!node) return null;
+    const home = document.createComment(''); node.before(home); return { node, home, to, hidden: node.hidden };
+  }).filter(Boolean);
+  function place(){ moved.forEach(m => { if(phone.matches){ $(m.to).append(m.node); m.node.hidden = false; } else { m.home.after(m.node); m.node.hidden = m.hidden; } }); if(!phone.matches && sheet.open) sheet.close(); }
+  function paint(){
+    const current = select.options[select.selectedIndex];
+    sortChip.textContent = (current ? current.text : 'Sort') + ' \u25BE';
+    sheet.querySelector('.fs-sort').innerHTML = [...select.options].map(o => '<button type="button" class="cat-chip' + (o.selected ? ' active' : '') + '" data-sort="' + o.value + '">' + o.text + '</button>').join('');
+    sheet.querySelector('.fs-pins').innerHTML = PINS.map(p => '<button type="button" class="cat-chip' + (p.on() ? ' active' : '') + '" aria-pressed="' + p.on() + '" data-pin="' + p.id + '">' + p.label + '</button>').join('');
+    const count = parseInt($('#results-count').textContent, 10);
+    sheet.querySelector('.fs-go').textContent = isNaN(count) ? 'Show studios' : 'Show ' + count + (count === 1 ? ' studio' : ' studios');
+    $('#filter-btn').dataset.n = PINS.filter(p => p.on()).length + sheet.querySelectorAll('.fs-gear input:checked').length;
+  }
+  function open(){ paint(); sheet.showModal(); }
+  const desktopFilter = window.openFilterModal;
+  $('#filter-btn').onclick = () => phone.matches ? open() : desktopFilter();
+  sortChip.onclick = open;
+  sheet.addEventListener('click', e => {
+    const b = e.target.closest('button');
+    if(e.target === sheet){ sheet.close(); return; }
+    if(!b) return;
+    if(b.dataset.sort){ select.value = b.dataset.sort; select.dispatchEvent(new Event('change')); }
+    else if(b.dataset.pin){ PINS.find(p => p.id === b.dataset.pin).flip(); render(); }
+    else if(b.matches('.fs-clear')) clearAllFilters();
+    else if(b.matches('.fs-more')){ sheet.close(); desktopFilter(); return; }
+    else if(b.matches('.fs-edit')){ sheet.close(); editPins(); return; }
+    else if(b.matches('.fs-x,.fs-go') || b.closest('.fs-avail')){ sheet.close(); return; }
+    paint();
+  });
+  sheet.addEventListener('change', paint);
+  new MutationObserver(paint).observe($('#results-count'), { childList:true, characterData:true, subtree:true });
+  phone.addEventListener('change', place);
+  place(); paint();
+})();
+</script>
 <script>
 // Makes the browser's (and phone's) Back button move between app screens and popups.
 (function(){

@@ -244,3 +244,5 @@ Opening hours per weekday, staff accounts with limited access (design the permis
 ## 31 December 2026: phone and tablet layout
 - Fixed: founder dashboard overlap, check-in PIN card, chat quick replies, welcome story on phones, Exit button in the workspace (goes Home; "Open classic dashboard" still opens it).
 - Tested in headless Chromium at 360, 393, 820 and 1440 px with a stubbed Supabase. Not tested in Safari or on real devices. Pricing, workspace Settings, booking detail screens and a live chat were not covered by the stub.
+
+- Studios filters on phone/iPad are now one bottom sheet (desktop unchanged, pending owner approval). phase47 applied: customer is notified when "paid" is undone or the studio cancels a confirmed booking.
