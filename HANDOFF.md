@@ -286,3 +286,15 @@ Opening hours per weekday, staff accounts with limited access (design the permis
 - Deletions are recorded. Signed-in users can no longer read `booking_advances` directly; TRUNCATE revoked.
 - The Analog Attic UPI ID was removed. No studio has UPI, so advances are off.
 - Still open: a studio can keep trading by uploading a junk receipt on time until the founder decides; a studio that never presses received is not blocked automatically; storage reads do not check the one-login rule; anon can run some older functions (Supabase advisor); not tested signed in.
+
+## 31 December 2026: payments off in the app
+- `phase57_no_payments` is applied live (another builder; SQL is in the Supabase migration list, not the repo). Do not rerun.
+- `phase58_search_path` applied: privileged functions now use `search_path = public, pg_temp`.
+- Front end: Refunds tab, UPI setting, advance screens and wording removed; "Studio phone" button added; Terms say Sound Board is a directory.
+- Direct UPI advance is not built. Not tested signed in.
+- Next: trial consent, commission statements, frozen booking terms, attendance rules.
+
+## 31 December 2026: direct UPI advance
+- `phase59_direct_upi` applied: founder-only `set_direct_upi`, frozen `bookings.payment_snapshot`, `advance_ack_at`. UPI is off for every studio.
+- No payment confirmation anywhere: "Mark paid" buttons removed. Old `advances_off` trigger remains on `booking_advances`.
+- Database tested in a rolled-back transaction. Screens not tested signed in.

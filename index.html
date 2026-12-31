@@ -1468,7 +1468,7 @@ dialog.ask div{display:flex;gap:12px}dialog.ask button{flex:1;width:auto;height:
 <div class="in-steps"><article><h2>Find a studio</h2><p>Search by area, equipment and free time. Play a room sample where the studio has added one.</p></article><article><h2>Choose your time</h2><p>Book from one to four hours. Unavailable times are greyed out.</p></article><article><h2>Check the price</h2><p>Add-ons and discounts are in the total before you send your request.</p></article><article><h2>Check in and play</h2><p>Once the studio confirms, you get a 4-digit PIN. Give it to them when you arrive.</p></article></div></section>
 <section class="in-block" id="in-features"><h2 class="rv">Built for every musician</h2><p class="rv">Whether you practise alone or play with others.</p><div class="in-grid"><div class="in-card rv" style="--d:0ms"><h3>Chat with the studio</h3><p>Ask about equipment or timing without sharing your number.</p></div><div class="in-card rv" style="--d:90ms"><h3>Weekly bookings</h3><p>Verified members can reserve the same time for 2 or 4 weeks.</p></div><div class="in-card rv" style="--d:180ms"><h3>Loyalty discounts</h3><p>Some studios charge less after 5 and 15 sessions.</p></div><div class="in-card rv" style="--d:0ms"><h3>Real reviews</h3><p>Only people who completed a session can write one.</p></div><div class="in-card rv" style="--d:90ms"><h3>Saved studios</h3><p>Keep the rooms you like one tap away.</p></div><div class="in-card rv" style="--d:180ms"><h3>Achievements</h3><p>Collect badges as you complete sessions.</p></div></div></section>
 <section class="in-block in-band" id="in-studios"><h2 class="rv">List your studio</h2><p class="rv">Manage requests, prices and staff in one place.</p><div class="in-grid"><div class="in-card rv" style="--d:0ms"><h3>Booking calendar</h3><p>See requests and sessions, and block the times you are closed.</p></div><div class="in-card rv" style="--d:90ms"><h3>Your own pricing</h3><p>Set rates by time of day, add-ons and coupon codes.</p></div><div class="in-card rv" style="--d:180ms"><h3>Staff access</h3><p>Give each person view, editor or manager access.</p></div></div></section>
-<section class="in-block in-faq" id="in-faq"><h2 class="rv">Common questions</h2><details class="rv"><summary>Can I book on my own?</summary><p>Yes. Solo artists and groups can both book.</p></details><details class="rv"><summary>Is it free to join?</summary><p>Yes. You pay the studio for your session. Sound Board does not charge you to sign up.</p></details><details class="rv"><summary>When is my booking confirmed?</summary><p>When the studio accepts it. You get a notification, and unanswered requests expire at the session time.</p></details><details class="rv"><summary>How do I pay?</summary><p>You pay the studio. Some studios ask for half in advance by UPI after they accept.</p></details><details class="rv"><summary>Can I cancel?</summary><p>Yes. It is free while the request is pending, and you can cancel a confirmed booking up to 24 hours before the session.</p></details><details class="rv"><summary>Why can I only book once at first?</summary><p>New members hold one upcoming booking until their first check-in. After that the limit is three.</p></details></section>
+<section class="in-block in-faq" id="in-faq"><h2 class="rv">Common questions</h2><details class="rv"><summary>Can I book on my own?</summary><p>Yes. Solo artists and groups can both book.</p></details><details class="rv"><summary>Is it free to join?</summary><p>Yes. You pay the studio for your session. Sound Board does not charge you to sign up.</p></details><details class="rv"><summary>When is my booking confirmed?</summary><p>When the studio accepts it. You get a notification, and unanswered requests expire at the session time.</p></details><details class="rv"><summary>How do I pay?</summary><p>You pay the studio. Sound Board does not take or hold your money.</p></details><details class="rv"><summary>Can I cancel?</summary><p>Yes. It is free while the request is pending, and you can cancel a confirmed booking up to 24 hours before the session.</p></details><details class="rv"><summary>Why can I only book once at first?</summary><p>New members hold one upcoming booking until their first check-in. After that the limit is three.</p></details></section>
 <footer class="in-end rv"><h2>Book your next session</h2><button type="button" class="in-go">Sign up free</button><p>Sign in with Google, whether you are new or returning.</p><div class="in-foot"><button type="button" data-info="openAboutPage">About us</button><button type="button" data-info="openHelpPage">Help</button><button type="button" data-info="openTermsPage">Terms of Service</button><button type="button" data-info="openPrivacyPage">Privacy</button><span>Sound Board, Bengaluru</span></div></footer>
 </div>
   <div class="screens" id="main-content" role="main">
@@ -3047,7 +3047,6 @@ dialog.ask div{display:flex;gap:12px}dialog.ask button{flex:1;width:auto;height:
     document.querySelectorAll('.nav-item[data-screen="' + screen + '"]').forEach(t => { t.classList.add('active'); t.setAttribute('aria-current', 'page'); });
     document.getElementById('screen-' + screen).scrollTop = 0;
     if(screen === 'messages') loadInbox();
-    if(screen === 'refunds' && window.loadRefunds) loadRefunds();
     logPageView(screen);
     saveActiveScreen(screen);
     // A primary tab switch is a fresh context, not "going deeper" — clear
@@ -4779,7 +4778,7 @@ dialog.ask div{display:flex;gap:12px}dialog.ask button{flex:1;width:auto;height:
     saveProfile();
     updateStats();
     noteInput.value = '';
-    if(BACKEND_ENABLED && LIVE_ID.test(booking.id)) sb.rpc('send_message', { p_booking:booking.id, p_body:'Hello, I have sent a booking request.' }).then(() => setTimeout(() => openAdvance(booking.id), 500));
+    if(BACKEND_ENABLED && LIVE_ID.test(booking.id)) sb.rpc('send_message', { p_booking:booking.id, p_body:'Hello, I have sent a booking request.' });
     showToast(chosenWeeks() > 1 ? chosenWeeks() + ' weekly requests sent. See them all in your bookings.' : willBePending ? 'Booking request sent.' : 'Booking confirmed (demo mode).');
     openBookingConfirmation(booking);
   }
@@ -5711,7 +5710,7 @@ dialog.ask div{display:flex;gap:12px}dialog.ask button{flex:1;width:auto;height:
   }
 
   function openTermsPage(){
-    openSettingsSubpage('Terms of Service', '<div style="color:var(--text-dim); font-size:13px; line-height:1.7;"><b>Using Sound Board</b><br>Sign in with your own Google account and keep your details accurate. One person, one account.<br><br><b>Bookings</b><br>A booking is a request until the studio accepts it. Studios provide the rooms and are responsible for them.<br><br><b>Payments</b><br>You pay the studio directly. A studio may ask for half in advance by UPI. Sound Board cannot verify or refund that payment; refunds are between you and the studio.<br><br><b>Cancellations</b><br>The advance is returned in full if the studio cancels or declines, or if you cancel in the app (possible up to 24 hours before a confirmed session). If you do not attend, the studio keeps it. You can cancel a pending request. Confirmed bookings are locked within 24 hours of the session.<br><br><b>At the studio</b><br>Follow the studio rules, arrive on time and take care of the room and gear.<br><br><b>Messages and reviews</b><br>Be honest and respectful. No abuse, spam, links or phone numbers. Content that breaks this may be removed and accounts restricted.<br><br><b>Changes</b><br>These terms may change as Sound Board grows. Continuing to use it means you accept the current version.</div>');
+    openSettingsSubpage('Terms of Service', '<div style="color:var(--text-dim); font-size:13px; line-height:1.7;"><b>What Sound Board is</b><br>An online directory for finding and booking studios. You pay the studio directly. Sound Board is not a party to that payment, does not hold the money and does not promise refunds. Some studios ask for an advance, paid straight to the studio’s UPI ID under the cancellation policy shown when you book. A studio’s listing checks cover location and contact details, not payments.<br><br><b>Using Sound Board</b><br>Sign in with your own Google account and keep your details accurate. One person, one account.<br><br><b>Bookings</b><br>A booking is a request until the studio accepts it. Studios provide the rooms and are responsible for them.<br><br><b>Payments</b><br>You pay the studio directly. Sound Board does not collect payments or advances and does not settle payment disputes between you and a studio.<br><br><b>Cancellations</b><br>The advance is returned in full if the studio cancels or declines, or if you cancel in the app (possible up to 24 hours before a confirmed session). If you do not attend, the studio keeps it. You can cancel a pending request. Confirmed bookings are locked within 24 hours of the session.<br><br><b>At the studio</b><br>Follow the studio rules, arrive on time and take care of the room and gear.<br><br><b>Messages and reviews</b><br>Be honest and respectful. No abuse, spam, links or phone numbers. Content that breaks this may be removed and accounts restricted.<br><br><b>Changes</b><br>These terms may change as Sound Board grows. Continuing to use it means you accept the current version.</div>');
   }
 
   function openLicensesPage(){
@@ -7665,7 +7664,7 @@ function drawRows(key){
   const list = filtered(key);
   document.getElementById(key + '-rows').innerHTML = list.length ? '<table><tr><th>Date</th><th>Time</th><th>Customer</th><th>Studio</th><th>Price</th><th>Status</th><th>Payment</th></tr>'
     + list.map(r => '<tr><td data-l="Date">' + esc(r.booking_date) + '</td><td data-l="Time">' + esc(r.time_slot) + '</td><td data-l="Customer">' + esc(r.customer) + '</td><td data-l="Studio">' + esc(r.studio) + '</td><td data-l="Price">₹' + Number(r.price) + '</td><td data-l="Status">' + esc(r.status) + '</td><td data-l="Payment">'
-    + (r.payment_status === 'unpaid' && ['confirmed','completed'].includes(r.status) ? '<button class="reset-btn" onclick="markPaid(\'' + key + '\',\'' + escJs(r.id) + '\')">Mark paid</button>' : esc(r.payment_status) + (r.payment_status === 'paid' ? ' <button class="reset-btn" onclick="undoPaid(\'' + key + '\',\'' + escJs(r.id) + '\')">Undo</button>' : '')) + '</td></tr>').join('') + '</table>'
+    + (r.payment_status === 'unpaid' && ['confirmed','completed'].includes(r.status) ? esc(r.payment_status) : esc(r.payment_status) + (r.payment_status === 'paid' ? ' <button class="reset-btn" onclick="undoPaid(\'' + key + '\',\'' + escJs(r.id) + '\')">Undo</button>' : '')) + '</td></tr>').join('') + '</table>'
     : '<div class="empty-note">No bookings match.</div>';
 }
 async function undoPaid(key, id){
@@ -8056,10 +8055,10 @@ const wsViews = {
     if(!studios.some(s => s.id === ws.studio)) ws.studio = studios[0].id;
     const s = studios.find(x => x.id === ws.studio);
     const own = await must2(sb.from('studios').select('price_per_hour, slot_prices, closed_days, recurring_discount_pct, addons, loyalty_enabled, gear_tags, audio_urls').eq('id', s.id).single());
+    const upi = ws.founder ? await must2(sb.from('studio_upi').select('upi_id, payee_name, policy, advance_percent').eq('studio_id', s.id).maybeSingle()) : null;
     const codes = await must2(sb.from('coupons').select('*').order('created_at', { ascending:false }));
-    const upi = await must2(sb.from('studio_upi').select('upi_id').eq('studio_id', s.id).maybeSingle());
     const pick = ws.founder ? '<select class="auth-input" aria-label="Studio" onchange="ws.studio=this.value; consoleShow(\'Pricing\')">' + studios.map(x => '<option value="' + esc(x.id) + '"' + (x.id === s.id ? ' selected' : '') + '>' + esc(x.name) + '</option>').join('') + '</select>' : '';
-    return pick + '<h3>Advance payments</h3><div class="ws-card"><label for="ws-upi">Studio UPI ID. Customers pay 50% to it after you accept. Leave blank to switch this off.</label><input class="auth-input" id="ws-upi" maxlength="90" autocomplete="off" placeholder="name@bank" value="' + esc(upi ? upi.upi_id : '') + '"></div>' + wsBtn('Save UPI ID', 'saveUpi()')
+    return pick + (ws.founder ? upiCard(upi || {}) : '')
       + '<h3>Price by time</h3><p class="empty-note">Leave a time blank to use the normal rate of ' + rupees(own.price_per_hour) + '.</p><div class="ws-kpis">'
       + s.slots.map(t => '<label class="ws-card">' + esc(t) + '<input class="auth-input ws-price" type="number" min="1" max="100000" data-slot="' + esc(t) + '" value="' + esc(own.slot_prices[t] || '') + '"></label>').join('') + '</div>' + wsBtn('Save prices', 'savePrices()')
       + '<h3>Weekly repeat discount</h3><div class="ws-card"><label for="ws-repeat">Percent off each week of a 2 or 4 week booking (0 to 25)</label><input class="auth-input" id="ws-repeat" type="number" min="0" max="25" step="1" value="' + Number(own.recurring_discount_pct) + '"></div>' + wsBtn('Save discount', 'saveRepeatDiscount()')
@@ -8083,7 +8082,7 @@ const wsViews = {
   async Team(){
     const pick = studioPicker('Team');
     const list = await must2(sb.rpc('list_staff', { p_studio: ws.studio }));
-    return pick + '<p class="empty-note">View only: sees bookings and chats. Editor: also replies, accepts requests, checks in and blocks time. Manager: also confirms advances and sends discount codes. No staff member can edit the studio.</p>'
+    return pick + '<p class="empty-note">View only: sees bookings and chats. Editor: also replies, accepts requests, checks in and blocks time. Manager: also sends discount codes. No staff member can edit the studio.</p>'
       + '<input class="auth-input" id="ws-staff-email" type="email" placeholder="Their sign-in email" aria-label="Staff email">' + wsBtn('Add staff', 'addStaff()')
       + wsTable(['Name','Email','Permission',''], list.map(m => [esc(m.name), esc(m.email), '<select class="auth-input" aria-label="Permission" onchange="setStaffRole(\'' + escJs(m.user_id) + '\', this.value)">' + [['viewer','View only'],['editor','Editor'],['manager','Manager']].map(([v, label]) => '<option value="' + v + '"' + (m.role === v ? ' selected' : '') + '>' + label + '</option>').join('') + '</select>', wsBtn('Remove', "removeStaff('" + escJs(m.user_id) + "')")]), 'No staff yet.');
   },
@@ -8206,11 +8205,9 @@ function openBooking(id){
   wsEl('ws-main').innerHTML = '<h2>Booking ' + esc(id.slice(0,8).toUpperCase()) + '</h2><div class="ws-card">'
     + [['Customer', r.customer], ['Studio', r.studio], ['Session', r.booking_date + ' at ' + r.time_slot + ' · ' + r.hours + ' hr'], ['Customer note', r.note || 'None'], ['Status', r.status]].concat(ws.staff ? [] : [['Price', rupees(r.price)], ['Payment', r.payment_status]]).map(([k, v]) => '<p>' + k + ': <b>' + esc(v) + '</b></p>').join('')
     + (r.status === 'pending' ? act('Accept', 'confirmed') + act('Decline', 'declined') : '') + (r.status === 'confirmed' && !ws.staff ? act('Cancel booking', 'cancelled') : '')
-    + (!ws.staff && r.payment_status === 'unpaid' && ['confirmed','completed'].includes(r.status) ? act('Mark paid', 'paid') : '') + (!ws.staff && r.payment_status === 'paid' ? act('Undo paid', 'unpaid') : '') + wsBtn('Message customer', "openChat('" + escJs(id) + "')") + wsBtn('Back', "consoleShow('" + ws.section + "')") + '</div>';
-  if(!ws.staff) showStudioAdvance(id);
+    + (!ws.staff && r.payment_status === 'unpaid' && ['confirmed','completed'].includes(r.status) ? '' : '') + (!ws.staff && r.payment_status === 'paid' ? act('Undo paid', 'unpaid') : '') + wsBtn('Message customer', "openChat('" + escJs(id) + "')") + wsBtn('Back', "consoleShow('" + ws.section + "')") + '</div>';
   sb.rpc('chat_header', { p_booking:id }).then(({ data:h }) => { if(!h || wsEl('console-root').dataset.section !== 'detail') return;
     wsEl('ws-main').insertAdjacentHTML('beforeend', '<div class="ws-card">' + trustText(h) + '</div>');
-    if(ws.staff && h.my_role === 'manager') showStudioAdvance(id);
     if(h.my_role === 'viewer') wsEl('ws-main').querySelectorAll('button, #ws-pin, label[for="ws-pin"]').forEach(el => { if(el.textContent !== 'Back' && el.textContent !== 'Message customer') el.remove(); });
   });
   if(r.status === 'confirmed' && r.booking_date === localDate(new Date())) wsEl('ws-main').insertAdjacentHTML('beforeend', '<div class="ws-card"><label for="ws-pin">Customer\u2019s 4-digit PIN</label><input class="auth-input" id="ws-pin" inputmode="numeric" maxlength="4" autocomplete="off" onkeydown="if(event.key===\'Enter\') checkIn(\'' + escJs(id) + '\')">' + wsBtn('Check in', "checkIn('" + escJs(id) + "')") + (ws.founder ? '<span id="ws-unlock" hidden>' + wsBtn('Reset wrong-PIN lock', "wsRun(sb.rpc('reset_checkin', { p_booking:'" + escJs(id) + "' }), 'Lock reset. The customer still has to give their PIN.')") + '</span>' : '') + '</div>');
@@ -8280,7 +8277,7 @@ function addBookingOptions(d, slot){
   box.innerHTML = '<label for="booking-hours">How long?</label><select class="auth-input" id="booking-hours">'
     + Array.from({ length:max }, (_, i) => '<option value="' + (i + 1) + '">' + (i + 1) + (i ? ' hours' : ' hour') + '</option>').join('')
     + '</select><div id="booking-total" style="display:flex; justify-content:space-between; font-weight:700;"></div>'
-    + '<p style="color:var(--text-faint); font-size:11.5px;"><b>Advance:</b> if the studio asks for one, it is returned in full if the studio cancels or declines, or if you cancel in the app. If you do not attend, the studio keeps it.<br><b>Cancellation:</b> free while the request is pending. Once confirmed, you can cancel or reschedule up to 24 hours before the session. If the studio takes a 50% advance, pay it by UPI once accepted; the rest is paid at the studio.</p>';
+    + '<p style="color:var(--text-faint); font-size:11.5px;"><b>Payment:</b> pay the studio directly when you arrive. Sound Board does not collect or hold your money.</p>';
   button.before(box);
   if(BACKEND_ENABLED) document.getElementById('booking-total').insertAdjacentHTML('beforebegin', '<label for="booking-weeks">Repeat weekly</label><select class="auth-input" id="booking-weeks"><option value="1">Just once</option><option value="2">2 weeks, same day and time</option><option value="4">4 weeks, same day and time</option></select>');
   const coupon = document.createElement('input');
@@ -8419,49 +8416,13 @@ function slotBox(id, screenId){
   return box;
 }
 let myFeatured = [];
-// Advances on cancelled bookings (and, for studios, upcoming ones they may need to cancel).
+// Sessions with no check-in: let the customer report a problem.
 async function showRefunds(){
-  const [{ data, error }, late, missed] = await Promise.all([Promise.resolve({ data:[] }), sb.rpc('my_late_advances'), sb.rpc('my_no_checkins')]);
+  const { data, error } = await sb.rpc('my_no_checkins');
   if(error) return;
-  const extra = (late.data || []).map(r => '<div class="refund"><b>' + esc(clean(r.studio)) + ' · ₹' + Number(r.amount) + '</b><small>' + esc(r.booking_date + ' at ' + r.time_slot) + '</small><p>Cancelled. If you paid the advance, enter its UPI reference number so the studio has to return it.</p><input class="auth-input rf-utr" inputmode="numeric" maxlength="12" placeholder="Your payment reference (12 digits)" aria-label="Payment reference"><button class="reset-btn" data-act="late" data-id="' + esc(r.booking_id) + '">I paid an advance</button></div>').join('');
   const box = slotBox('home-refunds', 'screen-home');
-  const turned = (missed.data || []).map(r => '<div class="refund"><b>' + esc(clean(r.studio)) + '</b><small>' + esc(r.booking_date + ' at ' + r.time_slot) + '</small><p>The studio did not check you in. If you were turned away, report it.</p><button class="reset-btn" data-report="' + esc(r.booking_id) + '">Report a problem</button><textarea class="auth-input ta-note" rows="2" maxlength="500" placeholder="Paid an advance? Say what happened" aria-label="What happened"></textarea><button class="reset-btn" data-turned="' + esc(r.booking_id) + '">Ask for my advance back</button></div>').join('');
-  box.innerHTML = data.length || extra || turned ? '<div class="refunds"><h3>Advances and refunds</h3>' + data.map(r => {
-    const btn = (label, act) => '<button class="reset-btn" data-act="' + act + '" data-id="' + esc(r.booking_id) + '">' + label + '</button>';
-    let text, actions = '';
-    if(r.never_received) text = 'The studio says the advance never arrived. Sound Board has been sent a report.';
-    else if(r.refund_ok === false) text = 'Refund reported as not received. Sound Board has been sent a report.';
-    else if(r.mine){
-      if(r.refund_utr){ text = 'Studio refund reference: ' + r.refund_utr + '. Check your account.'; actions = btn('I got my refund', 'got') + btn('I did not', 'missing'); }
-      else text = 'The studio has to return your advance.';
-    } else if(r.refund_utr) text = 'Refund sent. Waiting for the customer to confirm.';
-    else {
-      text = (r.status === 'confirmed' ? 'Advance on an upcoming session. To cancel, first return it' : 'Return this advance') + ' by UPI, then enter the refund reference number.';
-      actions = '<input class="auth-input rf-utr" inputmode="numeric" maxlength="12" placeholder="Refund reference (12 digits)" aria-label="Refund reference">' + btn(r.status === 'confirmed' ? 'Refund and cancel' : 'Send refund reference', 'refund') + (r.received ? '' : btn('Money never arrived', 'never'));
-    }
-    return '<div class="refund"><b>' + esc(clean(r.studio)) + ' · ₹' + Number(r.amount) + '</b><small>' + esc(r.booking_date + ' at ' + r.time_slot) + '</small><p>' + esc(text) + '</p>' + actions + '</div>';
-  }).join('') + extra + turned + '</div>' : '';
+  box.innerHTML = (data || []).length ? '<div class="refunds"><h3>Had a problem?</h3>' + data.map(r => '<div class="refund"><b>' + esc(clean(r.studio)) + '</b><small>' + esc(r.booking_date + ' at ' + r.time_slot) + '</small><button class="reset-btn" data-report="' + esc(r.booking_id) + '">Report a problem</button></div>').join('') + '</div>' : '';
   box.querySelectorAll('[data-report]').forEach(b => b.onclick = () => openReport(b.dataset.report));
-  box.querySelectorAll('[data-turned]').forEach(b => b.onclick = async () => {
-    const note = b.parentNode.querySelector('.ta-note').value.trim();
-    if(note.length < 10){ showToast('Describe what happened in at least 10 characters.', 'error'); return; }
-    if(!await askYesNo('Open a refund case?', 'The studio will see what you wrote. A false claim leads to a ban.')) return;
-    b.disabled = true;
-    const res = await sb.rpc('case_turned_away', { p_booking:b.dataset.turned, p_note:note });
-    if(res.error || res.data){ b.disabled = false; showToast(res.data || 'Could not save it. Try again.', 'error'); return; }
-    showToast('Case opened. See Refunds.');
-  });
-  box.querySelectorAll('[data-act]').forEach(b => b.onclick = async () => {
-    const act = b.dataset.act, id = b.dataset.id;
-    const needsRef = act === 'refund' || act === 'late';
-    const utr = needsRef ? b.parentNode.querySelector('.rf-utr').value.trim() : null;
-    if(needsRef && !/^[0-9]{12}$/.test(utr)){ showToast('Enter the 12-digit reference number.', 'error'); return; }
-    if(!await askYesNo('Are you sure?', act === 'refund' ? 'Only do this after you have sent the money back.' : act === 'never' ? 'This cancels the booking if it is still active and sends Sound Board a report.' : act === 'late' ? 'Only send this if you really paid. The studio will see it.' : act === 'got' ? 'Confirm the refund reached you.' : 'This sends Sound Board a report.')) return;
-    b.disabled = true;
-    const res = act === 'late' ? await sb.rpc('late_advance', { p_booking:id, p_utr:utr }) : act === 'got' || act === 'missing' ? await sb.rpc('answer_refund', { p_booking:id, p_got:act === 'got' }) : await sb.rpc('studio_refund', { p_booking:id, p_utr:utr });
-    if(res.error || res.data){ b.disabled = false; showToast(res.data || 'Could not save it. Try again.', 'error'); return; }
-    showToast('Saved.'); showRefunds();
-  });
 }
 async function showProfileExtras(){
   if(!BACKEND_ENABLED || !profile.supabaseUserId){ document.getElementById('pin-strip')?.remove(); return; }
@@ -8759,12 +8720,12 @@ async function joinWaitlist(){
 })();
 </script>
 <script>
-// Stage 2: 50% advance by the studio's own UPI, and a filtered chat on each booking.
+// A filtered chat on each booking.
 const LIVE_ID = /^[0-9a-f-]{36}$/i;
 function bookingExtras(b){
   if(!BACKEND_ENABLED || !LIVE_ID.test(b.id)) return '';
   return '<div style="display:flex; gap:8px; flex-wrap:wrap;"><button class="reset-btn" onclick="openChat(\'' + escJs(b.id) + '\')">Message studio</button>'
-    + (['pending','confirmed'].includes(b.status) ? '<button class="reset-btn" onclick="openAdvance(\'' + escJs(b.id) + '\')">Advance payment</button>' : '') + '</div>';
+    + (['pending','confirmed'].includes(b.status) ? '<button class="reset-btn" onclick="showStudioPhone(\'' + escJs(b.id) + '\')">Phone and payment</button>' : '') + '</div>';
 }
 // A popup that the Back button closes without leaving the screen underneath.
 function sheet(title){
@@ -8787,7 +8748,7 @@ async function openChat(first){
   const q = c => body.querySelector(c), log = q('.chat-log'), box = q('.chat-send'), input = box.querySelector('input'), send = box.querySelector('button'), who = q('.cx-who'), trust = q('.cx-trust');
   const mine = profile.supabaseUserId; let id = first, seen = '', head = null, readUpTo = 0;
   q('.cx-find').oninput = e => body.querySelectorAll('.cx-list button').forEach(b => b.hidden = !b.textContent.toLowerCase().includes(e.target.value.toLowerCase()));
-  q('.cx-act').onclick = () => { if(!head) return; const at = id, studio = head.as_studio; swapSheet(body, () => studio ? openCoupon(at) : openAdvance(at)); };
+  q('.cx-act').onclick = () => { if(!head) return; const at = id, studio = head.as_studio; swapSheet(body, () => studio ? openCoupon(at) : showStudioPhone(at)); };
   q('.cx-report').onclick = () => swapSheet(body, () => openReport(id));
   who.onclick = () => {
     if(!head) return;
@@ -8828,11 +8789,11 @@ async function openChat(first){
     who.querySelector('small').textContent = h.as_studio ? (h.verified ? 'Verified customer · tap for history' : 'Not verified yet · tap for history') : 'View studio page';
     trust.innerHTML = trustText(h);
     q('.cx-strip span').textContent = h.when + ' · ' + h.status;
-    q('.cx-act').textContent = h.as_studio ? 'Send discount code' : 'Pay advance';
+    q('.cx-act').textContent = h.as_studio ? 'Send discount code' : 'Studio phone';
     q('.cx-act').hidden = !['pending','confirmed'].includes(h.status) || (h.as_studio && !['owner','manager'].includes(h.my_role));
     if(h.my_role === 'viewer'){ box.style.display = 'none'; q('.cx-quick').style.display = 'none'; } else { box.style.display = ''; q('.cx-quick').style.display = ''; }
     const quick = q('.cx-quick'); quick.textContent = '';
-    (h.as_studio ? ['Your slot is confirmed.', 'We have received your advance.', 'Please arrive 10 minutes early.'] : ['Can we change the timing?', 'What gear is included?', 'I have paid the advance.']).forEach(text => {
+    (h.as_studio ? ['Your slot is confirmed.', 'Please arrive 10 minutes early.'] : ['Can we change the timing?', 'What gear is included?', 'Where exactly is the studio?']).forEach(text => {
       const b = document.createElement('button'); b.type = 'button'; b.className = 'chip'; b.textContent = text; b.onclick = () => { input.value = text; input.focus(); }; quick.append(b);
     });
   }
@@ -8878,54 +8839,13 @@ function loadQr(){
     document.head.append(tag);
   });
 }
-async function openAdvance(id){
-  const body = sheet('Advance payment');
+async function showStudioPhone(id){
+  const body = sheet('Phone and payment');
   body.textContent = 'Loading…';
-  const { data:a, error } = await sb.rpc('advance_info', { p_booking:id });
-  if(error || !a){ body.textContent = 'Could not load this. Try again.'; return; }
-  if(a.received){ body.textContent = 'The studio has received your advance of ₹' + a.amount + '.'; return; }
-  if(a.paid){ body.textContent = 'This booking is already marked as paid.'; return; }
-  if(!['pending','confirmed'].includes(a.status)){ body.textContent = 'This booking is not active.'; return; }
-  if(a.claimed){ body.textContent = 'You told the studio you paid ₹' + a.amount + '. It will confirm once the money arrives. The advance is returned in full if the studio cancels or declines, or if you cancel in the app (possible up to 24 hours before a confirmed session). If you do not attend, the studio keeps it.'; return; }
-  if(!a.upi){ body.textContent = 'This studio has not set up UPI yet. Use Message studio to ask how to pay.'; return; }
-  const link = 'upi://pay?pa=' + encodeURIComponent(a.upi) + '&pn=' + encodeURIComponent(a.studio) + '&am=' + Number(a.amount) + '&cu=INR&tn=' + encodeURIComponent('Sound Board ' + id.slice(0,8).toUpperCase());
-  body.innerHTML = '<p>Pay <b>₹' + Number(a.amount) + '</b> to <b>' + esc(a.upi) + '</b>. The money goes straight to the studio, not to Sound Board.</p><div class="qr"></div>'
-    + '<a class="reset-btn" style="display:block; text-align:center; text-decoration:none;" href="' + esc(link) + '">Open my UPI app</a>'
-    + '<p class="empty-note">The studio confirms here once the money reaches it. You will get a notification.</p><p class="empty-note">The advance is returned in full if the studio cancels or declines, or if you cancel in the app (possible up to 24 hours before a confirmed session). If you do not attend, the studio keeps it.</p>'
-    + (a.status === 'confirmed' ? '<label class="empty-note">After paying, enter the 12-digit UPI reference number (UTR)<input class="auth-input adv-utr" inputmode="numeric" maxlength="12"></label><button class="apply-btn adv-paid">Submit payment reference</button>' : '<p class="empty-note">Once the studio accepts, come back here to enter your payment reference.</p>')
-    + '<button class="reset-btn adv-chat">Chat with the studio</button>';
-  body.querySelector('.adv-chat').onclick = () => swapSheet(body, () => openChat(id));
-  const paid = body.querySelector('.adv-paid');
-  if(paid) paid.onclick = async () => {
-    paid.disabled = true;
-    const r = await sb.rpc('claim_advance', { p_booking:id, p_utr:body.querySelector('.adv-utr').value.trim() });
-    if(r.error || r.data){ paid.disabled = false; showToast(r.data || 'Could not send it. Try again.', 'error'); return; }
-    body.textContent = 'Sent. The studio will confirm once the money arrives.';
-  };
-  const qr = body.querySelector('.qr');
-  loadQr().then(() => new QRCode(qr, { text:link, width:200, height:200 })).catch(() => { qr.textContent = 'The QR code did not load. Use the button below or the UPI ID above.'; });
-}
-async function showStudioAdvance(id){
-  const { data:a, error } = await sb.rpc('advance_info', { p_booking:id });
-  if(error || !a || wsEl('console-root').dataset.section !== 'detail') return;
-  const card = document.createElement('div'); card.className = 'ws-card';
-  const btn = (label, action) => wsBtn(label, "decideAdvance('" + escJs(id) + "','" + action + "')");
-  card.innerHTML = '<p>Advance (50%): <b>₹' + Number(a.amount) + '</b></p>'
-    + (a.received ? '<p>Received.</p>' + btn('Undo received', 'undo')
-      : ['pending','confirmed','completed'].includes(a.status) ? '<p>' + (a.upi ? 'Not received yet. Check your bank or UPI app first.' : 'Add your UPI ID under Pricing to collect advances.') + '</p>' + (a.upi ? btn('Money received', 'received') : '') : '');
-  wsEl('ws-main').append(card);
-}
-async function decideAdvance(id, action){
-  const ask = { received:['Money received?', 'Only confirm after you see it in your account.'], undo:['Undo received?', 'The advance will show as waiting again.'] }[action];
-  if(!await askYesNo(ask[0], ask[1])) return;
-  const { data, error } = await sb.rpc('confirm_advance', { p_booking:id, p_action:action });
-  if(error || data){ showToast(data || 'That did not save. Try again.', 'error'); return; }
-  showToast('Saved.'); openBooking(id);
-}
-function saveUpi(){
-  const upi = wsEl('ws-upi').value.trim();
-  if(upi && !/^[A-Za-z0-9._-]{2,64}@[A-Za-z][A-Za-z0-9.]{1,32}$/.test(upi)){ showToast('A UPI ID looks like name@bank.', 'error'); return; }
-  wsRun(upi ? sb.from('studio_upi').upsert({ studio_id:ws.studio, upi_id:upi }) : sb.from('studio_upi').delete().eq('studio_id', ws.studio), upi ? 'UPI ID saved.' : 'Advance payments switched off.');
+  const { data, error } = await sb.rpc('booking_contact', { p_booking:id });
+  if(error){ body.textContent = 'Could not load this. Try again.'; return; }
+  if(data && data.pay){ showPay(body, id, data); return; }
+  body.textContent = data && data.phone ? data.studio + ': ' + data.phone : 'The number shows here after the studio accepts your booking. Until then, send a message.';
 }
 </script>
 <style>
@@ -9298,108 +9218,7 @@ dialog.chatx .sheet-x:focus:not(:focus-visible){outline:none}
 .js-rv .rv{opacity:0;transform:translateY(40px);transition:opacity .7s var(--d,0ms),transform .7s var(--d,0ms) cubic-bezier(.2,.7,.2,1)}.js-rv .rv.in{opacity:1;transform:none}
 @media(prefers-reduced-motion:reduce){#intro{scroll-behavior:auto}#intro *{animation:none!important;transition:none!important}.js-rv .rv{opacity:1;transform:none}}
 </style>
-<script>
-(function(){
-const LABEL={active:'Advance held',due:'Refund due',proof:'Awaiting customer',disputed:'Disputed',review:'Under review',closed:'Closed'};
-let all=[],tab='open',openId=null;
-const screen=document.createElement('div');screen.className='screen';screen.id='screen-refunds';
-screen.innerHTML='<div class="content"><div class="studios-head"><div class="page-title">Refunds</div></div><div class="section rc"><p class="rc-sub">Every advance, refund and dispute, with its proof and history. Sound Board does not hold your money.</p><div class="inbox-tabs rc-tabs"><button class="chip on" data-t="open">Open cases</button><button class="chip" data-t="active">Advances</button><button class="chip" data-t="closed">Closed</button></div><div class="rc-list"></div></div></div>';
-document.getElementById('screen-messages').after(screen);
-document.querySelectorAll('.nav-item[data-screen="messages"]').forEach(m=>{const n=m.cloneNode(true);n.dataset.screen='refunds';n.setAttribute('onclick',"nav('refunds')");n.querySelector('.label').textContent='Refunds';n.querySelectorAll('[id]').forEach(e=>e.remove());const s=n.querySelector('svg');if(s)s.outerHTML='<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 9h11a5 5 0 0 1 0 10H9M4 9l4-4M4 9l4 4"/></svg>';window.loadRefunds=load;m.after(n)});
-const list=screen.querySelector('.rc-list'),day=v=>new Date(v).toLocaleString('en-IN',{day:'numeric',month:'short',hour:'numeric',minute:'2-digit'});
-screen.querySelectorAll('[data-t]').forEach(t=>t.onclick=()=>{tab=t.dataset.t;openId=null;screen.querySelectorAll('[data-t]').forEach(x=>x.classList.toggle('on',x===t));draw()});
-async function load(){
- if(!BACKEND_ENABLED||!profile.supabaseUserId){list.textContent='Sign in to see your refunds.';return}
- list.textContent='Loading…';
- const {data,error}=await sb.rpc('refund_cases');
- if(error){list.textContent='Could not load your cases. Try again.';return}
- all=data;draw();
- screen.querySelector('.rc-purge')?.remove();screen.querySelector('.rc-deleted')?.remove();
- sb.rpc('deletion_log').then(r=>{if(!r.data?.length)return;screen.querySelector('.rc-deleted')?.remove();const x=document.createElement('details');x.className='rc-card rc-deleted';x.innerHTML='<summary>Deleted evidence files</summary><ul class="rc-log">'+r.data.map(v=>'<li><span>'+esc(v.path.split('/').pop())+'</span><small>'+esc(day(v.at))+'</small></li>').join('')+'</ul>';list.after(x)});
- const old=await sb.rpc('expired_evidence');
- if(old.error||!old.data?.length)return;
- const box=document.createElement('div');box.className='rc-card rc-purge';box.textContent=old.data.length+' old evidence file(s) are past the retention period.';list.before(box);
- btn(box,'Delete them permanently','reset-btn',async b=>{if(!await askYesNo('Delete old evidence?','This cannot be undone.'))return;b.disabled=true;const r=await sb.storage.from('report-proof').remove(old.data);if(r.error||r.data.length!==old.data.length){showToast('Some files were not deleted.','error')}else showToast('Deleted.');load()});
-}
-function next(c){
- if(c.state==='closed')return 'This case is closed.';
- if(c.state==='active')return 'The advance is recorded. No action is needed unless the session is cancelled.';
- if(c.decision==='inconclusive')return 'Sound Board needs more evidence. The case stays open. Read the decision notes and add what you can.';
- if(c.state==='due'&&!c.ever_received&&!c.reason)return 'The customer says they paid an advance. Refund it and submit proof, or say it never arrived. Sound Board reviews unanswered claims.';
- if(c.turned_away&&!c.decision)return 'The customer says they were turned away. Sound Board will decide after hearing both sides.';
- if(c.state==='due')return 'The studio must refund ₹'+c.amount+' and submit proof within 48 hours.';
- if(c.state==='proof')return 'The customer has 72 hours to check their bank account and respond.';
- if(c.state==='disputed')return 'Sound Board is comparing the studio’s proof with the customer’s statement.';
- return 'Sound Board is reviewing this case.';
-}
-function draw(){
- const shown=all.filter(c=>tab==='closed'?c.state==='closed':tab==='active'?c.state==='active':!['closed','active'].includes(c.state));
- list.innerHTML=shown.length?'':'<div class="rc-card">Nothing here.</div>';
- shown.forEach(c=>{
-  const el=document.createElement('div');el.className='rc-card';
-  el.innerHTML='<button class="rc-head"><span><strong>'+esc(clean(c.studio))+'</strong><small>'+esc(c.booking_date+' at '+c.time_slot)+' · Case '+esc(c.id.slice(0,8).toUpperCase())+'</small></span><span class="rc-side"><b>₹'+Number(c.amount)+'</b><em class="rc-'+c.state+'">'+LABEL[c.state]+'</em></span></button>';
-  el.firstChild.onclick=()=>{openId=openId===c.id?null:c.id;draw()};
-  if(openId===c.id)detail(el,c);
-  list.append(el);
- });
-}
-function detail(el,c){
- const d=document.createElement('div');d.className='rc-body';el.append(d);
- const step=c.state==='closed'?4:c.state==='disputed'||c.state==='review'?3:c.refund_utr?2:c.state==='due'?1:0;
- d.innerHTML='<ol class="rc-steps">'+['Advance','Refund due','Proof sent','Review','Closed'].map((s,i)=>'<li class="'+(i<=step?'done':'')+'">'+s+'</li>').join('')+'</ol><p class="rc-next">'+esc(next(c))+'</p><dl>'+[['Advance reference',c.utr],['Refund reference',c.refund_utr],['Refund paid on',c.paid_on],['Studio’s reason',c.reason],['Customer’s note',c.dispute_note],['Customer says',c.turned_away_note],['Studio says',c.studio_note],['Sound Board’s decision',c.decision&&({refunded:'Refund confirmed',not_refunded:'The studio must refund the advance.',no_payment:'No advance payment found',inconclusive:'Inconclusive so far. More evidence is needed.',no_refund_due:'No refund is due.'})[c.decision]],['Decision notes',c.decided_note]].filter(r=>r[1]).map(r=>'<dt>'+r[0]+'</dt><dd>'+esc(r[1])+'</dd>').join('')+'</dl>';
- [['Studio’s payment proof',c.proof_path],['Customer’s bank statement',c.dispute_path]].forEach(([t,p])=>{if(!p)return;btn(d,'View '+t.toLowerCase(),'reset-btn',()=>openFile(p))});
- if(c.is_studio&&c.blocking)d.insertAdjacentHTML('beforeend','<p class="rc-next">New bookings for your studio are paused until this case is confirmed by the customer or decided by Sound Board.</p>');
- if(c.is_studio||c.is_admin){
-  if(c.is_studio&&c.turned_away&&(!c.decision||c.decision==='inconclusive')&&!c.studio_note){const n=field(d,'Your side of what happened','textarea');btn(d,'Send reply','apply-btn',()=>run('case_reply',{p_booking:c.id,p_note:n.value},'You can reply once.'))}
-  if(c.state==='active'&&['pending','confirmed'].includes(c.booking_status)){const r=field(d,'Why can you not host this session?','textarea');btn(d,'Cancel session and open refund case','apply-btn',()=>run('case_open',{p_booking:c.id,p_reason:r.value},'This cancels the session and you must refund ₹'+c.amount+'.'))}
-  if(c.state==='due'||(c.decision==='inconclusive'&&!c.refund_utr&&['cancelled','declined'].includes(c.booking_status))){
-   d.insertAdjacentHTML('beforeend','<h4>Submit refund proof</h4>');
-   const u=field(d,'UPI reference (12 digits)'),w=field(d,'Date paid','input','date'),f=field(d,'Payment receipt for this refund (image or PDF, up to 5 MB). The customer will see it, so do not send a full statement.','input','file');
-   btn(d,'Submit proof','apply-btn',async b=>{const p=await upload(f,b);if(p)run('case_refund',{p_booking:c.id,p_utr:u.value.trim(),p_paid_on:w.value||null,p_proof:p},'Submit only after the money has been sent. False proof leads to a ban.')});
-   if(!c.ever_received)btn(d,'The advance never arrived','reset-btn',()=>run('studio_refund',{p_booking:c.id,p_utr:null},'Sound Board will ask both sides for proof.'));
-  }
- }
- if(c.is_customer&&c.refund_utr&&c.refund_ok===false&&c.state!=='closed')btn(d,'The money has arrived: close the case','apply-btn',()=>run('answer_refund',{p_booking:c.id,p_got:true},'This closes the case.'));
- if(c.is_customer&&c.refund_utr&&c.refund_ok!==false&&['proof','review'].includes(c.state)){
-  d.insertAdjacentHTML('beforeend','<h4>Did the money reach your bank account?</h4>');
-  btn(d,'Confirm refund received','apply-btn',()=>run('answer_refund',{p_booking:c.id,p_got:true},'This closes the case.'));
-  const n=field(d,'If not received, describe what you checked','textarea'),f=field(d,'Optional: bank statement for that date. Only you and Sound Board can see it. Hide unrelated entries and your balance.','input','file');
-  btn(d,'Dispute: refund not received','reset-btn',async b=>{let p=null;if(f.files[0]){p=await upload(f,b);if(!p)return}else if(n.value.trim().length<10){showToast('Describe what you checked first.','error');return}run('case_dispute',{p_booking:c.id,p_note:n.value,p_proof:p},'A false dispute leads to a ban.')});
- }
- if(['due','proof','disputed','review'].includes(c.state)){
-  const files=c.files||[];
-  if(files.length)d.insertAdjacentHTML('beforeend','<h4>Added evidence</h4>');
-  files.forEach(x=>{const who=x.side==='studio'?'Studio':'Customer';d.insertAdjacentHTML('beforeend','<p>'+who+': '+esc(x.note||'File attached')+'</p>');if(x.path)btn(d,'View '+who.toLowerCase()+' file','reset-btn',()=>openFile(x.path))});
-  if(c.is_customer||c.is_studio){
-   d.insertAdjacentHTML('beforeend','<h4>Add evidence</h4>');
-   const n=field(d,'Explain (only you and Sound Board see this)','textarea'),f=field(d,c.is_customer?'Optional file, such as a statement with other entries hidden':'Optional file','input','file');
-   btn(d,'Add to case','reset-btn',async b=>{let p=null;if(f.files[0]){p=await upload(f,b);if(!p)return}else if(n.value.trim().length<10){showToast('Attach a file or write a little more.','error');return}run('case_add_evidence',{p_booking:c.id,p_note:n.value,p_proof:p},'You cannot remove it afterwards.')});
-  }
- }
- if(c.is_admin&&['disputed','review','proof','due'].includes(c.state)){
-  d.insertAdjacentHTML('beforeend','<h4>Your decision</h4>');
-  const n=field(d,'What did you check?','textarea');
-  (c.turned_away?[['not_refunded','Studio must refund'],['no_refund_due','No refund due: close'],['no_payment','No advance was paid: close'],['inconclusive','Inconclusive: ask for more evidence']]:[['refunded','Refund confirmed: close'],['not_refunded','Refund not proven: studio must pay'],['no_payment','No advance was paid: close'],['inconclusive','Inconclusive: ask for more evidence']]).filter(([k])=>!(k==='inconclusive'&&c.decision==='not_refunded')).forEach(([k,t])=>btn(d,t,'reset-btn',()=>run('case_decide',{p_booking:c.id,p_outcome:k,p_note:n.value},t+'?')));
- }
- d.insertAdjacentHTML('beforeend','<h4>History</h4><ul class="rc-log">'+(c.history||[]).filter(h=>h.what).map(h=>'<li><span>'+esc(h.what)+'</span><small>'+esc(day(h.at))+'</small></li>').join('')+'</ul>');
-}
-async function openFile(p){const w=window.open('','_blank');const {data}=await sb.storage.from('report-proof').createSignedUrl(p,300);if(data&&w)w.location=data.signedUrl;else{w&&w.close();showToast('Could not open the file. It may have been deleted.','error')}}
-function field(d,label,tag='input',type){const l=document.createElement('label');l.textContent=label;const i=document.createElement(tag);i.className='auth-input';if(type)i.type=type;if(type==='file')i.accept='image/png,image/jpeg,image/webp,application/pdf';l.append(i);d.append(l);return i}
-function btn(d,t,cls,fn){const b=document.createElement('button');b.className=cls;b.textContent=t;b.onclick=()=>fn(b);d.append(b)}
-async function upload(input,b){
- const f=input.files[0];if(!f||f.size>5*1048576){showToast('Attach a file up to 5 MB.','error');return null}
- b.disabled=true;const path=profile.supabaseUserId+'/'+Date.now()+'.'+(f.type.split('/')[1]||'bin');
- const {error}=await sb.storage.from('report-proof').upload(path,f,{contentType:f.type});b.disabled=false;
- if(error){showToast('The file did not upload.','error');return null}return path;
-}
-async function run(fn,args,warn){
- if(!await askYesNo('Please confirm',warn))return;
- const r=await sb.rpc(fn,args);
- if(r.error||r.data){showToast(r.data||'That did not save. Try again.','error');return}
- showToast('Saved.');load();
-}
-})();
-</script>
+
 <style>
 .rc{max-width:760px}.rc-sub{color:var(--text-dim);font-size:13px}.rc-card{border:1px solid var(--border);border-radius:18px;background:var(--surface-2);margin:12px 0;padding:16px}
 .rc-head{all:unset;cursor:pointer;display:flex;justify-content:space-between;gap:12px;width:100%}.rc-head:focus-visible{outline:2px solid var(--amber)}.rc-head span{display:flex;flex-direction:column;gap:4px}.rc-head small,.rc-log small,.rc dt{color:var(--text-dim)}.rc-side{align-items:flex-end}
@@ -9551,5 +9370,63 @@ input[type=file]::file-selector-button{font:inherit;font-weight:600;margin-right
 .refund small{color:var(--text-dim)}.refund p{margin:0;font-size:13px;line-height:1.5}.refund .auth-input,.refund .reset-btn{margin:0;width:100%}
 .adv-utr{display:block;width:100%;margin:8px 0}dialog .adv-paid,dialog .adv-chat{display:block;width:100%;margin:10px 0 0}dialog label.empty-note{display:block}dialog .empty-note{padding:0;margin:12px 0;text-align:left}
 </style>
+<script>
+// Direct UPI advance: approved by the founder, paid straight to the studio, never confirmed by Sound Board.
+function upiCard(u){
+  const f = (id, label, v, max) => '<label for="' + id + '">' + label + '</label><input class="auth-input" id="' + id + '" maxlength="' + max + '" value="' + esc(v || '') + '">';
+  return '<h3>Direct UPI advance</h3><div class="ws-card">' + f('ws-upi', 'UPI ID (blank switches it off)', u.upi_id, 97) + f('ws-payee', 'Payee name', u.payee_name, 80)
+    + f('ws-pct', 'Advance percent', u.advance_percent || 50, 3) + f('ws-policy', 'Cancellation policy', u.policy, 400)
+    + '<label class="empty-note"><input type="checkbox" id="ws-upi-checked"> I checked this UPI ID belongs to the studio or its operator.</label>' + wsBtn('Save', 'saveUpi()') + '</div>';
+}
+function saveUpi(){
+  const v = id => wsEl(id).value.trim();
+  if(v('ws-upi') && !wsEl('ws-upi-checked').checked){ showToast('Tick the box after checking the UPI ID.', 'error'); return; }
+  wsRun(sb.rpc('set_direct_upi', { p_studio:ws.studio, p_upi:v('ws-upi'), p_payee:v('ws-payee'), p_policy:v('ws-policy'), p_percent:Number(v('ws-pct')) || 50 })
+    .then(r => r.data ? { error:{ message:r.data } } : r), v('ws-upi') ? 'Saved.' : 'UPI advance switched off.');
+}
+function showPay(body, id, d){
+  const p = d.pay;
+  body.innerHTML = '<p>' + esc(clean(d.studio)) + (d.phone ? ': ' + esc(d.phone) : '') + '</p>';
+  if(!d.ack){
+    body.insertAdjacentHTML('beforeend', advBox(p.cancellation_policy) + '<button class="apply-btn">Show payment details</button>');
+    body.querySelector('button').onclick = async () => {
+      if(!body.querySelector('#adv-ok').checked){ showToast('Tick the box first.', 'error'); return; }
+      await sb.rpc('ack_advance', { p_booking:id }); d.ack = true; showPay(body, id, d);
+    };
+    return;
+  }
+  body.insertAdjacentHTML('beforeend', '<p>Advance: <b>₹' + Number(p.advance_amount) + '</b><br>UPI ID: <b>' + esc(p.upi_id) + '</b><br>Payee: <b>' + esc(p.payee_name) + '</b></p><p class="empty-note">Check the payee name in your UPI app before paying. The money goes straight to the studio.</p><p class="empty-note">Cancellation policy: ' + esc(p.cancellation_policy) + '</p>');
+}
+function advBox(policy){
+  return '<label class="empty-note" style="display:block"><input type="checkbox" id="adv-ok"> I understand the advance goes straight to the studio’s UPI. Sound Board does not hold it or guarantee a refund. Studios that break their policy can be removed.<br>Cancellation policy: ' + esc(policy) + '</label>';
+}
+(function(){
+  if(!BACKEND_ENABLED) return;
+  const options = window.addBookingOptions;
+  window.addBookingOptions = function(d, slot){
+    options.apply(this, arguments);
+    window.advOk = false;
+    document.getElementById('adv-wrap')?.remove();
+    const wrap = document.createElement('div'); wrap.id = 'adv-wrap';
+    document.getElementById('confirm-booking-btn').before(wrap);
+    sb.rpc('studio_advance', { p_studio:d.id }).then(({ data }) => {
+      if(data) wrap.innerHTML = '<p class="empty-note">This studio asks for a ' + Number(data.percent) + '% advance after it accepts.</p>' + advBox(data.policy);
+    });
+  };
+  const confirm = window.confirmBooking;
+  window.confirmBooking = function(){
+    const box = document.querySelector('#adv-wrap #adv-ok');
+    if(box && !box.checked){ showToast('Tick the advance box to continue.', 'error'); return; }
+    window.advOk = !!box;
+    return confirm.apply(this, arguments);
+  };
+  const done = window.openBookingConfirmation;
+  window.openBookingConfirmation = function(booking){
+    if(window.advOk) sb.rpc('ack_advance', { p_booking:booking.id }).then(() => {});
+    window.advOk = false;
+    return done.apply(this, arguments);
+  };
+})();
+</script>
 </body>
 </html>
