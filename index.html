@@ -2571,7 +2571,7 @@ setTimeout(bootFinish, 6000);
         <!-- Step 2: Genres -->
         <div class="onboarding-step" id="ob-step-2" style="display:none;">
           <div class="filter-block">
-            <div class="filter-label">🎵 Favorite genres</div>
+            <div class="filter-label">🎵 Favorite genres (optional)</div>
             <div class="chip-select" id="onboarding-genres">
               <div class="chip-opt" data-val="Rock">Rock</div>
               <div class="chip-opt" data-val="Metal">Metal</div>
@@ -3877,7 +3877,7 @@ setTimeout(bootFinish, 6000);
     let list = studios.filter(s => {
       if(q && !studioMatchesQuery(s, q)) return false;
       if(state.services.size && ![...state.services].some(v => s.services.includes(v))) return false;
-      if(state.genres.size && ![...state.genres].some(v => s.genres.includes(v))) return false;
+      if(state.genres.size && s.genres.length && ![...state.genres].some(v => s.genres.includes(v))) return false;
       if(s.rating < state.minRating) return false;
       if(s.price > state.maxPrice) return false;
       if(s.distanceKm > state.maxDistance) return false;
@@ -7155,15 +7155,15 @@ setTimeout(bootFinish, 6000);
       + '<div style="font-size:10.5px; color:var(--text-faint); line-height:1.5;">' + (BACKEND_ENABLED ? 'Uploads save to Supabase Storage immediately.' : 'Connect Supabase to actually persist photos — this previews locally only.') + '</div>'
       + '</div>'
       + '<div class="filter-block"><div class="filter-label">Title</div><input id="owner-edit-title" class="auth-input" style="max-width:none; margin-bottom:0;" value="' + s.name.replace(/"/g, '&quot;') + '"></div>'
-      + '<div class="filter-block"><div class="filter-label">Description</div><textarea id="owner-edit-about" class="auth-input" style="max-width:none; margin-bottom:0; min-height:70px; resize:vertical; font-family:\'Inter\',sans-serif;">' + s.about.replace(/</g, '&lt;') + '</textarea></div>'
+      + '<div class="filter-block"><div class="filter-label">Description (optional)</div><textarea id="owner-edit-about" class="auth-input" style="max-width:none; margin-bottom:0; min-height:70px; resize:vertical; font-family:\'Inter\',sans-serif;">' + s.about.replace(/</g, '&lt;') + '</textarea></div>'
       + '<div class="filter-block"><div class="filter-label">Price per hour (₹)</div><input id="owner-edit-price" type="number" class="auth-input" style="max-width:none; margin-bottom:0;" value="' + s.price + '"></div>'
       + '<div class="filter-block"><div class="filter-label">Time slots</div><input id="owner-edit-slots" class="auth-input" style="max-width:none;" value="' + esc((s.slots || []).join(', ')) + '"></div>'
       + '<div class="filter-block"><div class="filter-label">Address</div><input id="owner-edit-address" class="auth-input" style="max-width:none; margin-bottom:0;" value="' + (s.address || '').replace(/"/g, '&quot;') + '"></div>'
       + '<div class="filter-block"><div class="filter-label">Phone</div><input id="owner-edit-phone" class="auth-input" style="max-width:none; margin-bottom:0;" value="' + (s.phone || '').replace(/"/g, '&quot;') + '"></div>'
-      + '<div class="filter-block"><div class="filter-label">Hours</div><input id="owner-edit-hours" class="auth-input" style="max-width:none; margin-bottom:0;" value="' + (s.hours || '').replace(/"/g, '&quot;') + '"></div>'
-      + '<div class="filter-block"><div class="filter-label">Capacity</div><input id="owner-edit-capacity" class="auth-input" style="max-width:none; margin-bottom:0;" value="' + (s.capacity || '').replace(/"/g, '&quot;') + '"></div>'
-      + '<div class="filter-block"><div class="filter-label">Services</div><div class="chip-select" id="owner-edit-services">' + serviceChips + '</div></div>'
-      + '<div class="filter-block"><div class="filter-label">Genres</div><div class="chip-select" id="owner-edit-genres">' + genreChips + '</div></div>'
+      + '<div class="filter-block"><div class="filter-label">Hours (optional)</div><input id="owner-edit-hours" class="auth-input" style="max-width:none; margin-bottom:0;" value="' + (s.hours || '').replace(/"/g, '&quot;') + '"></div>'
+      + '<div class="filter-block"><div class="filter-label">Capacity (optional)</div><input id="owner-edit-capacity" class="auth-input" style="max-width:none; margin-bottom:0;" value="' + (s.capacity || '').replace(/"/g, '&quot;') + '"></div>'
+      + '<div class="filter-block"><div class="filter-label">Services (pick at least one)</div><div class="chip-select" id="owner-edit-services">' + serviceChips + '</div></div>'
+      + '<div class="filter-block"><div class="filter-label">Genres (optional)</div><div class="chip-select" id="owner-edit-genres">' + genreChips + '</div></div>'
       + '<button class="apply-btn" style="width:100%;" onclick="saveStudioListing()">Save Listing</button>';
 
     openInfoModal('Edit Listing', body);
@@ -7217,7 +7217,7 @@ setTimeout(bootFinish, 6000);
     if(!s) return;
     const patch = {
       name: document.getElementById('owner-edit-title').value.trim() || s.name,
-      about: document.getElementById('owner-edit-about').value.trim() || s.about,
+      about: document.getElementById('owner-edit-about').value.trim(),
       price: parseInt(document.getElementById('owner-edit-price').value, 10) || s.price,
       address: document.getElementById('owner-edit-address').value.trim(),
       phone: document.getElementById('owner-edit-phone').value.trim(),
@@ -7231,6 +7231,9 @@ setTimeout(bootFinish, 6000);
     const slots = slotBox ? [...new Set(slotBox.value.split(',').map(x => x.trim()).filter(Boolean))].sort() : s.slots;
     if(!slots.length || slots.some(x => !/^([01]\d|2[0-3]):[0-5]\d$/.test(x))){ showToast('Write time slots like 10:00, 14:00', 'error'); return; }
     patch.slots = slots;
+    if(!patch.address){ showToast('Add the studio address.', 'error'); return; }
+    if(patch.phone.replace(/\D/g, '').length < 8){ showToast('Add a phone number musicians can reach you on.', 'error'); return; }
+    if(!patch.services.length){ showToast('Pick at least one service.', 'error'); return; }
     if(!BACKEND_ENABLED) Object.assign(s, patch);
 
     if(BACKEND_ENABLED){
