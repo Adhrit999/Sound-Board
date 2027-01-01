@@ -6289,8 +6289,8 @@ setTimeout(bootFinish, 6000);
         const { data } = q
           ? await sb.rpc('admin_search_users', { p_query: q })
           : await sb.rpc('admin_list_users', { p_limit: 50 });
-        const banned = await sb.rpc('banned_ids');
-        renderFounderUserList((data || []).map(u => Object.assign({}, u, { banned:(banned.data || []).indexOf(u.id) > -1 })));
+        const list = (await sb.rpc('ban_list')).data || [];
+        renderFounderUserList((data || []).map(u => { const b = list.find(x => x.user_id === u.id); return Object.assign({}, u, { banned:!!b, appeal:b && b.appeal }); }));
       } catch(err){
         showToast('Could not load users: ' + ((err && err.message) || 'check your Supabase config.'), 'error');
       }
@@ -6317,6 +6317,7 @@ setTimeout(bootFinish, 6000);
         + '<div class="ur-top"><div><div class="ur-email">' + esc(u.email) + '</div>'
         + '<div class="ur-meta">' + esc(u.full_name || 'No name set') + ' · Joined ' + joinDate + (u.banned ? ' · <b style="color:var(--danger);">Banned</b>' : '') + '</div></div>'
         + '<span class="role-badge role-' + u.role + '">' + roleLabel(u.role) + '</span></div>'
+        + (u.appeal ? '<div class="ur-meta" style="margin-top:6px; white-space:pre-wrap;"><b>Appeal:</b> ' + esc(u.appeal) + '</div>' : '')
         + '<div class="ur-role-actions">' + actions + '</div>'
         + '</div>';
     }).join('');
@@ -6324,8 +6325,8 @@ setTimeout(bootFinish, 6000);
 
   async function setBan(userId, email, ban){
     const yes = await askYesNo(ban ? 'Ban this account?' : 'Unban this account?', ban
-      ? email + ' will not be able to book, reschedule, chat or review. Their upcoming bookings will be cancelled.'
-      : email + ' can use Sound Board again. Cancelled bookings are not restored.');
+      ? email + ' will be locked out of everything except an appeal screen. Their upcoming bookings will be cancelled and their studios unlisted.'
+      : email + ' can use Sound Board again and their studios are relisted. Cancelled bookings are not restored.');
     if(!yes) return;
     const { error } = await sb.rpc('admin_set_ban', { p_user: userId, p_banned: ban });
     if(error){ showToast('Could not do that: ' + error.message, 'error'); return; }
@@ -7944,6 +7945,39 @@ async function syncPush(){
   pushBusy = false;
 }
 setInterval(syncPush, 5000);
+// A banned account sees only this screen. The database refuses its requests whatever the page shows.
+async function checkBan(){
+  if(!BACKEND_ENABLED) return;
+  // ask the sign-in itself, because a banned account can no longer load its profile
+  const { data:auth } = await sb.auth.getSession();
+  if(!auth || !auth.session) return;
+  const { data, error } = await sb.rpc('ban_status');
+  if(error || !data) return;
+  let box = document.getElementById('ban-screen');
+  if(!data.banned){ if(box) location.reload(); return; }
+  if(!box){
+    document.querySelectorAll('dialog[open]').forEach(d => d.close());
+    box = document.createElement('dialog'); box.id = 'ban-screen';
+    box.style.cssText = 'width:100%; height:100%; max-width:100%; max-height:100%; margin:0; border:0; padding:24px; background:var(--bg,#14110f); color:var(--text,#f2ede6); overflow:auto;';
+    box.innerHTML = '<div style="max-width:440px; margin:10vh auto 0;"><h2>Account suspended</h2><p>You cannot use Sound Board with this account.</p><div id="ban-appeal"></div><button type="button" class="reset-btn" style="width:100%; margin-top:10px;" id="ban-out">Sign out</button></div>';
+    box.addEventListener('cancel', e => e.preventDefault());
+    box.addEventListener('close', () => { if(box.isConnected) box.showModal(); });
+    document.body.append(box); box.showModal();
+    box.querySelector('#ban-out').onclick = async () => { await stopPush(); await sb.auth.signOut(); location.reload(); };
+  }
+  const area = box.querySelector('#ban-appeal'), state = data.appealed ? 'sent' : 'form';
+  if(area.dataset.state === state) return;
+  area.dataset.state = state;
+  if(data.appealed){ area.innerHTML = '<p>Your appeal has been sent. We will review it.</p>'; return; }
+  area.innerHTML = '<textarea class="auth-input" rows="6" maxlength="1000" aria-label="Your appeal" placeholder="Why should the ban be lifted? You can send one appeal."></textarea><button type="button" class="apply-btn" style="width:100%;">Send appeal</button>';
+  area.querySelector('button').onclick = async () => {
+    const r = await sb.rpc('ban_appeal', { p_text: area.querySelector('textarea').value });
+    if(r.error){ alert(r.error.message); return; }
+    checkBan();
+  };
+}
+setInterval(() => { if(!document.hidden) checkBan(); }, 10000);
+setTimeout(checkBan, 2500);
 </script>
 <script>
 // The email form never checked a password, so the live site offers Google sign-in only.
