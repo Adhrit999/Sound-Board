@@ -371,3 +371,8 @@ SQL records for the repo: phase66_to_69, phase70, phase71, phase72.
 - Unpublished or deleted studios now leave the list, including the built-in sample entries. Ban screen restyled.
 - `phase73_replies_and_notices.sql` is applied. Do not rerun. Support and reports: optional reply, reporter is notified. New notices: application approved/rejected, photo approved/rejected, studio verified, commission received, unban.
 - Tested: database notices in a rolled-back transaction; screens with a fake backend at 390 and 1366 px. NOT tested: signed in live, push on a device, a real iPhone or Safari 12.
+
+## 1 January 2027: suspend and restore
+- `phase74_suspend_restore.sql` and phase75 (block bookings on unlisted studios) are applied. Do not rerun.
+- Unban restores bookings the ban cancelled if still in the future and the time is free. Founder can Pause/Resume one studio (workspace > Studios); founder and owner still see it, marked "(not listed)".
+- Tested: database ban, unban, pause, resume in rolled-back transactions; Studios screen with a fake backend. Not tested signed in.

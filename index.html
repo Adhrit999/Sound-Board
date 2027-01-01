@@ -2854,6 +2854,7 @@ setTimeout(bootFinish, 6000);
     }
     saveProfile();
     renderProfileUI();
+    if(typeof loadListings === 'function') loadListings();
     if(dbProfile && !dbProfile.username && profile.onboarded) askUsername();
     renderSettingsUI(); // refresh Founder Dashboard entry visibility now that role is known
 
@@ -6325,7 +6326,7 @@ setTimeout(bootFinish, 6000);
 
   async function setBan(userId, email, ban){
     const yes = await askYesNo(ban ? 'Ban this account?' : 'Unban this account?', ban
-      ? email + ' will be locked out of everything except an appeal screen. Their upcoming bookings will be cancelled and their studios unlisted.'
+      ? email + ' will be locked out of everything except an appeal screen. Their upcoming bookings will be cancelled and their studios unlisted. Unbanning brings back bookings whose time is still free and has not passed.'
       : email + ' can use Sound Board again and their studios are relisted. Cancelled bookings are not restored.');
     if(!yes) return;
     const { error } = await sb.rpc('admin_set_ban', { p_user: userId, p_banned: ban });
@@ -7841,6 +7842,7 @@ window.addEventListener('online', () => showToast('Back online.'));
 <style>
 /* Suspended account screen. Margins, not flex gap, so old iPhones space it the same way. */
 #ban-screen{box-sizing:border-box;width:100%;height:100%;max-width:100%;max-height:100%;margin:0;border:0;padding:24px 16px;overflow:auto;background:var(--bg,#14110f);color:var(--text,#f2ede6)}
+@media(max-width:800px){.ws-acts{display:grid;grid-template-columns:1fr 1fr;width:100%}.ws-acts .ws-btn{margin:4px}}
 #ban-screen[open]{display:flex}
 #ban-screen .ban-card{box-sizing:border-box;width:100%;max-width:420px;margin:auto;padding:32px 24px 24px;text-align:center;background:var(--surface,#1e1b17);border:1px solid var(--border,#37312a);border-radius:20px}
 #ban-screen .ban-icon{font-size:36px;line-height:1;margin-bottom:16px}
@@ -7861,6 +7863,12 @@ const clean = v => String(v == null ? '' : v).replace(/[<>\\`]/g, '').replace(/'
 async function loadListings(){
   const { data, error } = await sb.rpc('studio_listings');
   if(error || !data) return;
+  // The founder and a studio's owner keep seeing a paused or unlisted studio, so its dashboard stays reachable.
+  if(profile.supabaseUserId){
+    const own = await sb.from('studios').select('id, title, address, price_per_hour, owner_id, status');
+    (own.data || []).filter(x => x.status === 'draft' && (profile.role === 'founder' || x.owner_id === profile.supabaseUserId))
+      .forEach(x => data.push({ id:x.id, title:x.title + ' (not listed)', address:x.address, price:x.price_per_hour, verified:false }));
+  }
   data.forEach(r => {
     let s = studios.find(x => x.id === r.id);
     if(!s){
@@ -8260,8 +8268,9 @@ const wsViews = {
   },
   async Studios(){
     const list = await must2(sb.rpc('admin_list_studios'));
-    return wsTable(['Studio','Owner','Bookings','Verified',''], list.map(s => [esc(s.title), esc(s.owner_email || 'Unassigned'), s.bookings_count, s.verified ? 'Yes' : 'No',
-      wsBtn(s.verified ? 'Unverify' : 'Verify', "setVerified('" + escJs(s.id) + "'," + !s.verified + ")") + wsBtn('Assign owner', "closeConsole(); openAssignOwnerModal('" + escJs(s.id) + "','" + escJs(s.title) + "')") + wsBtn('Manage', "closeConsole(); goToStudioDashboard('" + escJs(s.id) + "')")]), 'No studios.');
+    const paused = (await must2(sb.from('studios').select('id, paused'))).filter(x => x.paused).map(x => x.id);
+    return wsTable(['Studio','Owner','Bookings','Verified',''], list.map(s => [esc(s.title) + (paused.includes(s.id) ? ' (paused)' : ''), esc(s.owner_email || 'Unassigned'), s.bookings_count, s.verified ? 'Yes' : 'No',
+      '<span class="ws-acts">' + (paused.includes(s.id) ? wsBtn('Resume', "pauseStudio('" + escJs(s.id) + "',false)") : s.status === 'published' ? wsBtn('Pause', "pauseStudio('" + escJs(s.id) + "',true)") : '') + wsBtn(s.verified ? 'Unverify' : 'Verify', "setVerified('" + escJs(s.id) + "'," + !s.verified + ")") + wsBtn('Assign owner', "closeConsole(); openAssignOwnerModal('" + escJs(s.id) + "','" + escJs(s.title) + "')") + wsBtn('Manage', "closeConsole(); goToStudioDashboard('" + escJs(s.id) + "')") + '</span>']), 'No studios.');
   },
   async Reviews(){
     const mine = ws.founder ? studios : studios.filter(s => s.id === profile.ownedStudioId);
@@ -8482,6 +8491,10 @@ async function changeBooking(id, to){
 }
 function setVerified(id, on){ wsRun(sb.from('studios').update({ verified:on }).eq('id', id).select('id').single(), 'Saved.'); }
 function wsDecide(id, ok){ wsRun(ok ? sb.rpc('admin_approve_application', { p_id:id }) : sb.from('studio_applications').update({ status:'rejected' }).eq('id', id), ok ? 'Approved. Verify the studio to publish it.' : 'Rejected.'); }
+async function pauseStudio(id, pause){
+  if(!await askYesNo(pause ? 'Pause this studio?' : 'List this studio again?', pause ? 'It is hidden from customers and takes no new bookings. Existing bookings and all its data stay.' : 'Customers can see and book it again.')) return;
+  wsRun(sb.rpc('admin_set_studio_paused', { p_studio:id, p_paused:pause }), pause ? 'Studio paused.' : 'Studio listed again.');
+}
 // The reply is optional when resolving. The sender is notified either way.
 function answerTicket(id, resolve){
   const body = sheet(resolve ? 'Mark resolved' : 'Reply');
