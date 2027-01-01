@@ -1939,10 +1939,10 @@ setTimeout(bootFinish, 6000);
       <div class="subpage-body">
         <div style="border:1px solid var(--border); border-radius:var(--radius-md); overflow:hidden;">
           <div class="setting-row">
-            <div><div class="setting-label">Booking reminders</div><div class="setting-sub" id="reminder-sub">1 hour before your session</div></div>
-            <div class="toggle on" id="reminders-toggle" onclick="onToggleReminders(this)" role="switch" tabindex="0" aria-checked="true" aria-label="Booking reminders"></div>
+            <div><div class="setting-label">Push alerts</div><div class="setting-sub" id="reminder-sub">Booking updates, and reminders a day and an hour before</div></div>
+            <div class="toggle on" id="reminders-toggle" onclick="onToggleReminders(this)" role="switch" tabindex="0" aria-checked="true" aria-label="Push alerts"></div>
           </div>
-          <div class="reminder-slider-row" id="reminder-slider-row">
+          <div class="reminder-slider-row" id="reminder-slider-row" style="display:none!important">
             <input type="range" id="reminder-hours-slider" aria-label="Reminder time in hours before the session" min="1" max="24" step="1" value="1" oninput="onReminderHoursChange(this.value)">
           </div>
           <div class="notif-blocked-msg" id="notif-blocked-msg" style="display:none; padding:10px 14px; font-size:11.5px; color:var(--text-faint); line-height:1.5; border-top:1px solid var(--border);">
@@ -2676,6 +2676,15 @@ setTimeout(bootFinish, 6000);
   // For a value placed inside a quoted string in an inline onclick handler.
   function escJs(v){ return esc(String(v == null ? '' : v).replace(/\\/g,'\\\\').replace(/'/g,"\\'").replace(/\r?\n/g,' ')); }
   // supabase-js returns { error } instead of throwing; this makes failures reach catch blocks.
+  async function allBookings(studioId){
+    const rows = [];
+    for(let from = 0; ; from += 1000){
+      const { data, error } = await allBookings(studioId).range(from, from + 999);
+      if(error) return { data: null, error };
+      rows.push(...data);
+      if(data.length < 1000) return { data: rows, error: null };
+    }
+  }
   async function must(query){ const res = await query; if(res.error) throw res.error; return res; }
   // Local calendar date as YYYY-MM-DD (toISOString() is UTC and gives yesterday in India).
   function localDate(d){ return d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0') + '-' + String(d.getDate()).padStart(2,'0'); }
@@ -5273,7 +5282,7 @@ setTimeout(bootFinish, 6000);
       }
     }catch(e){}
     if(BACKEND_ENABLED){
-      sb.auth.signOut().catch(() => {}); // real session end; local state below is cleared regardless
+      stopPush().finally(() => sb.auth.signOut().catch(() => {})); // real session end; local state below is cleared regardless
       cleanupAllRealtimeChannels();
       _notificationsChannel = null;
       unsubscribeStudioBookingsRealtime();
@@ -5620,7 +5629,7 @@ setTimeout(bootFinish, 6000);
     // the very first click actually trigger the real permission prompt,
     // instead of reading as "turn an already-on toggle off".
     const remindersEffectivelyOn = profile.settings.remindersEnabled
-      && (!supportsNotifications || Notification.permission === 'granted');
+      && supportsNotifications && 'PushManager' in window && Notification.permission === 'granted';
 
     document.getElementById('reminders-toggle').classList.toggle('on', remindersEffectivelyOn);
     document.getElementById('offers-toggle').classList.toggle('on', profile.settings.offersEnabled);
@@ -5628,8 +5637,6 @@ setTimeout(bootFinish, 6000);
     document.getElementById('reminder-hours-slider').value = profile.settings.reminderHours;
     document.getElementById('reminder-slider-row').classList.toggle('show', remindersEffectivelyOn);
     const hrs = profile.settings.reminderHours;
-    document.getElementById('reminder-sub').textContent = hrs + (hrs === 1 ? ' hour' : ' hours') + ' before your session';
-
     const blockedMsg = document.getElementById('notif-blocked-msg');
     if(blockedMsg){
       blockedMsg.style.display = (profile.settings.notificationPermission === 'denied') ? 'block' : 'none';
@@ -5651,13 +5658,8 @@ setTimeout(bootFinish, 6000);
       return;
     }
 
-    if(!supportsNotifications){
-      // Graceful fallback: this browser has no Notification API at all.
-      // Let the reminder toggle work as a plain in-app preference.
-      el.classList.add('on'); el.setAttribute('aria-checked', 'true');
-      profile.settings.remindersEnabled = true;
-      saveProfile();
-      document.getElementById('reminder-slider-row').classList.add('show');
+    if(!supportsNotifications || !('PushManager' in window)){
+      showToast('This browser cannot receive alerts. On iPhone or iPad (iOS 16.4 or newer), add Sound Board to your Home Screen first.', 'error');
       return;
     }
 
@@ -6488,7 +6490,7 @@ setTimeout(bootFinish, 6000);
     document.getElementById('fd-rev-30d').textContent = '₹' + Math.round(fdStatsCache.gmv30d).toLocaleString('en-IN');
     const box = document.getElementById('fd-rev-top-studios');
     if(!BACKEND_ENABLED){ box.innerHTML = '<div class="empty-note">No studio data yet.</div>'; return; }
-    const { data } = await sb.rpc('dashboard_bookings', { p_studio_id: null });
+    const { data } = await allBookings(null);
     const totals = {};
     (data || []).filter(r => ['confirmed','completed'].includes(r.status)).forEach(r => { totals[r.studio] = (totals[r.studio] || 0) + Number(r.price); });
     box.innerHTML = Object.entries(totals).sort((a, b) => b[1] - a[1]).slice(0, 6).map(([name, sum], i) => '<div class="user-row"><div class="ur-top"><div class="ur-email">#' + (i + 1) + ' ' + esc(name) + '</div><div class="ur-email" style="color:var(--teal);">₹' + Math.round(sum).toLocaleString('en-IN') + '</div></div></div>').join('') || '<div class="empty-note">No booked revenue yet.</div>';
@@ -6499,7 +6501,7 @@ setTimeout(bootFinish, 6000);
   // with genuine chronological events) ----
   async function loadFounderActivitySection(){
     const box = document.getElementById('fd-activity-list');
-    const { data } = BACKEND_ENABLED ? await sb.rpc('dashboard_bookings', { p_studio_id: null }) : { data: [] };
+    const { data } = BACKEND_ENABLED ? await allBookings(null) : { data: [] };
     box.innerHTML = (data || []).slice(0, 20).map(r => '<div class="user-row"><div class="ur-top"><div><div class="ur-email">' + esc(r.customer) + ' · ' + esc(r.studio) + '</div><div class="ur-meta">Session ' + esc(r.booking_date) + ' ' + esc(r.time_slot) + ' · ' + esc(r.status) + '</div></div></div></div>').join('') || '<div class="empty-note">No bookings yet.</div>';
   }
 
@@ -7729,7 +7731,7 @@ async function loadBoard(key){
   if(!BACKEND_ENABLED || !profile.supabaseUserId || (!founder && !studioId)){ el.innerHTML = ''; return; }
   el.innerHTML = '<div class="empty-note">Loading bookings…</div>';
   const [res, notes] = await Promise.all([
-    sb.rpc('dashboard_bookings', { p_studio_id: studioId }),
+    allBookings(studioId),
     founder ? sb.from('feedback').select('message, created_at').order('created_at', { ascending:false }).limit(10) : null]);
   if(res.error){ el.innerHTML = '<div class="empty-note">Could not load bookings. Tap Refresh to try again.</div>'; return; }
   const rows = boards[key] = res.data, now = new Date(), today = localDate(now);
@@ -7758,11 +7760,13 @@ function filtered(key){
   const q = document.getElementById(key + '-q').value.trim().toLowerCase(), st = document.getElementById(key + '-st').value;
   return boards[key].filter(r => (!st || r.status === st) && (r.customer + ' ' + r.studio).toLowerCase().includes(q));
 }
+const boardShown = {};
+function boardMore(key){ boardShown[key] = (boardShown[key] || 50) + 50; drawRows(key); }
 function drawRows(key){
-  const list = filtered(key);
+  const all = filtered(key), shown = boardShown[key] || 50, list = all.slice(0, shown);
   document.getElementById(key + '-rows').innerHTML = list.length ? '<table><tr><th>Date</th><th>Time</th><th>Customer</th><th>Studio</th><th>Price</th><th>Status</th><th>Payment</th></tr>'
     + list.map(r => '<tr><td data-l="Date">' + esc(r.booking_date) + '</td><td data-l="Time">' + esc(r.time_slot) + '</td><td data-l="Customer">' + esc(r.customer) + '</td><td data-l="Studio">' + esc(r.studio) + '</td><td data-l="Price">₹' + Number(r.price) + '</td><td data-l="Status">' + esc(r.status) + '</td><td data-l="Payment">'
-    + (r.payment_status === 'unpaid' && ['confirmed','completed'].includes(r.status) ? esc(r.payment_status) : esc(r.payment_status) + (r.payment_status === 'paid' ? ' <button class="reset-btn" onclick="undoPaid(\'' + key + '\',\'' + escJs(r.id) + '\')">Undo</button>' : '')) + '</td></tr>').join('') + '</table>'
+    + (r.payment_status === 'unpaid' && ['confirmed','completed'].includes(r.status) ? esc(r.payment_status) : esc(r.payment_status) + (r.payment_status === 'paid' ? ' <button class="reset-btn" onclick="undoPaid(\'' + key + '\',\'' + escJs(r.id) + '\')">Undo</button>' : '')) + '</td></tr>').join('') + '</table>' + moreButton(all.length, shown, 'boardMore(\'' + key + '\')')
     : '<div class="empty-note">No bookings match.</div>';
 }
 async function undoPaid(key, id){
@@ -7883,6 +7887,38 @@ async function decide(id, email, ok){
     .observe(screen, { attributes:true, attributeFilter:['class'] });
 })();
 if('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
+// Keeps this device's push subscription in step with the signed-in account and the Push alerts switch.
+let pushFor = '', pushBusy = false;
+async function stopPush(){
+  pushFor = '';
+  try{
+    const reg = await navigator.serviceWorker.getRegistration(), sub = reg && await reg.pushManager.getSubscription();
+    if(sub) await sub.unsubscribe();
+  }catch(e){ console.warn('push off', e); }
+}
+async function syncPush(){
+  const uid = profile.supabaseUserId;
+  if(pushBusy || !BACKEND_ENABLED || !uid || !('serviceWorker' in navigator) || !('PushManager' in window)) return;
+  const on = Notification.permission === 'granted' && (!profile.settings || profile.settings.remindersEnabled !== false);
+  if(pushFor === uid + on) return;
+  pushBusy = true;
+  try{
+    if(!on) await stopPush();
+    else {
+      const { data: key, error } = await sb.rpc('push_public_key');
+      if(error || !key) throw error || new Error('no key yet');
+      const reg = await navigator.serviceWorker.ready;
+      const bytes = Uint8Array.from(atob(key.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0));
+      const sub = await reg.pushManager.getSubscription() || await reg.pushManager.subscribe({ userVisibleOnly:true, applicationServerKey:bytes });
+      const j = sub.toJSON();
+      const saved = await sb.rpc('save_push_subscription', { p_endpoint:j.endpoint, p_p256dh:j.keys.p256dh, p_auth:j.keys.auth });
+      if(saved.error) throw saved.error;
+    }
+    pushFor = uid + on;
+  }catch(e){ console.warn('push', e); }
+  pushBusy = false;
+}
+setInterval(syncPush, 5000);
 </script>
 <script>
 // The email form never checked a password, so the live site offers Google sign-in only.
@@ -7987,7 +8023,20 @@ const ws = { founder:false, rows:[], section:'Today', week:0 };
 const wsEl = id => document.getElementById(id);
 const rupees = n => '₹' + Math.round(n).toLocaleString('en-IN');
 const wsBtn = (label, call) => '<button class="ws-btn' + (/^(Cancel|Decline|Remove|Unblock|Delete|Reject|Turn off|Disable)/.test(label) ? ' danger' : '') + '" onclick="' + call + '">' + label + '</button>';
-const wsTable = (head, body, empty) => body.length ? '<div class="ws-wrap"><table><tr>' + head.map(x => '<th>' + x + '</th>').join('') + '</tr>' + body.map(r => '<tr>' + r.map((c, i) => '<td data-l="' + head[i] + '">' + c + '</td>').join('') + '</tr>').join('') + '</table></div>' : '<p class="empty-note">' + empty + '</p>';
+const pages = {};
+const moreButton = (total, shown, call) => total > shown ? '<button type="button" class="reset-btn" style="margin-top:10px" onclick="' + call + '">Show more (' + (total - shown) + ' left)</button>' : '';
+function wsTable(head, body, empty){
+  if(!body.length) return '<p class="empty-note">' + empty + '</p>';
+  const key = head.join('|') + '|' + empty, page = pages[key] || (pages[key] = { shown:50 });
+  page.head = head; page.body = body;
+  return '<div data-page="' + esc(key) + '"><div class="ws-wrap"><table><tr>' + head.map(x => '<th>' + x + '</th>').join('') + '</tr>' + body.slice(0, page.shown).map(r => '<tr>' + r.map((c, i) => '<td data-l="' + head[i] + '">' + c + '</td>').join('') + '</tr>').join('') + '</table></div>'
+    + moreButton(body.length, page.shown, 'wsMore(this)') + '</div>';
+}
+function wsMore(button){
+  const box = button.parentElement, page = pages[box.dataset.page];
+  page.shown += 50;
+  box.outerHTML = wsTable(page.head, page.body, box.dataset.page.split('|').pop());
+}
 async function openConsole(founder){
   if(!BACKEND_ENABLED || !profile.supabaseUserId || (!founder && !profile.ownedStudioId)) return;
   ws.founder = founder; ws.week = 0; ws.staff = false;
@@ -8002,19 +8051,14 @@ async function openConsole(founder){
 }
 // Sound Board's 10% on completed sessions. 1st-14th is due on the 15th, the rest on the 1st.
 async function commissionView(){
-  const [b, p, t] = await Promise.all([
-    must2(sb.from('bookings').select('studio_id, booking_date, price').eq('status', 'completed').order('booking_date', { ascending:false }).limit(1000)),
+  const [b, p, t] = await Promise.all([must2(sb.rpc('commission_summary').range(0, 999)),
     must2(sb.from('commission_payments').select('*')), must2(sb.from('commission_terms').select('*'))]);
-  const rows = {};
-  b.filter(x => ws.founder || x.studio_id === profile.ownedStudioId).forEach(x => {
-    const month = x.booking_date.slice(0,7), first = Number(x.booking_date.slice(8)) < 15, period = month + (first ? '-01' : '-15');
-    const free = t.find(f => f.studio_id === x.studio_id);
-    const r = rows[x.studio_id + period] || (rows[x.studio_id + period] = { id:x.studio_id, period, sales:0, due:0, on: first ? month + '-15' : localDate(new Date(Number(month.slice(0,4)), Number(month.slice(5)), 1)) });
-    r.sales += Number(x.price);
-    if(!free || x.booking_date > free.free_until) r.due += Number(x.price) * 0.1;
+  const rows = b.filter(x => ws.founder || x.studio_id === profile.ownedStudioId).map(x => {
+    const month = x.period.slice(0,7), first = x.period.endsWith('-01');
+    return { id:x.studio_id, period:x.period, sales:Number(x.sales), due:Number(x.billable) * 0.1, on: first ? month + '-15' : localDate(new Date(Number(month.slice(0,4)), Number(month.slice(5)), 1)) };
   });
   const name = id => esc((studios.find(s => s.id === id) || {}).name || 'Studio');
-  const table = wsTable(['Studio','Period from','Sessions value','10% owed','Pay by','Status'], Object.values(rows).map(r => {
+  const table = wsTable(['Studio','Period from','Sessions value','10% owed','Pay by','Status'], rows.map(r => {
     const due = Math.round(r.due), got = p.filter(x => x.studio_id === r.id && x.period === r.period).reduce((n, x) => n + Number(x.amount), 0), left = due - got;
     return [name(r.id), r.period, rupees(r.sales), rupees(due), r.on, left <= 0 ? 'Settled' : (r.on < localDate(new Date()) ? 'Overdue ' : 'Due ') + rupees(left) + (ws.founder ? ' ' + wsBtn('Mark received', "commissionPaid('" + escJs(r.id) + "','" + r.period + "'," + due + ")") : '')];
   }), 'No completed sessions yet.');
@@ -8053,7 +8097,7 @@ window.wsLive = async function(){
   } else await consoleShow(ws.section, true);
 };
 async function loadRows(){
-  const { data, error } = await sb.rpc('dashboard_bookings', { p_studio_id: ws.founder ? null : ws.staff ? ws.studio : profile.ownedStudioId });
+  const { data, error } = await allBookings(ws.founder ? null : ws.staff ? ws.studio : profile.ownedStudioId);
   if(error) throw error;
   ws.rows = data;
 }
@@ -9149,7 +9193,7 @@ dialog.chatx .sheet-x:focus:not(:focus-visible){outline:none}
       mine = id; return;
     }
     const { data, error } = await sb.rpc('session_current');
-    if(!error && data === false){ mine = ''; await sb.auth.signOut({ scope:'local' }); try { sessionStorage.setItem('sb_kicked', '1'); } catch(e){} location.reload(); }
+    if(!error && data === false){ mine = ''; await stopPush(); await sb.auth.signOut({ scope:'local' }); try { sessionStorage.setItem('sb_kicked', '1'); } catch(e){} location.reload(); }
   }, 15000);
   try { if(sessionStorage.getItem('sb_kicked')){ sessionStorage.removeItem('sb_kicked'); setTimeout(() => showToast('You were signed out because this account logged in on another device.', 'error'), 800); } } catch(e){}
 })();

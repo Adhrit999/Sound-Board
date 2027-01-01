@@ -2,3 +2,12 @@
 self.addEventListener('fetch', e => {
   if(e.request.mode === 'navigate') e.respondWith(fetch(e.request).catch(() => new Response('You are offline. Reconnect to use Sound Board.', { headers:{ 'Content-Type':'text/plain' } })));
 });
+self.addEventListener('push', e => {
+  let n = {};
+  try{ n = e.data.json(); }catch(err){}
+  e.waitUntil(self.registration.showNotification(n.title || 'Sound Board', { body:n.body || '', icon:'icon-192.png', badge:'icon-192.png', tag:n.id }));
+});
+self.addEventListener('notificationclick', e => {
+  e.notification.close();
+  e.waitUntil(clients.matchAll({ type:'window', includeUncontrolled:true }).then(list => list.length ? list[0].focus() : clients.openWindow('/')));
+});
