@@ -371,7 +371,7 @@
   }
   .featured-tag{
     position:absolute; top:16px; left:18px;
-    background:rgba(20,18,15,0.6); backdrop-filter:blur(4px);
+    background:rgba(20,18,15,0.6); 
     border:1px solid rgba(255,255,255,0.1);
     padding:5px 10px; border-radius:20px; font-size:10px; font-weight:600;
     letter-spacing:0.08em; text-transform:uppercase; color:var(--amber);
@@ -735,7 +735,7 @@
   .back-btn{
     position:absolute; top:18px; left:18px; z-index:5;
     width:36px; height:36px; border-radius:50%;
-    background:rgba(10,9,8,0.55); backdrop-filter:blur(4px);
+    background:rgba(10,9,8,0.55); 
     display:flex; align-items:center; justify-content:center; cursor:pointer;
     border:1px solid rgba(255,255,255,0.1);
   }
@@ -978,7 +978,7 @@
   /* ---- BOTTOM NAV ---- */
   .bottom-nav{
     position:absolute; bottom:0; left:0; right:0; height:82px;
-    background:rgba(20,18,15,0.85); backdrop-filter:blur(14px);
+    background:rgba(20,18,15,0.85); 
     border-top:1px solid var(--border);
     display:flex; align-items:flex-start; padding-top:10px; z-index:100;
   }
@@ -1190,7 +1190,7 @@
   /* ---- FAVORITE HEART ---- */
   .fav-btn{
     position:absolute; top:8px; right:8px; width:26px; height:26px; border-radius:50%;
-    background:rgba(10,9,8,0.55); backdrop-filter:blur(4px);
+    background:rgba(10,9,8,0.55); 
     display:flex; align-items:center; justify-content:center;
     font-size:13px; color:var(--text-faint); z-index:5; border:1px solid rgba(255,255,255,0.1);
   }
@@ -1198,7 +1198,7 @@
   .detail-fav-btn{
     position:absolute; top:18px; right:18px; z-index:5;
     width:36px; height:36px; border-radius:50%;
-    background:rgba(10,9,8,0.55); backdrop-filter:blur(4px);
+    background:rgba(10,9,8,0.55); 
     display:flex; align-items:center; justify-content:center; cursor:pointer;
     border:1px solid rgba(255,255,255,0.1); color:var(--text-faint); font-size:16px;
   }
@@ -1206,7 +1206,7 @@
 
   .gallery-hint{
     position:absolute; bottom:16px; right:18px; z-index:5;
-    background:rgba(10,9,8,0.6); backdrop-filter:blur(4px);
+    background:rgba(10,9,8,0.6); 
     border:1px solid rgba(255,255,255,0.12); border-radius:20px;
     padding:7px 13px; font-size:11.5px; font-weight:600; color:#fff;
     cursor:pointer; display:flex; align-items:center; gap:5px;
@@ -3103,7 +3103,7 @@ setTimeout(bootFinish, 6000);
   function openSubpage(screen){
     window.viewTurn = (window.viewTurn || 0) + 1; closeInfoModal();
     const current = document.querySelector('.screen.active');
-    if(current) subpageStack.push(current.id.replace('screen-', ''));
+    if(current && current.id !== 'screen-' + screen) subpageStack.push(current.id.replace('screen-', ''));
     document.getElementById('app-root').classList.remove('showing-detail');
     document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
     document.getElementById('screen-' + screen).classList.add('active');
@@ -3113,7 +3113,14 @@ setTimeout(bootFinish, 6000);
   }
 
   function closeSubpage(fallback){
-    const prev = subpageStack.pop() || fallback || 'home';
+    let prev = subpageStack.pop() || fallback || 'home';
+    if(typeof prev === 'object'){
+      document.getElementById('settings-page-title').textContent = prev.title;
+      const holder = document.getElementById('settings-page-body');
+      holder.innerHTML = '';
+      prev.nodes.forEach(n => holder.appendChild(n));
+      prev = 'settings-page';
+    }
     document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
     document.getElementById('screen-' + prev).classList.add('active');
     document.getElementById('screen-' + prev).scrollTop = 0;
@@ -5723,6 +5730,10 @@ setTimeout(bootFinish, 6000);
   // Account, Activity, Security) — same "one container, many bodies"
   // pattern openInfoModal used, just living in the real page stack now.
   function openSettingsSubpage(title, bodyHtml){
+    const heading = document.getElementById('settings-page-title'), holder = document.getElementById('settings-page-body');
+    if(document.getElementById('screen-settings-page').classList.contains('active') && heading.textContent !== title){
+      subpageStack.push({ title: heading.textContent, nodes: Array.from(holder.childNodes) });
+    }
     openSubpage('settings-page');
     document.getElementById('settings-page-title').textContent = title;
     document.getElementById('settings-page-body').innerHTML = bodyHtml;
@@ -6651,6 +6662,9 @@ setTimeout(bootFinish, 6000);
   }
 
   function goToStudioDashboard(id){
+    // Remember which studio is open: the dashboard and workspace both read this.
+    profile.ownedStudioId = id;
+    saveProfile();
     studioDashboardPeriod = '30d';
     nav('studio-dashboard');
     setStudioTab('overview');
@@ -9152,7 +9166,7 @@ dialog.chatx .sheet-x:focus:not(:focus-visible){outline:none}
 #screen-studios .section-head #view-toggle{display:flex}
 .fs-sortchip{display:block}
 .fs[open]{display:flex;flex-direction:column;position:fixed;top:auto;right:0;bottom:0;left:0;margin:0 auto;width:min(100%,600px);max-width:100%;max-height:88vh;max-height:88dvh;padding:0;border:1px solid var(--border);border-bottom:0;border-radius:28px 28px 0 0;background:var(--bg,#14110f);color:var(--text)}
-.fs::backdrop{background:rgba(0,0,0,.6);backdrop-filter:blur(4px)}
+.fs::backdrop{background:rgba(0,0,0,.6);}
 .fs header,.fs footer{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px 20px}
 .fs header{border-bottom:1px solid var(--border);font:700 18px 'Space Grotesk',sans-serif}
 .fs footer{border-top:1px solid var(--border);padding-bottom:calc(14px + env(safe-area-inset-bottom))}
@@ -9256,7 +9270,7 @@ dialog.chatx .sheet-x:focus:not(:focus-visible){outline:none}
         if(on) n.setAttribute('aria-current', 'page'); else n.removeAttribute('aria-current');
       }
     });
-    if(typeof subpageStack !== 'undefined') subpageStack.pop();
+    if(typeof subpageStack !== 'undefined'){ while(typeof subpageStack[subpageStack.length - 1] === 'object') subpageStack.pop(); subpageStack.pop(); }
     saveActiveScreen(name);
   }
 
@@ -9305,7 +9319,7 @@ dialog.chatx .sheet-x:focus:not(:focus-visible){outline:none}
 #intro h1,#intro h2{font-family:'Space Grotesk',sans-serif;letter-spacing:-.03em;line-height:1.05;margin:0}
 #intro h1{font-size:104px;font-size:clamp(44px,9vw,104px)}#intro h2{font-size:56px;font-size:clamp(30px,5vw,56px)}
 #intro p{color:var(--text-dim);font-size:20px;font-size:clamp(15px,2vw,20px);line-height:1.55;margin:16px auto;max-width:34ch}
-.in-nav{position:sticky;top:0;z-index:3;display:flex;justify-content:space-between;align-items:center;padding:calc(10px + env(safe-area-inset-top)) 20px 10px;background:var(--bg,#14110f);background:color-mix(in srgb,var(--bg,#14110f) 75%,transparent);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px)}
+.in-nav{position:sticky;top:0;z-index:3;display:flex;justify-content:space-between;align-items:center;padding:calc(10px + env(safe-area-inset-top)) 20px 10px;background:var(--bg,#14110f);}
 .in-go{font:inherit;font-weight:700;font-size:16px;background:var(--amber);color:#161310;border:0;border-radius:99px;padding:15px 32px;cursor:pointer}.in-small{font-size:13px;padding:8px 18px}
 .in-hero{min-height:88vh;min-height:88svh;display:flex;flex-direction:column;justify-content:center;align-items:center;padding:24px}.in-hero small{margin-top:28px;color:var(--text-faint)}
 .in-eq{display:flex;align-items:center;gap:10px;gap:clamp(5px,1vw,10px);height:120px;margin-bottom:28px}
