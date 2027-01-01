@@ -418,3 +418,10 @@ To do:
 4. Keep answers short and plain. The owner is worried; say what is and is not checked.
 
 Still untested from earlier: signed-in live use of the team roles, studio blocks, review removal, push tap.
+
+## 1 January 2027: input checks (branch `feat/input-checks`)
+- `phase78_input_checks` is APPLIED live. Do not rerun. Listing length and price limits, one 10-digit phone rule, founder notified of owner edits (old and new text in Activity), duplicate `studio_phone(text)` removed.
+- Edit form: shows the real error, loads the saved phone, no silent fallback for blank name or price.
+- Tested: database refusals and one notification in a rolled-back transaction; build syntax check. NOT tested by clicking in a browser or signed in.
+- Waiting on the owner: should name, description and address edits wait for founder approval? Not built.
+- Not audited: every other form in the app.

@@ -7201,20 +7201,25 @@ setTimeout(bootFinish, 6000);
       + '<div id="owner-photo-preview" style="display:flex; gap:8px; flex-wrap:wrap; margin-bottom:4px;"></div>'
       + '<div style="font-size:12.5px; color:var(--text-faint); line-height:1.5;">' + (BACKEND_ENABLED ? 'Uploads save to Supabase Storage immediately.' : 'Connect Supabase to actually persist photos — this previews locally only.') + '</div>'
       + '</div>'
-      + '<div class="filter-block"><div class="filter-label">Title</div><input id="owner-edit-title" class="auth-input" style="max-width:none; margin-bottom:0;" value="' + s.name.replace(/"/g, '&quot;') + '"></div>'
-      + '<div class="filter-block"><div class="filter-label">Description (optional)</div><textarea id="owner-edit-about" class="auth-input" style="max-width:none; margin-bottom:0; min-height:70px; resize:vertical; font-family:\'Inter\',sans-serif;">' + s.about.replace(/</g, '&lt;') + '</textarea></div>'
+      + '<div class="filter-block"><div class="filter-label">Title</div><input id="owner-edit-title" maxlength="80" class="auth-input" style="max-width:none; margin-bottom:0;" value="' + s.name.replace(/"/g, '&quot;') + '"></div>'
+      + '<div class="filter-block"><div class="filter-label">Description (optional)</div><textarea id="owner-edit-about" maxlength="1000" class="auth-input" style="max-width:none; margin-bottom:0; min-height:70px; resize:vertical; font-family:\'Inter\',sans-serif;">' + s.about.replace(/</g, '&lt;') + '</textarea></div>'
       + '<div class="filter-block"><div class="filter-label">Price per hour (₹)</div><input id="owner-edit-price" type="number" class="auth-input" style="max-width:none; margin-bottom:0;" value="' + s.price + '"></div>'
       + '<div class="filter-block"><div class="filter-label">Time slots</div><input id="owner-edit-slots" class="auth-input" style="max-width:none;" value="' + esc((s.slots || []).join(', ')) + '"></div>'
-      + '<div class="filter-block"><div class="filter-label">Address</div><input id="owner-edit-address" class="auth-input" style="max-width:none; margin-bottom:0;" value="' + (s.address || '').replace(/"/g, '&quot;') + '"></div>'
+      + '<div class="filter-block"><div class="filter-label">Address</div><input id="owner-edit-address" maxlength="200" class="auth-input" style="max-width:none; margin-bottom:0;" value="' + (s.address || '').replace(/"/g, '&quot;') + '"></div>'
       + '<div class="filter-block"><div class="filter-label">Phone</div><input id="owner-edit-phone" class="auth-input" style="max-width:none; margin-bottom:0;" value="' + (s.phone || '').replace(/"/g, '&quot;') + '"></div>'
-      + '<div class="filter-block"><div class="filter-label">Hours (optional)</div><input id="owner-edit-hours" class="auth-input" style="max-width:none; margin-bottom:0;" value="' + (s.hours || '').replace(/"/g, '&quot;') + '"></div>'
-      + '<div class="filter-block"><div class="filter-label">Capacity (optional)</div><input id="owner-edit-capacity" class="auth-input" style="max-width:none; margin-bottom:0;" value="' + (s.capacity || '').replace(/"/g, '&quot;') + '"></div>'
+      + '<div class="filter-block"><div class="filter-label">Hours (optional)</div><input id="owner-edit-hours" maxlength="80" class="auth-input" style="max-width:none; margin-bottom:0;" value="' + (s.hours || '').replace(/"/g, '&quot;') + '"></div>'
+      + '<div class="filter-block"><div class="filter-label">Capacity (optional)</div><input id="owner-edit-capacity" maxlength="60" class="auth-input" style="max-width:none; margin-bottom:0;" value="' + (s.capacity || '').replace(/"/g, '&quot;') + '"></div>'
       + '<div class="filter-block"><div class="filter-label">Services (pick at least one)</div><div class="chip-select" id="owner-edit-services">' + serviceChips + '</div></div>'
       + '<div class="filter-block"><div class="filter-label">Genres (optional)</div><div class="chip-select" id="owner-edit-genres">' + genreChips + '</div></div>'
       + '<button class="apply-btn" style="width:100%;" onclick="saveStudioListing()">Save Listing</button>';
 
     openInfoModal('Edit Listing', body);
     document.getElementById('owner-photo-input').addEventListener('change', onStudioPhotoSelected);
+    // The number is stored privately, so it is not in the public listing: fetch it for the owner.
+    if(BACKEND_ENABLED) sb.rpc('studio_phone', { p_studio:s.id }).then(({ data }) => {
+      const box = document.getElementById('owner-edit-phone');
+      if(box && data && !box.value) box.value = data;
+    });
   }
 
   function onStudioPhotoSelected(e){
@@ -7263,9 +7268,9 @@ setTimeout(bootFinish, 6000);
     const s = studios.find(x => x.id === profile.ownedStudioId);
     if(!s) return;
     const patch = {
-      name: document.getElementById('owner-edit-title').value.trim() || s.name,
+      name: document.getElementById('owner-edit-title').value.trim(),
       about: document.getElementById('owner-edit-about').value.trim(),
-      price: parseInt(document.getElementById('owner-edit-price').value, 10) || s.price,
+      price: Number(document.getElementById('owner-edit-price').value),
       address: document.getElementById('owner-edit-address').value.trim(),
       phone: document.getElementById('owner-edit-phone').value.trim(),
       hours: document.getElementById('owner-edit-hours').value.trim(),
@@ -7278,8 +7283,10 @@ setTimeout(bootFinish, 6000);
     const slots = slotBox ? [...new Set(slotBox.value.split(',').map(x => x.trim()).filter(Boolean))].sort() : s.slots;
     if(!slots.length || slots.some(x => !/^([01]\d|2[0-3]):[0-5]\d$/.test(x))){ showToast('Write time slots like 10:00, 14:00', 'error'); return; }
     patch.slots = slots;
+    if(patch.name.length < 2){ showToast('Add the studio name.', 'error'); return; }
+    if(!Number.isInteger(patch.price) || patch.price < 1 || patch.price > 100000){ showToast('Enter a price from 1 to 100000.', 'error'); return; }
     if(!patch.address){ showToast('Add the studio address.', 'error'); return; }
-    if(patch.phone.replace(/\D/g, '').length < 8){ showToast('Add a phone number musicians can reach you on.', 'error'); return; }
+    if(!/^[6-9]\d{9}$/.test(patch.phone)){ showToast('Enter a 10-digit mobile number.', 'error'); return; }
     if(!patch.services.length){ showToast('Pick at least one service.', 'error'); return; }
     if(!BACKEND_ENABLED) Object.assign(s, patch);
 
@@ -7292,7 +7299,7 @@ setTimeout(bootFinish, 6000);
         }).eq('id', s.id).select('id').single());
         Object.assign(s, patch); cardCache.clear();
       } catch(err){
-        showToast('Could not save the listing. Please try again.', 'error');
+        showToast(err.code === 'P0001' ? err.message : 'Could not save the listing. Please try again.', 'error');
         return;
       }
     }
@@ -9885,7 +9892,7 @@ async function openNotification(id){
   try{
     if(t === 'Cancelled by the studio' && n.booking_id) return askAttended(n);
     if(founder){
-      const section = { 'Ban appeal':'Users', 'New support message':'Support', 'Account deletion request':'Support', 'New studio application':'Applications', 'A studio blocked a customer':'Reviews', 'Team action':'Platform team' }[t];
+      const section = { 'Ban appeal':'Users', 'New support message':'Support', 'Account deletion request':'Support', 'New studio application':'Applications', 'Listing edited':'Studios', 'A studio blocked a customer':'Reviews', 'Team action':'Platform team' }[t];
       if(section) return await show(true, section);
     }
     if(t === 'You joined the Sound Board team') return await openTeamWorkspace();
