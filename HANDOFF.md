@@ -396,3 +396,25 @@ Branch `feat/blocks-notifications`.
 - "Change owner" label. Basement 9 test UPI (`meow@hdfc`) deleted at the owner's request.
 - Tested: 16 permission and override checks in a rolled-back transaction; founder and co-founder screens with a fake backend at 390 and 1366 px. NOT tested: signed in live, two real people at once, moderator/support screens.
 - Limit: whoever controls the Supabase, GitHub, Vercel or founder Google account can bypass app rules. Keep 2-step verification on all four.
+
+## NEXT TASK (1 January 2027, 14:07 IST): owner's open request, not built yet
+PRs #4 and #5 are merged. phase76 and phase77 are live. Do not rerun.
+
+Owner's message, word for word:
+> and bro i dont remember if it fixed and put limit to phone numbers, text and doesnt allow anywhere to click any button wthout something being filled, and what if someone types bs in their description? not necesarily a bad word, but like in studio description "meow" then what the hell happens? will i be notified every time someone maeks a change? i mean even if i am, they can still change it themselves too idk what is going on, i found so many problems
+> can u check all this?  im kinda worried
+
+Quick check only (database constraints and two functions in the front end; nothing clicked):
+- Studio phone: database requires a 10-digit mobile starting 6 to 9. The edit form only asks for 8+ digits, and a rejection shows "Could not save the listing".
+- Application phone: any 7 to 20 characters, letters included. `set_studio_phone` accepts 8 to 20; check it against the trigger on `studio_contacts`.
+- Description: "meow" is accepted. Only an abuse-word list is checked. No minimum, and no database maximum.
+- Owner edits to text, price and address go live at once. No founder notification (no trigger for it). `studios_audit` exists; check what it records.
+- Edit form: a blank title or price silently keeps the old value.
+
+To do:
+1. Audit every form and button for blank, junk and over-length input. Enforce in the database too, and show the real error.
+2. Add length limits (description, address, hours, capacity, names) and one phone rule everywhere. Check existing rows before adding constraints.
+3. Listing text review. Suggested, ask the owner first: changes to title, description and address wait for founder approval while the old text stays live (like photos), with one notification and old/new view. Minimum description length helps but cannot detect nonsense.
+4. Keep answers short and plain. The owner is worried; say what is and is not checked.
+
+Still untested from earlier: signed-in live use of the team roles, studio blocks, review removal, push tap.
