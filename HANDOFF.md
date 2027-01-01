@@ -346,3 +346,28 @@ Opening hours per weekday, staff accounts with limited access (design the permis
 
 ## 31 December 2026: keyboard pass
 - Enter/Space now works on radio options; clickable divs/spans are made focusable buttons automatically. Static checks: no missing handlers, IDs, RPCs or tables. Not tested in a browser.
+
+## 1 January 2027: notifications, push, loophole fixes, bans
+Standing rule from the owner: update this file every time something is done.
+
+**Live in Supabase (project jolbbqojlfbfkehvvana). Do not re-run.**
+- 65: notifications for founders/owners/editor+manager staff; nightly cleanup (read 7 days, all 30 days).
+- 66: booking lists not capped at 1000; `commission_summary()`.
+- 67-69: web push (`send-push` edge function, cron every minute; reminders 24h and 1h, cron every 5 min; server grants). The function source is NOT in the repo.
+- 70: only founder deletes studios; phone/link filter on booking notes; 3 reschedules max; studios cannot decline a confirmed booking, late cancel alerts founders; unpublish notifies booked customers.
+- 71-72: ban with full lockout (`banned_users`, check inside `enforce_session`), one appeal, upcoming bookings cancelled, studios unlisted and relisted on unban.
+
+**Website (index.html, sw.js):** Push alerts switch, 50-row "Show more", unknown distance hidden, price-change warning, Ban/Unban and appeals in Classic dashboard > Users, ban screen.
+SQL records for the repo: phase66_to_69, phase70, phase71, phase72.
+
+**Tested:** build check; on the database: note filter, ban block, unban, appeal, signed-out access; push sender returns 200.
+**Not tested:** anything by clicking in a browser or on a phone, including push delivery, ban screen, reschedule limit, late-cancel and unpublish alerts.
+
+**Deferred by owner:** Supabase Pro (realtime 200 limit), account-deletion history. IP banning not done on purpose.
+**Open ideas:** server-side paging once bookings reach thousands; add-on price changes not covered by the checkout warning.
+
+## 1 January 2027: crash fix, replies, missing notices
+- Fixed: `allBookings()` called itself, so Today, Bookings, Calendar, Customers, Reports, both dashboards and Activity failed to load.
+- Unpublished or deleted studios now leave the list, including the built-in sample entries. Ban screen restyled.
+- `phase73_replies_and_notices.sql` is applied. Do not rerun. Support and reports: optional reply, reporter is notified. New notices: application approved/rejected, photo approved/rejected, studio verified, commission received, unban.
+- Tested: database notices in a rolled-back transaction; screens with a fake backend at 390 and 1366 px. NOT tested: signed in live, push on a device, a real iPhone or Safari 12.

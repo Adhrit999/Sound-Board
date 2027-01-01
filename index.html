@@ -2679,7 +2679,7 @@ setTimeout(bootFinish, 6000);
   async function allBookings(studioId){
     const rows = [];
     for(let from = 0; ; from += 1000){
-      const { data, error } = await allBookings(studioId).range(from, from + 999);
+      const { data, error } = await sb.rpc('dashboard_bookings', { p_studio_id: studioId }).range(from, from + 999);
       if(error) return { data: null, error };
       rows.push(...data);
       if(data.length < 1000) return { data: rows, error: null };
@@ -7838,6 +7838,22 @@ if(typeof confirmBooking === 'function'){
 window.addEventListener('offline', () => showToast('You are offline. Changes will not save.', 'error'));
 window.addEventListener('online', () => showToast('Back online.'));
 </script>
+<style>
+/* Suspended account screen. Margins, not flex gap, so old iPhones space it the same way. */
+#ban-screen{box-sizing:border-box;width:100%;height:100%;max-width:100%;max-height:100%;margin:0;border:0;padding:24px 16px;overflow:auto;background:var(--bg,#14110f);color:var(--text,#f2ede6)}
+#ban-screen[open]{display:flex}
+#ban-screen .ban-card{box-sizing:border-box;width:100%;max-width:420px;margin:auto;padding:32px 24px 24px;text-align:center;background:var(--surface,#1e1b17);border:1px solid var(--border,#37312a);border-radius:20px}
+#ban-screen .ban-icon{font-size:36px;line-height:1;margin-bottom:16px}
+#ban-screen h2{margin:0 0 8px;font:700 22px/1.3 'Space Grotesk',sans-serif;outline:none}
+#ban-screen p{margin:0;font-size:14px;line-height:1.6;color:var(--text-dim,#9c9488)}
+#ban-screen textarea{display:block;box-sizing:border-box;width:100%;min-height:120px;margin:20px 0 0;text-align:left;resize:vertical;font-size:16px}
+#ban-screen .ban-error{color:var(--danger,#e5735f);margin:8px 0 0}#ban-screen .ban-error:empty{display:none}
+#ban-screen .ban-sent{margin-top:20px;padding:14px 16px;border-radius:12px;background:var(--surface-2,#262219);color:var(--text,#f2ede6)}
+#ban-screen button{display:block;width:100%;min-height:48px;margin:12px 0 0;border-radius:12px;font:700 14px Inter,sans-serif;cursor:pointer}
+#ban-screen .ban-send{background:var(--amber,#f0a63c);border:0;color:#161310}
+#ban-screen .ban-out{background:none;border:1px solid var(--border,#37312a);color:var(--text,#f2ede6)}
+#ban-screen button:disabled{opacity:.6}
+</style>
 <script>
 // Listings come from the database, so owner edits and new studios reach customers.
 // Text is neutralised because it is placed into HTML and inline handlers.
@@ -7857,6 +7873,8 @@ async function loadListings(){
     ['phone','hours','capacity'].forEach(k => { if(r[k]) s[k] = clean(r[k]); });
     if(r.slots && r.slots.length) s.slots = r.slots.filter(x => /^\d\d:\d\d$/.test(x));
   });
+  // Unpublished or deleted studios leave the list, including the built-in sample entries.
+  if(data.length) for(let i = studios.length - 1; i >= 0; i--) if(!data.some(r => r.id === studios[i].id)) studios.splice(i, 1);
   const rates = await sb.from('studios').select('id, slot_prices, gear_tags, audio_urls');
   (rates.data || []).forEach(r => { const s = studios.find(x => x.id === r.id); if(s) s.low = Math.min(...Object.values(r.slot_prices || {}).map(Number)); if(s) s.gear = (r.gear_tags || []).map(clean); if(s) s.audio = r.audio_urls; });
   cardCache.clear(); render(); renderHome();
@@ -7957,9 +7975,9 @@ async function checkBan(){
   if(!data.banned){ if(box) location.reload(); return; }
   if(!box){
     document.querySelectorAll('dialog[open]').forEach(d => d.close());
-    box = document.createElement('dialog'); box.id = 'ban-screen';
-    box.style.cssText = 'width:100%; height:100%; max-width:100%; max-height:100%; margin:0; border:0; padding:24px; background:var(--bg,#14110f); color:var(--text,#f2ede6); overflow:auto;';
-    box.innerHTML = '<div style="max-width:440px; margin:10vh auto 0;"><h2>Account suspended</h2><p>You cannot use Sound Board with this account.</p><div id="ban-appeal"></div><button type="button" class="reset-btn" style="width:100%; margin-top:10px;" id="ban-out">Sign out</button></div>';
+    box = document.createElement('dialog'); box.id = 'ban-screen'; box.setAttribute('aria-labelledby', 'ban-title');
+    box.innerHTML = '<div class="ban-card"><div class="ban-icon" aria-hidden="true">🚫</div><h2 id="ban-title" tabindex="-1" autofocus>Account suspended</h2>'
+      + '<p>You cannot use Sound Board with this account.</p><div id="ban-appeal"></div><button type="button" class="ban-out" id="ban-out">Sign out</button></div>';
     box.addEventListener('cancel', e => e.preventDefault());
     box.addEventListener('close', () => { if(box.isConnected) box.showModal(); });
     document.body.append(box); box.showModal();
@@ -7968,11 +7986,15 @@ async function checkBan(){
   const area = box.querySelector('#ban-appeal'), state = data.appealed ? 'sent' : 'form';
   if(area.dataset.state === state) return;
   area.dataset.state = state;
-  if(data.appealed){ area.innerHTML = '<p>Your appeal has been sent. We will review it.</p>'; return; }
-  area.innerHTML = '<textarea class="auth-input" rows="6" maxlength="1000" aria-label="Your appeal" placeholder="Why should the ban be lifted? You can send one appeal."></textarea><button type="button" class="apply-btn" style="width:100%;">Send appeal</button>';
-  area.querySelector('button').onclick = async () => {
+  if(data.appealed){ area.innerHTML = '<p class="ban-sent">Your appeal has been sent. We will review it.</p>'; return; }
+  area.innerHTML = '<textarea class="auth-input" rows="5" maxlength="1000" aria-label="Your appeal" placeholder="Why should the ban be lifted? You can send one appeal."></textarea>'
+    + '<p class="ban-error" role="alert"></p><button type="button" class="ban-send">Send appeal</button>';
+  const send = area.querySelector('button'), problem = area.querySelector('.ban-error');
+  send.onclick = async () => {
+    send.disabled = true; problem.textContent = '';
     const r = await sb.rpc('ban_appeal', { p_text: area.querySelector('textarea').value });
-    if(r.error){ alert(r.error.message); return; }
+    send.disabled = false;
+    if(r.error){ problem.textContent = r.error.message; return; }
     checkBan();
   };
 }
@@ -8252,8 +8274,9 @@ const wsViews = {
       a.status === 'new' ? wsBtn('Approve', "wsDecide('" + escJs(a.id) + "',true)") + wsBtn('Reject', "wsDecide('" + escJs(a.id) + "',false)") : '']), 'No applications.');
   },
   async Support(){
-    const list = await must2(sb.from('feedback').select('id, message, resolved, created_at, profiles(email)').order('resolved').order('created_at', { ascending:false }).limit(200));
-    return wsTable(['From','Message','Sent',''], list.map(f => [esc(f.profiles && f.profiles.email), esc(f.message), new Date(f.created_at).toLocaleDateString('en-IN'), f.resolved ? 'Resolved' : wsBtn('Mark resolved', "resolveTicket('" + escJs(f.id) + "')")]), 'No reports.');
+    const list = await must2(sb.from('feedback').select('id, message, resolved, reply, created_at, profiles(email)').order('resolved').order('created_at', { ascending:false }).limit(200));
+    return wsTable(['From','Message','Sent',''], list.map(f => [esc(f.profiles && f.profiles.email), esc(f.message) + (f.reply ? '<br><small>You replied: ' + esc(f.reply) + '</small>' : ''), new Date(f.created_at).toLocaleDateString('en-IN'),
+      (f.resolved ? 'Resolved ' : '') + wsBtn('Reply', "answerTicket('" + escJs(f.id) + "',false)") + (f.resolved ? '' : ' ' + wsBtn('Mark resolved', "answerTicket('" + escJs(f.id) + "',true)"))]), 'No reports.');
   },
   Announcements(){
     return '<input class="auth-input" id="ws-ann-title" maxlength="80" placeholder="Title" aria-label="Title"><input class="auth-input" id="ws-ann-body" maxlength="500" placeholder="Message" aria-label="Message">' + wsBtn('Send to all users', 'wsAnnounce()');
@@ -8459,7 +8482,20 @@ async function changeBooking(id, to){
 }
 function setVerified(id, on){ wsRun(sb.from('studios').update({ verified:on }).eq('id', id).select('id').single(), 'Saved.'); }
 function wsDecide(id, ok){ wsRun(ok ? sb.rpc('admin_approve_application', { p_id:id }) : sb.from('studio_applications').update({ status:'rejected' }).eq('id', id), ok ? 'Approved. Verify the studio to publish it.' : 'Rejected.'); }
-function resolveTicket(id){ wsRun(sb.from('feedback').update({ resolved:true }).eq('id', id), 'Resolved.'); }
+// The reply is optional when resolving. The sender is notified either way.
+function answerTicket(id, resolve){
+  const body = sheet(resolve ? 'Mark resolved' : 'Reply');
+  body.innerHTML = '<textarea class="auth-input" rows="4" maxlength="500" aria-label="Reply" style="display:block;width:100%;margin:0 0 12px;resize:vertical" placeholder="' + (resolve ? 'Reply (optional)' : 'Write your reply') + '"></textarea><button type="button" class="apply-btn" style="width:100%;margin:0">' + (resolve ? 'Resolve and notify' : 'Send reply') + '</button>';
+  const text = body.querySelector('textarea'), go = body.querySelector('button');
+  go.onclick = async () => {
+    if(!resolve && !text.value.trim()){ showToast('Write a reply first.', 'error'); return; }
+    go.disabled = true;
+    const { error } = await sb.rpc('support_answer', { p_id:id, p_reply:text.value, p_resolve:resolve });
+    go.disabled = false;
+    if(error){ showToast(error.message, 'error'); return; }
+    body.closest('dialog').close(); showToast('Sent. They have been notified.'); consoleShow('Support');
+  };
+}
 function wsAnnounce(){
   if(!wsEl('ws-ann-title').value.trim() || !wsEl('ws-ann-body').value.trim()){ showToast('Add a title and a message first.', 'error'); return; }
   wsRun(sb.rpc('send_announcement', { p_title:wsEl('ws-ann-title').value, p_body:wsEl('ws-ann-body').value }), 'Sent.'); }
@@ -9158,12 +9194,24 @@ async function drawReports(){
       const { data:info } = await sb.rpc('report_details', { p_id:r.id });
       if(info) body.insertAdjacentHTML('beforeend', Object.entries(info).filter(e => e[1] !== null).map(([k, v]) => '<p style="font-size:13px;overflow-wrap:anywhere"><b>' + esc(k) + ':</b> ' + (Array.isArray(v) ? '<br>' + v.map(x => esc(x)).join('<br>') : esc(String(v))) + '</p>').join(''));
     }
-    if(admin.data === true && !r.resolved_at){
-      const note = document.createElement('input'); note.className = 'auth-input'; note.maxLength = 300; note.placeholder = 'What did you check and decide?';
+    if(admin.data === true){
+      const note = document.createElement('textarea'); note.className = 'auth-input'; note.rows = 3; note.maxLength = 300; note.setAttribute('aria-label', 'Reply'); note.placeholder = 'Reply (optional when resolving)';
+      note.style.cssText = 'display:block;width:100%;margin:12px 0;resize:vertical';
       body.append(note);
-      const done = document.createElement('button'); done.className = 'apply-btn'; done.textContent = 'Mark resolved';
-      done.onclick = async () => { if(!note.value.trim()){ showToast('Write what you decided first.', 'error'); return; } const { error } = await sb.from('chat_reports').update({ resolved_at:new Date().toISOString(), resolve_note:note.value.trim() }).eq('id', r.id); if(error){ showToast('That did not save.', 'error'); return; } body.closest('dialog').close(); drawReports(); };
-      body.append(done);
+      const answer = (label, cls, resolve) => {
+        const btn = document.createElement('button'); btn.type = 'button'; btn.className = cls; btn.textContent = label; btn.style.cssText = 'display:block;width:100%;margin:0 0 10px';
+        btn.onclick = async () => {
+          if(!resolve && !note.value.trim()){ showToast('Write a reply first.', 'error'); return; }
+          btn.disabled = true;
+          const { error } = await sb.rpc('report_answer', { p_id:r.id, p_reply:note.value, p_resolve:resolve });
+          btn.disabled = false;
+          if(error){ showToast(error.message, 'error'); return; }
+          body.closest('dialog').close(); showToast('Done. They have been notified.'); drawReports();
+        };
+        body.append(btn);
+      };
+      answer('Send reply', 'reset-btn', false);
+      if(!r.resolved_at) answer('Mark resolved', 'apply-btn', true);
     }
   })));
 }
