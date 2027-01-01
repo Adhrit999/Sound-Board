@@ -425,3 +425,12 @@ Still untested from earlier: signed-in live use of the team roles, studio blocks
 - Tested: database refusals and one notification in a rolled-back transaction; build syntax check. NOT tested by clicking in a browser or signed in.
 - Waiting on the owner: should name, description and address edits wait for founder approval? Not built.
 - Not audited: every other form in the app.
+
+## 1 January 2027: AI text checks and help assistant
+- APPLIED live, do not rerun: `phase79_ai_checks`, `phase80_ai_schedule`, `phase81_help_assistant`. SQL for 79 and 81 is in `supabase_migrations.schema_migrations`, not in the repo.
+- Edge functions live: `moderate` (cron every 15s; code only in Supabase) and `help` (10 questions per user per day, 300 total).
+- Checked: help messages, chat reports, ban appeals, reviews, booking notes, studio title/description/address (held until passed). Usernames and application studio names get the random-typing rule only.
+- NOT checked by AI: chat, replies, report answers, dispute/case notes, announcements, phone/UPI fields.
+- Typos are only mentioned in the checker's note on flagged items; users get no suggested fix.
+- OWNER MUST: add secret `GROQ_API_KEY` in Supabase (Edge Functions > Secrets), then upload index.html. Until the key is set, only the random-typing rule works and listing edits go live at once.
+- Tested: hold, queue, founder publish and junk-name refusal in a rolled-back transaction; build syntax check. NOT tested: real AI replies, help function call, any screen in a browser.

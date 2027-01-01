@@ -5792,7 +5792,7 @@ setTimeout(bootFinish, 6000);
       + '<b>What we store</b><br>Your name, email, username and genres, plus your bookings, favourites, reviews and notifications. Pages you visit in the app are logged for usage statistics. Some of this is also kept in your browser.'
       + '<br><br><b>Who can see it</b><br>A studio owner sees your name and booking details for their studio. The Sound Board founder can see accounts and bookings. Reviews are public and show your username. A studio you book with also sees whether you are verified and how many sessions you have attended or cancelled. Messages about a booking can be read by you, the studio, its staff and the Sound Board founder.'
       + '<br><br><b>Payment proof and statements</b><br>A studio’s refund receipt can be seen by that studio, the customer and the Sound Board founder. A customer’s bank statement is optional and can be seen only by that customer and the founder. Anything either side adds later is seen only by that side and the founder. These files are kept while a case is open and can be deleted 90 days after it is settled.'
-      + '<br><br><b>Services we use</b><br>Supabase (database and sign-in), Vercel (hosting) and Google (sign-in and maps).'
+      + '<br><br><b>Services we use</b><br>Supabase (database and sign-in), Vercel (hosting), Google (sign-in and maps) and Groq (an AI service that checks text you submit, such as listings, reviews, notes, help messages, reports and appeals, for nonsense and abuse, and answers questions you ask the help assistant).'
       + '<br><br><b>Your choices</b><br>You can remove favourites and cancel bookings in the app, subject to the 24-hour rule. To have your account and data deleted, contact the Sound Board team.'
       + '</div>');
   }
@@ -5804,7 +5804,30 @@ setTimeout(bootFinish, 6000);
       + '<br><br><b>Can I cancel or reschedule?</b><br>Yes, from Booking History. Confirmed bookings are locked within 24 hours of the session.'
       + '<br><br><b>How do I review a studio?</b><br>After a completed session, post your review from Booking History.'
       + '<br><br><b>Booking failed?</b><br>Check your connection and try another time. If it keeps failing, <span class="cancel-link" style="color:var(--teal);" onclick="openReportBug()">send us the error message</span>.'
-      + '</div>');
+      + '</div>'
+      + '<textarea class="auth-input" id="help-q" rows="3" maxlength="500" placeholder="Ask a question or describe a problem" aria-label="Your question" style="margin-top:18px;"></textarea>'
+      + '<button class="apply-btn" style="width:100%; margin-top:10px;" onclick="askHelp(this)">Ask the assistant</button>'
+      + '<p id="help-a" aria-live="polite" style="font-size:13px; line-height:1.7; white-space:pre-wrap;"></p>'
+      + '<button class="apply-btn" style="width:100%;" onclick="helpToTeam(this)">Send to the team</button>');
+  }
+  async function askHelp(btn){
+    const q = document.getElementById('help-q').value.trim(), out = document.getElementById('help-a');
+    if(q.length < 5){ showToast('Tell us a little more.', 'error'); return; }
+    if(!BACKEND_ENABLED || !profile.supabaseUserId){ showToast('Sign in to ask.', 'error'); return; }
+    btn.disabled = true; out.textContent = 'Thinking…';
+    const { data, error } = await sb.functions.invoke('help', { body:{ q } });
+    btn.disabled = false;
+    out.textContent = error ? 'The assistant is not available right now. Send your question to the team instead.' : data.answer;
+  }
+  async function helpToTeam(btn){
+    const message = document.getElementById('help-q').value.trim();
+    if(message.length < 5){ showToast('Tell us a little more.', 'error'); return; }
+    if(!BACKEND_ENABLED || !profile.supabaseUserId){ showToast('Sign in to send this.', 'error'); return; }
+    btn.disabled = true;
+    const { error } = await sb.from('feedback').insert({ message });
+    btn.disabled = false;
+    if(error){ showToast(error.code === 'P0001' ? error.message : 'Could not send it. Try again.', 'error'); return; }
+    showToast('Sent. Thank you.'); closeSubpage('settings');
   }
 
   function openAboutPage(){
@@ -7290,14 +7313,17 @@ setTimeout(bootFinish, 6000);
     if(!patch.services.length){ showToast('Pick at least one service.', 'error'); return; }
     if(!BACKEND_ENABLED) Object.assign(s, patch);
 
+    let held = false;
     if(BACKEND_ENABLED){
       try {
-        await must(sb.from('studios').update({
+        const { data: saved } = await must(sb.from('studios').update({
           title: patch.name, description: patch.about, price_per_hour: patch.price,
           address: patch.address, services: patch.services, genres: patch.genres,
           phone: patch.phone, hours: patch.hours, capacity: patch.capacity, slots: patch.slots,
-        }).eq('id', s.id).select('id').single());
-        Object.assign(s, patch); cardCache.clear();
+        }).eq('id', s.id).select('title, description, address').single());
+        // The database keeps the old text while a change waits for its check.
+        held = [[saved.title, patch.name], [saved.description, patch.about], [saved.address, patch.address]].some(([a, b]) => String(a || '').trim() !== String(b || '').trim());
+        Object.assign(s, patch, { name: saved.title, about: saved.description || '', address: saved.address }); cardCache.clear();
       } catch(err){
         showToast(err.code === 'P0001' ? err.message : 'Could not save the listing. Please try again.', 'error');
         return;
@@ -7307,7 +7333,7 @@ setTimeout(bootFinish, 6000);
     closeInfoModal();
     render();
     loadStudioDashboard();
-    showToast('Listing updated.');
+    showToast(held ? 'Saved. The new name, description or address goes live after a check.' : 'Listing updated.');
   }
 
   function openOffersModal(){
@@ -8315,7 +8341,10 @@ const wsViews = {
   },
   async Support(){
     const list = await must2(sb.from('feedback').select('id, message, resolved, reply, created_at, profiles(email)').order('resolved').order('created_at', { ascending:false }).limit(200));
-    return wsTable(['From','Message','Sent',''], list.map(f => [esc(f.profiles && f.profiles.email), esc(f.message) + (f.reply ? '<br><small>You replied: ' + esc(f.reply) + '</small>' : ''), new Date(f.created_at).toLocaleDateString('en-IN'),
+    const checks = await must2(sb.rpc('ai_list'));
+    const held = checks.length ? '<h3>Text the checker was unsure about</h3>' + wsTable(['Type','Text','Why',''], checks.map(c => [esc(c.kind), Object.entries(c.content).map(([k, v]) => '<b>' + esc(k) + ':</b> ' + esc(v)).join('<br>'), esc(c.note),
+      c.status === 'held' ? wsBtn('Publish', 'resolveCheck(' + Number(c.id) + ',true)') + wsBtn('Keep old', 'resolveCheck(' + Number(c.id) + ',false)') : wsBtn('Dismiss', 'resolveCheck(' + Number(c.id) + ',false)')]), '') + '<h3>Messages</h3>' : '';
+    return held + wsTable(['From','Message','Sent',''], list.map(f => [esc(f.profiles && f.profiles.email), esc(f.message) + (f.reply ? '<br><small>You replied: ' + esc(f.reply) + '</small>' : ''), new Date(f.created_at).toLocaleDateString('en-IN'),
       (f.resolved ? 'Resolved ' : '') + (!f.resolved && /^REVIEW REPORT [0-9a-f-]{36}:/.test(f.message) ? wsBtn('Remove review', "removeReview('" + f.message.slice(14, 50) + "')") + ' ' : '') + wsBtn('Reply', "answerTicket('" + escJs(f.id) + "',false)") + (f.resolved ? '' : ' ' + wsBtn('Mark resolved', "answerTicket('" + escJs(f.id) + "',true)"))]), 'No reports.');
   },
   async 'Platform team'(){
@@ -8609,6 +8638,7 @@ async function checkIn(id){
   }
   showToast('Checked in.'); wsEl('ws-pin').closest('.ws-card').textContent = 'Checked in \u2713';
 }
+function resolveCheck(id, ok){ wsRun(sb.rpc('ai_resolve', { p_id:id, p_ok:ok }), 'Done.'); }
 async function wsRun(query, done, section){
   const { error } = await query;
   if(error){ showToast('That did not save: ' + error.message, 'error'); return; }
@@ -9283,7 +9313,7 @@ async function claimUsername(name){
   if(!name){ showToast('Choose a username.', 'error'); return false; }
   if(BACKEND_ENABLED && profile.supabaseUserId){
     const { data, error } = await sb.rpc('set_username', { p_name:name });
-    if(error || data){ showToast(data || 'Could not save the username. Try again.', 'error'); return false; }
+    if(error || data){ showToast(data || (error.code === 'P0001' ? error.message : 'Could not save the username. Try again.'), 'error'); return false; }
   }
   profile.username = name; saveProfile();
   return true;
@@ -9330,7 +9360,7 @@ function openReport(id){
       if(up.error){ send.disabled = false; showToast('The screenshot did not upload. Use a PNG, JPG or WebP under 5 MB.', 'error'); return; }
     }
     const res = await sb.rpc('file_report', { p_booking:id, p_body:text, p_proof:path });
-    if(res.error || res.data){ send.disabled = false; showToast(res.data || 'Could not send the report.', 'error'); return; }
+    if(res.error || res.data){ send.disabled = false; showToast(res.data || (res.error.code === 'P0001' ? res.error.message : 'Could not send the report.'), 'error'); return; }
     body.textContent = 'Report sent. Sound Board will review it.';
   };
 }
@@ -9894,6 +9924,7 @@ async function openNotification(id){
     if(founder){
       const section = { 'Ban appeal':'Users', 'New support message':'Support', 'Account deletion request':'Support', 'New studio application':'Applications', 'Listing edited':'Studios', 'A studio blocked a customer':'Reviews', 'Team action':'Platform team' }[t];
       if(section) return await show(true, section);
+      if(t.startsWith('Text needs a look')) return await show(true, 'Support');
     }
     if(t === 'You joined the Sound Board team') return await openTeamWorkspace();
     if(t === 'New report'){ nav('messages'); const tab = [...document.querySelectorAll('#screen-messages button')].find(b => /^Reports/.test(b.textContent.trim())); if(tab) tab.click(); return; }
