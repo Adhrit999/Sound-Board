@@ -376,3 +376,14 @@ SQL records for the repo: phase66_to_69, phase70, phase71, phase72.
 - `phase74_suspend_restore.sql` and phase75 (block bookings on unlisted studios) are applied. Do not rerun.
 - Unban restores bookings the ban cancelled if still in the future and the time is free. Founder can Pause/Resume one studio (workspace > Studios); founder and owner still see it, marked "(not listed)".
 - Tested: database ban, unban, pause, resume in rolled-back transactions; Studios screen with a fake backend. Not tested signed in.
+
+## 1 January 2027: studio blocks, clickable notifications, Users tab, text and buttons
+Branch `feat/blocks-notifications`. Live only after it is merged into the default branch.
+- `phase76_studio_blocks.sql` is APPLIED to the live database. Do not rerun.
+- Studio owner/founder can block a customer from one studio (workspace > Reviews, or a booking). Stops new bookings, reschedules, waitlist and chat outside a confirmed booking; declines pending requests. Confirmed bookings and reviews stay.
+- One review per person per studio. Owner can report a review; founder removes it (Reviews or Support).
+- Notifications (in-app and tapped push) open the related screen. A database trigger fills `notifications.booking_id`.
+- Founder workspace has a Users tab (ban, unban, roles, appeals first). Classic dashboard still works.
+- Small text raised to at least 11px (most to 12.5 to 14px). Action buttons are centred rounded rectangles.
+- Tested: block, unblock, self-unblock refused, pending declined and notification linking in a rolled-back transaction; screens with a fake backend at 390 and 1366 px. NOT tested: review report/removal functions, signed in live, push tap on a device, Safari, tablet width.
+- Not changed: classic studio dashboard has no block button. Users list shows 50 until searched, so an older account's appeal needs a search.

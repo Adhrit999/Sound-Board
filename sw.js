@@ -9,5 +9,10 @@ self.addEventListener('push', e => {
 });
 self.addEventListener('notificationclick', e => {
   e.notification.close();
-  e.waitUntil(clients.matchAll({ type:'window', includeUncontrolled:true }).then(list => list.length ? list[0].focus() : clients.openWindow('/')));
+  const id = e.notification.tag || '';
+  e.waitUntil(clients.matchAll({ type:'window', includeUncontrolled:true }).then(list => {
+    if(!list.length) return clients.openWindow(id ? '/?n=' + encodeURIComponent(id) : '/');
+    list[0].postMessage({ n:id });
+    return list[0].focus();
+  }));
 });
