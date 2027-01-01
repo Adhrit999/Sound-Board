@@ -6289,7 +6289,8 @@ setTimeout(bootFinish, 6000);
         const { data } = q
           ? await sb.rpc('admin_search_users', { p_query: q })
           : await sb.rpc('admin_list_users', { p_limit: 50 });
-        renderFounderUserList(data || []);
+        const banned = await sb.rpc('banned_ids');
+        renderFounderUserList((data || []).map(u => Object.assign({}, u, { banned:(banned.data || []).indexOf(u.id) > -1 })));
       } catch(err){
         showToast('Could not load users: ' + ((err && err.message) || 'check your Supabase config.'), 'error');
       }
@@ -6310,14 +6311,26 @@ setTimeout(bootFinish, 6000);
       const roles = ['user', 'studio_owner', 'founder'];
       const actions = roles.filter(r => r !== u.role).map(r =>
         '<div class="chip-opt" onclick="confirmRoleChange(\'' + u.id + '\', \'' + escJs(u.email) + '\', \'' + r + '\')">Make ' + roleLabel(r) + '</div>'
-      ).join('');
+      ).join('') + (BACKEND_ENABLED && u.role !== 'founder'
+        ? '<div class="chip-opt" style="color:var(--danger);" onclick="setBan(\'' + u.id + '\', \'' + escJs(u.email) + '\', ' + !u.banned + ')">' + (u.banned ? 'Unban' : 'Ban') + '</div>' : '');
       return '<div class="user-row">'
         + '<div class="ur-top"><div><div class="ur-email">' + esc(u.email) + '</div>'
-        + '<div class="ur-meta">' + esc(u.full_name || 'No name set') + ' · Joined ' + joinDate + '</div></div>'
+        + '<div class="ur-meta">' + esc(u.full_name || 'No name set') + ' · Joined ' + joinDate + (u.banned ? ' · <b style="color:var(--danger);">Banned</b>' : '') + '</div></div>'
         + '<span class="role-badge role-' + u.role + '">' + roleLabel(u.role) + '</span></div>'
         + '<div class="ur-role-actions">' + actions + '</div>'
         + '</div>';
     }).join('');
+  }
+
+  async function setBan(userId, email, ban){
+    const yes = await askYesNo(ban ? 'Ban this account?' : 'Unban this account?', ban
+      ? email + ' will not be able to book, reschedule, chat or review. Their upcoming bookings will be cancelled.'
+      : email + ' can use Sound Board again. Cancelled bookings are not restored.');
+    if(!yes) return;
+    const { error } = await sb.rpc('admin_set_ban', { p_user: userId, p_banned: ban });
+    if(error){ showToast('Could not do that: ' + error.message, 'error'); return; }
+    showToast(ban ? 'Account banned.' : 'Account unbanned.');
+    loadFounderUserList(document.getElementById('fd-user-search').value);
   }
 
   function roleLabel(role){
