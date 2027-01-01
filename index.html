@@ -3440,7 +3440,7 @@ setTimeout(bootFinish, 6000);
   let userLocation = null; // {lat,lng} once the browser grants permission, else null
   let _distanceGeneration = 0; // bumped on every refreshDistances() so caches can invalidate
 
-  studios.forEach(s => { s.baseDistanceKm = s.distanceKm; }); // preserve the original demo values
+  studios.forEach(s => { s.baseDistanceKm = BACKEND_ENABLED ? null : s.distanceKm; }); // preserve the original demo values
 
   function haversineKm(lat1, lng1, lat2, lng2){
     const R = 6371;
@@ -3462,9 +3462,11 @@ setTimeout(bootFinish, 6000);
   // per-studio — the generation counter exists so *downstream* caches
   // (like getFiltered's memo) know when to invalidate, not to skip work
   // here.
+  function kmSort(s){ return s.distanceKm == null ? 1e9 : s.distanceKm; }
+  function kmText(s){ return s.distanceKm == null ? '' : s.distanceKm + ' km'; }
   function refreshDistances(){
     studios.forEach(s => {
-      s.distanceKm = userLocation
+      s.distanceKm = userLocation && s.lat != null
         ? Math.round(haversineKm(userLocation.lat, userLocation.lng, s.lat, s.lng) * 10) / 10
         : s.baseDistanceKm;
       s.travelTimeMin = estimateTravelMin(s.distanceKm);
@@ -3702,7 +3704,7 @@ setTimeout(bootFinish, 6000);
       + '<div class="map-preview-thumb"><div class="swatch" style="background:'+gradient+'" aria-hidden="true"></div></div>'
       + '<div class="map-preview-info">'
       + '<div class="map-preview-name">'+s.name+'</div>'
-      + '<div class="map-preview-meta">⭐ '+s.rating.toFixed(1)+' · ₹'+s.price+'/hr · 📍 '+s.distanceKm+' km</div>'
+      + '<div class="map-preview-meta">⭐ '+s.rating.toFixed(1)+' · ₹'+s.price+'/hr '+(kmText(s) ? ' · 📍 '+kmText(s) : '')+'</div>'
       + '<div class="map-preview-btn" role="button" tabindex="0" onclick="openDetail(\''+s.id+'\')">Open Studio</div>'
       + '</div>';
     card.classList.add('show');
@@ -3806,7 +3808,7 @@ setTimeout(bootFinish, 6000);
       + '<div class="studio-name">'+s.name+(s.verified ? ' <span style="color:var(--teal); font-size:11px;">✓</span>' : '')+'</div>'
       + '<div class="studio-tags">'+s.services.join(' · ')+'</div>'
       + '</div><div>'
-      + '<div class="studio-meta-row"><span class="rating">⭐ '+s.rating.toFixed(1)+'</span><span>📍 '+s.distanceKm+' km</span></div>'
+      + '<div class="studio-meta-row"><span class="rating">⭐ '+s.rating.toFixed(1)+'</span>'+(kmText(s) ? '<span>📍 '+kmText(s)+'</span>' : '')+'</div>'
       + '<div class="studio-bottom"><div class="price">'+(s.low < s.price ? 'From ₹'+s.low : '₹'+s.price)+'<span>/hr</span></div></div>'
       + '</div></div></div>';
     cardCache.set(cacheKey, html);
@@ -3895,7 +3897,7 @@ setTimeout(bootFinish, 6000);
     });
     if(gearPick.size) list = list.filter(x => [...gearPick].every(g => (x.gear || []).includes(g)));
     switch(state.sort){
-      case 'nearest': list.sort((a,b) => a.distanceKm - b.distanceKm); break;
+      case 'nearest': list.sort((a,b) => kmSort(a) - kmSort(b)); break;
       case 'rating': list.sort((a,b) => b.rating - a.rating); break;
       case 'price': list.sort((a,b) => a.price - b.price); break;
       case 'newest': list.sort((a,b) => a.daysAgo - b.daysAgo); break;
@@ -4031,7 +4033,7 @@ setTimeout(bootFinish, 6000);
     document.getElementById('trending-row').innerHTML = trending.map(buildHomeCard).join('');
 
     // ---- Nearby you (placeholder distance sort until real Maps/geolocation) ----
-    const nearby = studios.slice().sort((a, b) => a.distanceKm - b.distanceKm).slice(0, 6);
+    const nearby = studios.slice().sort((a, b) => kmSort(a) - kmSort(b)).slice(0, 6);
     document.getElementById('nearby-row').innerHTML = nearby.map(buildHomeCard).join('');
 
     // ---- New on Sound Board ----
@@ -4390,7 +4392,7 @@ setTimeout(bootFinish, 6000);
     // Studios, Booking History, etc. all call openDetail() directly).
     subpageStack = [];
     document.getElementById('detail-name').textContent = d.name;
-    document.getElementById('detail-loc').textContent = d.loc + ', ' + d.distanceKm + ' km';
+    document.getElementById('detail-loc').textContent = d.loc + (kmText(d) ? ', ' + kmText(d) : '');
     document.getElementById('detail-price').textContent = '₹' + d.price + '/hr';
     document.getElementById('detail-price-2').textContent = '₹' + d.price + '/hr';
     document.getElementById('detail-swatch').style.background = studioBgCss(d);
@@ -4638,7 +4640,7 @@ setTimeout(bootFinish, 6000);
     // falls back to nearby-by-distance if nothing shares a genre.
     let similar = studios.filter(s => s.id !== current.id && s.genres.some(g => current.genres.includes(g)));
     if(!similar.length){
-      similar = studios.filter(s => s.id !== current.id).sort((a, b) => a.distanceKm - b.distanceKm);
+      similar = studios.filter(s => s.id !== current.id).sort((a, b) => kmSort(a) - kmSort(b));
     }
     similar = similar.slice(0, 5);
     document.getElementById('detail-similar').innerHTML = similar.map(s => {
@@ -4813,6 +4815,16 @@ setTimeout(bootFinish, 6000);
         return;
       }
       try {
+        if(window.lastQuote != null){
+          const ask = { p_studio: d.id, p_time: slot, p_hours: booking.hours, p_code: booking.coupon || null };
+          const now2 = chosenWeeks() > 1 ? await sb.rpc('quote_series', Object.assign({ p_weeks: chosenWeeks() }, ask)) : await sb.rpc('quote_booking', ask);
+          if(!now2.error && Number(now2.data) !== window.lastQuote){
+            showToast('The price changed. Check the new total, then confirm again.', 'error');
+            if(confirmBtn){ confirmBtn.disabled = false; confirmBtn.textContent = 'Confirm Booking'; }
+            document.getElementById('booking-hours').onchange();
+            return;
+          }
+        }
         if(chosenWeeks() > 1){
           const { data: rows, error } = await sb.rpc('book_series_addons', { p_addons: chosenAddons(), p_studio: d.id, p_date: localDate(scheduledDate), p_time: slot, p_hours: booking.hours, p_weeks: chosenWeeks(), p_code: booking.coupon || null, p_note: noteVal || null });
           if(error) throw error;
@@ -7822,7 +7834,7 @@ async function loadListings(){
   data.forEach(r => {
     let s = studios.find(x => x.id === r.id);
     if(!s){
-      s = Object.assign({}, studios[0], { id:r.id, rating:0, reviews:[], distanceKm:0, daysAgo:0, phone:'', hours:'', capacity:'', img:'', lat:null, lng:null, equipment:[], amenities:[], equip:[], chips:[], photos:[], loc:clean(r.address), slots:['10:00','12:00','14:00','16:00','18:00','20:00'] });
+      s = Object.assign({}, studios[0], { id:r.id, rating:0, reviews:[], distanceKm:null, baseDistanceKm:null, daysAgo:0, phone:'', hours:'', capacity:'', img:'', lat:null, lng:null, equipment:[], amenities:[], equip:[], chips:[], photos:[], loc:clean(r.address), slots:['10:00','12:00','14:00','16:00','18:00','20:00'] });
       studios.push(s);
     }
     Object.assign(s, { name:clean(r.title), about:clean(r.description), address:clean(r.address), price:Number(r.price),
@@ -8459,6 +8471,7 @@ function addBookingOptions(d, slot){
   let run = 0;
   const total = async () => {
     const line = document.getElementById('booking-total'), mine = ++run;
+    window.lastQuote = null;
     note.innerHTML = '';
     let price = d.price * chosenHours(), problem = '';
     if(BACKEND_ENABLED){
@@ -8478,6 +8491,7 @@ function addBookingOptions(d, slot){
       if(mine !== run) return;
       if(q.error) problem = q.error.code === 'P0001' ? q.error.message : 'Could not check the price.'; else price = Number(q.data);
     }
+    if(BACKEND_ENABLED && !problem) window.lastQuote = price;
     const code = coupon.value.trim().toUpperCase();
     if(code && BACKEND_ENABLED && !problem && weeks > 1) note.innerHTML = '<p class="empty-note">For a weekly series you get your code or the repeat discount, whichever saves more.</p>';
     else if(code && BACKEND_ENABLED && !problem){
