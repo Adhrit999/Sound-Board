@@ -894,29 +894,66 @@ document.head.insertBefore(s, document.head.firstChild); })();
   }
   document.addEventListener('DOMContentLoaded', function(){
     if(flexGapWorks()) return;
-    var done = [], queued = false, observer;
-    function apply(){
-      queued = false; observer.disconnect();
-      done.forEach(function(x){ x[0].style[x[1]] = ''; }); done = [];
-      var all = document.body.getElementsByTagName('*');
-      for(var i = 0; i < all.length; i++){
-        var box = all[i], s = getComputedStyle(box);
-        if(s.display !== 'flex' && s.display !== 'inline-flex') continue;
-        var col = parseFloat(s.columnGap || s.gridColumnGap) || 0, row = parseFloat(s.rowGap || s.gridRowGap) || 0;
-        if(!col && !row) continue;
-        var vertical = s.flexDirection.indexOf('column') === 0, wrap = s.flexWrap !== 'nowrap';
-        var kids = Array.prototype.filter.call(box.children, function(k){ var c = getComputedStyle(k); return c.display !== 'none' && c.position !== 'absolute' && c.position !== 'fixed'; });
-        kids.forEach(function(k, n){
-          if(n === kids.length - 1) return;
-          var add = function(prop, v){ if(v && !k.style[prop] && !parseFloat(getComputedStyle(k)[prop])){ k.style[prop] = v + 'px'; done.push([k, prop]); } };
-          if(vertical) add('marginBottom', row);
-          else { add(s.flexDirection === 'row-reverse' ? 'marginLeft' : 'marginRight', col); if(wrap) add('marginBottom', row); }
-        });
+    // Only the parts of the page that changed are re-spaced, which keeps old devices responsive.
+    var pending = new Set(), timer = null;
+    var PROPS = ['marginRight','marginBottom','marginLeft'];
+    function clear(k){ if(!k.__gap) return; k.__gap.forEach(function(p){ k.style[p] = ''; }); k.__gap = null; }
+    function space(box){
+      var kids = box.children, i;
+      for(i = 0; i < kids.length; i++) clear(kids[i]);
+      var s = getComputedStyle(box);
+      if(s.display !== 'flex' && s.display !== 'inline-flex') return;
+      var col = parseFloat(s.columnGap || s.gridColumnGap) || 0, row = parseFloat(s.rowGap || s.gridRowGap) || 0;
+      if(!col && !row) return;
+      var vertical = s.flexDirection.indexOf('column') === 0, wrap = s.flexWrap !== 'nowrap';
+      var side = s.flexDirection === 'row-reverse' ? 'marginLeft' : 'marginRight';
+      var shown = [];
+      for(i = 0; i < kids.length; i++){ var c = getComputedStyle(kids[i]); if(c.display !== 'none' && c.position !== 'absolute' && c.position !== 'fixed') shown.push([kids[i], c]); }
+      var todo = [];
+      for(i = 0; i < shown.length - 1; i++){
+        var k = shown[i][0], cs = shown[i][1];
+        if(vertical){ if(row && !parseFloat(cs.marginBottom)) todo.push([k, 'marginBottom', row]); }
+        else {
+          if(col && !parseFloat(cs[side])) todo.push([k, side, col]);
+          if(wrap && row && !parseFloat(cs.marginBottom)) todo.push([k, 'marginBottom', row]);
+        }
       }
-      watch();
+      todo.forEach(function(t){ t[0].style[t[1]] = t[2] + 'px'; (t[0].__gap = t[0].__gap || []).push(t[1]); });
     }
-    function later(){ if(!queued){ queued = true; setTimeout(apply, 60); } }
-    function watch(){ observer.observe(document.body, {childList:true, subtree:true, attributes:true, attributeFilter:['class','hidden','open']}); }
-    observer = new MutationObserver(later); watch(); w.addEventListener('resize', later); later();
+    function flush(){
+      timer = null;
+      var roots = Array.from(pending); pending.clear();
+      var seen = new Set();
+      roots.forEach(function(root){
+        if(!root.isConnected && !document.documentElement.contains(root)) return;
+        var list = [root].concat(Array.prototype.slice.call(root.getElementsByTagName('*')));
+        list.forEach(function(el){ if(!seen.has(el) && el.children && el.children.length > 1){ seen.add(el); space(el); } });
+      });
+    }
+    function queue(el){ if(el && el.nodeType === 1) pending.add(el); if(!timer) timer = setTimeout(flush, 150); }
+    new MutationObserver(function(muts){
+      muts.forEach(function(m){ queue(m.type === 'attributes' ? m.target.parentNode || m.target : m.target); });
+    }).observe(document.body, {childList:true, subtree:true, attributes:true, attributeFilter:['class','hidden','open']});
+    var resize; w.addEventListener('resize', function(){ clearTimeout(resize); resize = setTimeout(function(){ queue(document.body); }, 300); });
+    queue(document.body);
   });
+})();
+
+// Old browsers only: solid backgrounds where newer colour mixing is missing, and fewer effects to reduce lag.
+(function(){
+  var newer = window.CSS && CSS.supports && CSS.supports('color', 'color-mix(in srgb, red 50%, blue)');
+  var old = !newer && !(window.CSS && CSS.supports && CSS.supports('aspect-ratio', '1'));
+  if(!newer) document.addEventListener('DOMContentLoaded', function(){
+    var s = document.createElement('style');
+    s.textContent = '#intro,.in-nav,.in-screen{background:var(--bg,#14110f)!important}.in-card{background:var(--surface-2,#1e1a16)!important}';
+    if(old) s.textContent += '*,*:before,*:after{-webkit-backdrop-filter:none!important;backdrop-filter:none!important;box-shadow:none!important;animation-iteration-count:1!important;scroll-behavior:auto!important}';
+    document.body.appendChild(s);
+  });
+  // Add #debug to the address to see errors on a device that has no developer tools.
+  if(location.hash === '#debug'){
+    var log = function(t){ var d = document.createElement('div'); d.textContent = t; d.style.cssText = 'position:fixed;left:0;right:0;bottom:0;z-index:2147483647;background:#900;color:#fff;font:14px monospace;padding:8px'; (document.body || document.documentElement).appendChild(d); };
+    window.addEventListener('error', function(e){ log(e.message + ' @ ' + String(e.filename).split('/').pop() + ':' + e.lineno); });
+    window.addEventListener('unhandledrejection', function(e){ log('Promise: ' + (e.reason && e.reason.message || e.reason)); });
+    window.addEventListener('load', function(){ setTimeout(function(){ log('Loaded. Supabase library: ' + typeof window.supabase); }, 500); });
+  }
 })();
