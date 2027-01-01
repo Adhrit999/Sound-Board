@@ -6149,7 +6149,7 @@ setTimeout(bootFinish, 6000);
         + '<div class="ur-meta">' + ownerLine + '</div></div>'
         + verifiedBadge + '</div>'
         + '<div class="ur-role-actions">'
-        + '<div class="chip-opt" onclick="openAssignOwnerModal(\'' + s.id + '\', \'' + titleEsc + '\')">Assign Owner</div>'
+        + '<div class="chip-opt" onclick="openAssignOwnerModal(\'' + s.id + '\', \'' + titleEsc + '\')">' + (s.owner_id ? 'Change owner' : 'Assign owner') + '</div>'
         + '<div class="chip-opt" onclick="confirmToggleStudioVerified(\'' + s.id + '\', \'' + titleEsc + '\', ' + (!s.verified) + ')">' + (s.verified ? 'Unverify' : 'Verify') + '</div>'
         + '<div class="chip-opt" onclick="goToStudioDashboard(\'' + s.id + '\')">Open Dashboard</div>'
         + '</div></div>';
@@ -6194,7 +6194,7 @@ setTimeout(bootFinish, 6000);
       + '<input class="auth-input" id="assign-owner-search" placeholder="Search by email..." oninput="searchAssignOwnerCandidates(this.value, \'' + studioId + '\', \'' + escJs(studioTitle) + '\')">'
       + '<div id="assign-owner-results" style="margin-top:10px;"></div>'
       + '<button class="reset-btn" style="width:100%; margin-top:14px; color:var(--danger);" onclick="confirmClearStudioOwner(\'' + studioId + '\', \'' + escJs(studioTitle) + '\')">Remove current owner</button>';
-    openInfoModal('Assign Studio Owner', body);
+    openInfoModal('Studio Owner', body);
   }
 
   let _assignOwnerDebounce = null;
@@ -6327,7 +6327,7 @@ setTimeout(bootFinish, 6000);
     if(!rows.length) return '<div class="empty-note">No users found.</div>';
     return rows.map(u => {
       const joinDate = new Date(u.created_at).toLocaleDateString('en-IN', { day:'numeric', month:'short', year:'numeric' });
-      const roles = ['user', 'studio_owner', 'founder'];
+      const roles = u.role === 'founder' ? [] : ['user', 'studio_owner'];
       const actions = roles.filter(r => r !== u.role).map(r =>
         '<button type="button" class="ws-btn" onclick="confirmRoleChange(\'' + u.id + '\', \'' + escJs(u.email) + '\', \'' + r + '\')">Make ' + roleLabel(r) + '</button>'
       ).join('') + (BACKEND_ENABLED && u.role !== 'founder'
@@ -8146,8 +8146,8 @@ function wsMore(button){
 async function openConsole(founder){
   if(!BACKEND_ENABLED || !profile.supabaseUserId || (!founder && !profile.ownedStudioId)) return;
   ws.founder = founder; ws.week = 0; ws.staff = false;
-  const names = founder ? ['Today','Bookings','Calendar','Studios','Pricing','Reports','Commission','Users','Customers','Reviews','Applications','Support','Announcements','Activity','Team','Settings'] : ['Today','Bookings','Calendar','Pricing','Reports','Commission','Customers','Reviews','Team','Settings'];
-  const groups = [['Operations', ['Today','Bookings','Calendar']], ['Management', ['Users','Studios','Pricing','Team','Applications']], ['Insights', ['Customers','Reports','Commission','Reviews','Support','Announcements','Activity']], ['System', ['Settings']]];
+  const names = founder ? ['Today','Bookings','Calendar','Studios','Pricing','Reports','Commission','Users','Customers','Reviews','Applications','Support','Announcements','Activity','Team','Platform team','Settings'] : ['Today','Bookings','Calendar','Pricing','Reports','Commission','Customers','Reviews','Team','Settings'];
+  const groups = [['Operations', ['Today','Bookings','Calendar']], ['Management', ['Users','Studios','Pricing','Team','Applications']], ['Insights', ['Customers','Reports','Commission','Reviews','Support','Announcements','Activity']], ['System', ['Platform team','Settings']]];
   wsEl('ws-side').innerHTML = '<div class="ws-brand"><div class="vu on"><span></span><span></span><span></span><span></span></div><span class="brand-name">Sound Board</span></div>'
     + groups.map(([title, list]) => '<h4>' + title + '</h4>' + list.filter(n => names.includes(n)).map(n => '<button data-s="' + n + '" onclick="consoleShow(\'' + n + '\')">' + (n === 'Pricing' ? 'Pricing & Coupons' : n) + '</button>').join('')).join('')
     + '<h4>Other view</h4><button onclick="openClassic(' + founder + ')">Classic dashboard</button>'
@@ -8194,7 +8194,7 @@ function openClassic(founder){
 }
 wsEl('ws-main').addEventListener('input', () => ws.dirty = true);
 window.wsLive = async function(){
-  if(!wsEl('console-root').classList.contains('open')) return;
+  if(!wsEl('console-root').classList.contains('open') || wsEl('console-root').dataset.section === 'team') return;
   if(ws.detail){
     const id = ws.detail, before = JSON.stringify(ws.rows.find(r => r.id === id));
     await loadRows();
@@ -8237,7 +8237,7 @@ function securityTip(box){
 }
 // Forms sit in padded cards, one per heading, instead of stretching across the screen.
 function wsCards(box){
-  if(!['Pricing','Team','Settings','Announcements','Block time'].includes(ws.section)) return;
+  if(!['Pricing','Team','Platform team','Settings','Announcements','Block time'].includes(ws.section)) return;
   let card = null;
   [...box.children].slice(1).forEach(el => {
     if(!card || el.tagName === 'H3'){ card = document.createElement('section'); card.className = 'ws-sec'; box.insertBefore(card, el); }
@@ -8290,7 +8290,7 @@ const wsViews = {
     const list = await must2(sb.rpc('admin_list_studios'));
     const paused = (await must2(sb.from('studios').select('id, paused'))).filter(x => x.paused).map(x => x.id);
     return wsTable(['Studio','Owner','Bookings','Verified',''], list.map(s => [esc(s.title) + (paused.includes(s.id) ? ' (paused)' : ''), esc(s.owner_email || 'Unassigned'), s.bookings_count, s.verified ? 'Yes' : 'No',
-      '<span class="ws-acts">' + (paused.includes(s.id) ? wsBtn('Resume', "pauseStudio('" + escJs(s.id) + "',false)") : s.status === 'published' ? wsBtn('Pause', "pauseStudio('" + escJs(s.id) + "',true)") : '') + wsBtn(s.verified ? 'Unverify' : 'Verify', "setVerified('" + escJs(s.id) + "'," + !s.verified + ")") + wsBtn('Assign owner', "closeConsole(); openAssignOwnerModal('" + escJs(s.id) + "','" + escJs(s.title) + "')") + wsBtn('Manage', "closeConsole(); goToStudioDashboard('" + escJs(s.id) + "')") + '</span>']), 'No studios.');
+      '<span class="ws-acts">' + (paused.includes(s.id) ? wsBtn('Resume', "pauseStudio('" + escJs(s.id) + "',false)") : s.status === 'published' ? wsBtn('Pause', "pauseStudio('" + escJs(s.id) + "',true)") : '') + wsBtn(s.verified ? 'Unverify' : 'Verify', "setVerified('" + escJs(s.id) + "'," + !s.verified + ")") + wsBtn(s.owner_email ? 'Change owner' : 'Assign owner', "closeConsole(); openAssignOwnerModal('" + escJs(s.id) + "','" + escJs(s.title) + "')") + wsBtn('Manage', "closeConsole(); goToStudioDashboard('" + escJs(s.id) + "')") + '</span>']), 'No studios.');
   },
   async Reviews(){
     const mine = ws.founder ? studios : studios.filter(s => s.id === profile.ownedStudioId);
@@ -8310,6 +8310,15 @@ const wsViews = {
     const list = await must2(sb.from('feedback').select('id, message, resolved, reply, created_at, profiles(email)').order('resolved').order('created_at', { ascending:false }).limit(200));
     return wsTable(['From','Message','Sent',''], list.map(f => [esc(f.profiles && f.profiles.email), esc(f.message) + (f.reply ? '<br><small>You replied: ' + esc(f.reply) + '</small>' : ''), new Date(f.created_at).toLocaleDateString('en-IN'),
       (f.resolved ? 'Resolved ' : '') + (!f.resolved && /^REVIEW REPORT [0-9a-f-]{36}:/.test(f.message) ? wsBtn('Remove review', "removeReview('" + f.message.slice(14, 50) + "')") + ' ' : '') + wsBtn('Reply', "answerTicket('" + escJs(f.id) + "',false)") + (f.resolved ? '' : ' ' + wsBtn('Mark resolved', "answerTicket('" + escJs(f.id) + "',true)"))]), 'No reports.');
+  },
+  async 'Platform team'(){
+    const [list, log] = await Promise.all([must2(sb.rpc('team_list')), must2(sb.rpc('team_history'))]);
+    const pick = (email, role) => '<select class="auth-input" aria-label="Role" ' + (email ? 'onchange="setTeamRole(\'' + escJs(email) + '\', this.value)"' : 'id="ws-team-role"') + '>' + Object.entries(TEAM_ROLES).map(([v, r]) => '<option value="' + v + '"' + (role === v ? ' selected' : '') + '>' + r[0] + '</option>').join('') + '</select>';
+    return '<p style="color:var(--text-dim);line-height:1.7">You are the only founder and that cannot be changed in the app. '
+      + Object.values(TEAM_ROLES).map(r => '<br><b>' + r[0] + ':</b> ' + r[1]).join('') + '<br>Nobody on the team sees money, private chats or booking details, changes roles or owners, removes reviews or sends announcements. Each can make 5 bans, pauses or rejections a day. What you decide, they cannot reverse for 30 days.</p>'
+      + '<input class="auth-input" id="ws-team-email" type="email" placeholder="Their sign-in email" aria-label="Team member email">' + pick('', 'support') + wsBtn('Add to team', 'addTeam()')
+      + wsTable(['Email','Role',''], list.map(m => [esc(m.email), pick(m.email, m.role), wsBtn('Remove', "setTeamRole('" + escJs(m.email) + "',null)")]), 'Nobody yet.')
+      + '<h3>Team history</h3>' + wsTable(['When','Who','Did','To'], log.map(a => [new Date(a.created_at).toLocaleString('en-IN'), esc(a.actor_email), esc(a.action), esc(a.target)]), 'Nothing yet. This list cannot be edited or cleared.');
   },
   Announcements(){
     return '<input class="auth-input" id="ws-ann-title" maxlength="80" placeholder="Title" aria-label="Title"><input class="auth-input" id="ws-ann-body" maxlength="500" placeholder="Message" aria-label="Message">' + wsBtn('Send to all users', 'wsAnnounce()');
@@ -8364,6 +8373,72 @@ const wsViews = {
     return '<div class="ws-card">' + (ws.founder ? 'Users, studio owner access and reports are in the classic dashboard.' : 'Listing details, photos, time slots and blocked dates are in the classic dashboard.') + '<br>' + wsBtn('Open classic dashboard', 'openClassic(' + ws.founder + ')') + (ws.founder ? wsBtn('Download data backup', 'downloadBackup()') : '') + '</div>';
   }
 };
+const TEAM_ROLES = {
+  cofounder:['Co-founder','support messages, ban and unban, approve applications, pause and verify studios.'],
+  moderator:['Moderator','support messages, ban and unban ordinary users.'],
+  support:['Support','support messages only.'] };
+async function setTeamRole(email, role){
+  if(!await askYesNo(role ? 'Make ' + TEAM_ROLES[role][0] + '?' : 'Remove from the team?', email)){ consoleShow('Platform team'); return; }
+  wsRun(sb.rpc('team_set', { p_email:email, p_role:role }), 'Saved.');
+}
+function addTeam(){
+  const email = wsEl('ws-team-email').value.trim();
+  if(!email){ showToast('Enter their email.', 'error'); return; }
+  setTeamRole(email, wsEl('ws-team-role').value);
+}
+const TEAM_SECTIONS = { cofounder:['Support','Users','Studios','Applications'], moderator:['Support','Users'], support:['Support'] };
+async function openTeamWorkspace(section){
+  const { data:role } = await sb.rpc('my_platform_role');
+  if(!role){ showToast('You are not on the team.', 'error'); return; }
+  ws.founder = false; ws.staff = false; ws.team = role;
+  window.viewTurn = (window.viewTurn || 0) + 1; closeInfoModal();
+  wsEl('ws-side').innerHTML = '<h4>' + TEAM_ROLES[role][0] + '</h4>' + TEAM_SECTIONS[role].map(n => '<button data-s="' + n + '" onclick="teamShow(\'' + n + '\')">' + n + '</button>').join('') + '<button class="ws-exit" onclick="exitWorkspace()">← Exit Workspace</button>';
+  wsEl('console-root').classList.add('open');
+  history.pushState({ sb:(history.state && history.state.sb) || 0, ws:'team' }, '', '#team');
+  await teamShow(TEAM_SECTIONS[role].includes(section) ? section : 'Support');
+}
+async function teamShow(section){
+  const turn = ws.turn = (ws.turn || 0) + 1;
+  ws.section = section; ws.detail = null; wsEl('console-root').dataset.section = 'team';
+  document.querySelectorAll('#ws-side button').forEach(b => b.classList.toggle('on', b.dataset.s === section));
+  const box = wsEl('ws-main');
+  if(section === 'Users'){
+    box.innerHTML = '<h2>Users</h2><input class="auth-input" id="ws-team-q" placeholder="Type at least 3 letters of an email or name" aria-label="Search users" oninput="clearTimeout(ws.userTimer); ws.userTimer = setTimeout(teamUsers, 250)"><div id="ws-team-users"></div>';
+    return;
+  }
+  box.innerHTML = '<h2>' + section + '</h2><p class="empty-note">Loading…</p>';
+  const { data, error } = await sb.rpc('team_view', { p_section:section.toLowerCase() });
+  if(ws.turn !== turn) return;
+  if(error){ box.innerHTML = '<h2>' + section + '</h2><p class="empty-note">' + esc(error.message) + '</p>'; return; }
+  const act = (label, action, id) => wsBtn(label, "teamAct('" + action + "','" + escJs(id) + "')");
+  box.innerHTML = '<h2>' + section + '</h2>' + (section === 'Support'
+    ? wsTable(['From','Message',''], data.map(f => [esc(f.email), esc(f.message) + (f.reply ? '<br><small>Replied: ' + esc(f.reply) + '</small>' : ''),
+        f.resolved ? 'Resolved' : (f.reply ? '' : act('Reply', 'reply', f.id)) + act('Mark resolved', 'resolve', f.id)]), 'No messages.')
+    : section === 'Studios'
+    ? wsTable(['Studio','Listed','Verified',''], data.map(x => [esc(x.title), x.paused ? 'Paused' : x.status === 'published' ? 'Yes' : 'No', x.verified ? 'Yes' : 'No',
+        '<span class="ws-acts">' + (x.paused ? act('Resume', 'resume', x.id) : x.status === 'published' ? act('Pause', 'pause', x.id) : '') + (x.verified ? act('Unverify', 'unverify', x.id) : act('Verify', 'verify', x.id)) + '</span>']), 'No studios.')
+    : wsTable(['Studio','Area','Phone','Status',''], data.map(a => [esc(a.studio_name), esc(a.area), esc(a.phone), esc(a.status), a.status === 'new' ? act('Approve', 'approve', a.id) + act('Reject', 'reject', a.id) : '']), 'No applications.'));
+}
+async function teamUsers(){
+  const input = wsEl('ws-team-q'); if(!input) return;
+  const q = input.value.trim(), turn = ws.userTurn = (ws.userTurn || 0) + 1;
+  const { data, error } = await sb.rpc('team_view', { p_section:'users', p_query:q });
+  if(turn !== ws.userTurn || !wsEl('ws-team-users')) return;
+  wsEl('ws-team-users').innerHTML = error ? '<p class="empty-note">' + esc(error.message) + '</p>'
+    : wsTable(['Email','Type','Status',''], data.map(u => [esc(u.email), roleLabel(u.role), u.banned ? 'Banned' : 'Active', wsBtn(u.banned ? 'Unban' : 'Ban', "teamAct('" + (u.banned ? 'unban' : 'ban') + "','" + escJs(u.id) + "')")]), q.length < 3 ? '' : 'No users found.');
+}
+async function teamAct(action, id){
+  let text = null;
+  if(action === 'reply'){
+    const body = sheet('Reply');
+    body.innerHTML = '<textarea class="auth-input" rows="4" maxlength="500" aria-label="Reply" style="display:block;width:100%;margin:0 0 12px"></textarea><button class="apply-btn" style="width:100%">Send</button>';
+    text = await new Promise(done => { const d = body.closest('dialog'); body.querySelector('button').onclick = () => { const v = body.querySelector('textarea').value.trim(); if(v){ done(v); d.close(); } }; d.addEventListener('close', () => done(null)); });
+    if(!text) return;
+  } else if(action !== 'resolve' && !await askYesNo(action.charAt(0).toUpperCase() + action.slice(1) + '?', 'This is recorded and the founder is told.')) return;
+  const { error } = await sb.rpc('team_act', { p_action:action, p_target:id, p_text:text });
+  showToast(error ? error.message : 'Done.', error ? 'error' : '');
+  ws.section === 'Users' ? teamUsers() : teamShow(ws.section);
+}
 async function loadWsUsers(){
   const box = wsEl('ws-users'); if(!box) return;
   const q = wsEl('ws-user-q').value.trim(), turn = ws.userTurn = (ws.userTurn || 0) + 1;
@@ -8447,8 +8522,10 @@ async function openStaffWorkspace(studioId){
     if(!on){ if(ws.staff) closeConsole(); return; }
     if(!BACKEND_ENABLED || !profile.supabaseUserId) return;
     const { data } = await sb.rpc('my_staff_studios');
+    const { data:teamRole } = await sb.rpc('my_platform_role');
     screen.querySelectorAll('.staff-entry').forEach(el => el.remove());
     const anchor = screen.querySelector('[onclick="openStudioOwnerHub()"]');
+    if(teamRole){ document.getElementById('owner-section').style.display = ''; anchor.insertAdjacentHTML('afterend', '<div class="list-item staff-entry" role="button" tabindex="0" onclick="openTeamWorkspace()"><div class="list-icon">🛡️</div><span>Sound Board team</span><span class="chev">›</span></div>'); }
     if((data || []).length) document.getElementById('owner-section').style.display = '';
     (data || []).forEach(s => anchor.insertAdjacentHTML('afterend', '<div class="list-item staff-entry" role="button" tabindex="0" onclick="openStaffWorkspace(\'' + escJs(s.id) + '\')"><div class="list-icon">🎫</div><span>Staff: ' + esc(s.title) + '</span><span class="chev">›</span></div>'));
   }).observe(screen, { attributes:true, attributeFilter:['class'] });
@@ -8993,6 +9070,7 @@ async function joinWaitlist(){
     if(role === 'founder') work.push(btn('Founder Dashboard', 'openConsole(true)'));
     if(role === 'founder' || role === 'studio_owner') work.push(btn('Studio Dashboard', 'openStudioOwnerHub()'));
     staff.forEach(x => work.push(btn('Staff: ' + esc(x.title), "openStaffWorkspace('" + escJs(x.id) + "')")));
+    if(window.teamRole) work.push(btn('Sound Board team', 'openTeamWorkspace()'));
     document.getElementById('side-extra').innerHTML = (work.length ? '<h4>WORKSPACE</h4>' + work.join('') : '')
       + '<h4>YOUR SHORTCUTS</h4>' + mine().map(k => { const o = options().find(x => x[0] === k); return o ? btn(esc(o[1]), o[2]) : ''; }).join('')
       + btn(mine().length ? '✎ Edit shortcuts' : '+ Add shortcuts', 'editShortcuts()');
@@ -9016,6 +9094,7 @@ async function joinWaitlist(){
     const out = render.apply(this, arguments);
     draw();
     if(!BACKEND_ENABLED || !profile.supabaseUserId) return out;
+    sb.rpc('my_platform_role').then(({ data }) => { window.teamRole = typeof data === 'string' ? data : ''; draw(); });
     sb.rpc('my_staff_studios').then(({ data }) => {
       staff = data || []; draw();
       const go = wanted; wanted = '';
@@ -9806,9 +9885,10 @@ async function openNotification(id){
   try{
     if(t === 'Cancelled by the studio' && n.booking_id) return askAttended(n);
     if(founder){
-      const section = { 'Ban appeal':'Users', 'New support message':'Support', 'Account deletion request':'Support', 'New studio application':'Applications', 'A studio blocked a customer':'Reviews' }[t];
+      const section = { 'Ban appeal':'Users', 'New support message':'Support', 'Account deletion request':'Support', 'New studio application':'Applications', 'A studio blocked a customer':'Reviews', 'Team action':'Platform team' }[t];
       if(section) return await show(true, section);
     }
+    if(t === 'You joined the Sound Board team') return await openTeamWorkspace();
     if(t === 'New report'){ nav('messages'); const tab = [...document.querySelectorAll('#screen-messages button')].find(b => /^Reports/.test(b.textContent.trim())); if(tab) tab.click(); return; }
     if(t === 'New message' && n.booking_id) return openChat(n.booking_id);
     if(n.booking_id){
