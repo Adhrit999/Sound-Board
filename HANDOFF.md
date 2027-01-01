@@ -387,3 +387,12 @@ Branch `feat/blocks-notifications`. Live only after it is merged into the defaul
 - Small text raised to at least 11px (most to 12.5 to 14px). Action buttons are centred rounded rectangles.
 - Tested: block, unblock, self-unblock refused, pending declined and notification linking in a rolled-back transaction; screens with a fake backend at 390 and 1366 px. NOT tested: review report/removal functions, signed in live, push tap on a device, Safari, tablet width.
 - Not changed: classic studio dashboard has no block button. Users list shows 50 until searched, so an older account's appeal needs a search.
+
+## 1 January 2027: single founder, platform team
+Branch `feat/blocks-notifications`.
+- `phase77_founder_lock_team.sql` is APPLIED live. Do not rerun. One founder, locked by a database trigger (`founder_lock`); "Make Founder" removed.
+- Platform team: cofounder / moderator / support. Founder manages it (workspace > Platform team). Limits are enforced in `team_act`; founder ban/unban/pause/verify decisions cannot be reversed by the team for 30 days; `team_log` is append-only.
+- `team_act` runs the existing founder function under the founder's identity for the one checked action. Never add an action without its own permission and target checks.
+- "Change owner" label. Basement 9 test UPI (`meow@hdfc`) deleted at the owner's request.
+- Tested: 16 permission and override checks in a rolled-back transaction; founder and co-founder screens with a fake backend at 390 and 1366 px. NOT tested: signed in live, two real people at once, moderator/support screens.
+- Limit: whoever controls the Supabase, GitHub, Vercel or founder Google account can bypass app rules. Keep 2-step verification on all four.
