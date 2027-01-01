@@ -5805,29 +5805,7 @@ setTimeout(bootFinish, 6000);
       + '<br><br><b>How do I review a studio?</b><br>After a completed session, post your review from Booking History.'
       + '<br><br><b>Booking failed?</b><br>Check your connection and try another time. If it keeps failing, <span class="cancel-link" style="color:var(--teal);" onclick="openReportBug()">send us the error message</span>.'
       + '</div>'
-      + '<textarea class="auth-input" id="help-q" rows="3" maxlength="500" placeholder="Ask a question or describe a problem" aria-label="Your question" style="margin-top:18px;"></textarea>'
-      + '<button class="apply-btn" style="width:100%; margin-top:10px;" onclick="askHelp(this)">Ask the assistant</button>'
-      + '<p id="help-a" aria-live="polite" style="font-size:13px; line-height:1.7; white-space:pre-wrap;"></p>'
-      + '<button class="apply-btn" style="width:100%;" onclick="helpToTeam(this)">Send to the team</button>');
-  }
-  async function askHelp(btn){
-    const q = document.getElementById('help-q').value.trim(), out = document.getElementById('help-a');
-    if(q.length < 5){ showToast('Tell us a little more.', 'error'); return; }
-    if(!BACKEND_ENABLED || !profile.supabaseUserId){ showToast('Sign in to ask.', 'error'); return; }
-    btn.disabled = true; out.textContent = 'Thinking…';
-    const { data, error } = await sb.functions.invoke('help', { body:{ q } });
-    btn.disabled = false;
-    out.textContent = error ? 'The assistant is not available right now. Send your question to the team instead.' : data.answer;
-  }
-  async function helpToTeam(btn){
-    const message = document.getElementById('help-q').value.trim();
-    if(message.length < 5){ showToast('Tell us a little more.', 'error'); return; }
-    if(!BACKEND_ENABLED || !profile.supabaseUserId){ showToast('Sign in to send this.', 'error'); return; }
-    btn.disabled = true;
-    const { error } = await sb.from('feedback').insert({ message });
-    btn.disabled = false;
-    if(error){ showToast(error.code === 'P0001' ? error.message : 'Could not send it. Try again.', 'error'); return; }
-    showToast('Sent. Thank you.'); closeSubpage('settings');
+      + '<button class="apply-btn" style="width:100%; margin-top:18px;" onclick="openAssistant()">Open AI Help</button>');
   }
 
   function openAboutPage(){
@@ -5853,6 +5831,8 @@ setTimeout(bootFinish, 6000);
     if(message.length < 5){ showToast('Tell us a little more.', 'error'); return; }
     if(!BACKEND_ENABLED || !profile.supabaseUserId){ showToast('Sign in to send this.', 'error'); return; }
     btn.disabled = true;
+    const bad = await textProblem('help message', message);
+    if(bad){ btn.disabled = false; showToast(bad, 'error'); return; }
     const { error } = await sb.from('feedback').insert({ message });
     btn.disabled = false;
     if(error){ showToast(error.code === 'P0001' ? error.message : 'Could not send it. Try again.', 'error'); return; }
@@ -7483,6 +7463,8 @@ setTimeout(bootFinish, 6000);
     const b = profile.bookings.find(x => x.id === id);
     if(!b) return;
     if(!document.getElementById('rv-text-' + id).value.trim()){ showToast('Write a few words about the session first.', 'error'); return; }
+    const bad = await textProblem('studio review', document.getElementById('rv-text-' + id).value.trim());
+    if(bad){ showToast(bad, 'error'); return; }
     const { error } = await sb.from('reviews').insert({ booking_id: b.id, studio_id: b.studioId, user_id: profile.supabaseUserId,
       rating: Number(document.getElementById('rv-rating-' + id).value), comment: document.getElementById('rv-text-' + id).value.trim() });
     if(error && error.code !== '23505'){ showToast('Could not post the review: ' + error.message, 'error'); return; }
@@ -8050,6 +8032,8 @@ async function checkBan(){
   const send = area.querySelector('button'), problem = area.querySelector('.ban-error');
   send.onclick = async () => {
     send.disabled = true; problem.textContent = '';
+    const bad = await textProblem('ban appeal', area.querySelector('textarea').value.trim().slice(0, 1000));
+    if(bad){ send.disabled = false; problem.textContent = bad; return; }
     const r = await sb.rpc('ban_appeal', { p_text: area.querySelector('textarea').value });
     send.disabled = false;
     if(r.error){ problem.textContent = r.error.message; return; }
@@ -9353,6 +9337,8 @@ function openReport(id){
     const text = body.querySelector('#rep-text').value.trim(), file = body.querySelector('#rep-file').files[0];
     if(text.length < 10){ showToast('Describe what happened in at least 10 characters.', 'error'); return; }
     send.disabled = true;
+    const bad = await textProblem('report', text);
+    if(bad){ send.disabled = false; showToast(bad, 'error'); return; }
     let path = null;
     if(file){
       path = profile.supabaseUserId + '/' + crypto.randomUUID();
@@ -10184,6 +10170,58 @@ function leaveStudio(){
   document.addEventListener('click', e => { if(swiped){ e.stopPropagation(); e.preventDefault(); } }, true);
   stage.addEventListener('pointerdown', e => { if(e.pointerType === 'mouse' && !e.button){ e.preventDefault(); x = e.clientX; } });
   addEventListener('pointerup', e => { if(x !== null && Math.abs(e.clientX - x) > 40){ swiped = true; galleryStep(e.clientX < x ? 1 : -1); setTimeout(() => swiped = false, 50); } x = null; });
+})();
+</script>
+<style>
+#ai-fab{position:fixed;right:16px;bottom:calc(112px + env(safe-area-inset-bottom));z-index:160;min-height:48px;padding:0 16px;border-radius:14px;border:1px solid var(--amber);background:#1E1B16;color:var(--amber);font:inherit;font-size:14px;font-weight:700;cursor:pointer;box-shadow:0 8px 24px rgba(0,0,0,.45)}
+#ai-fab[hidden]{display:none}
+@media (min-width:900px){#ai-fab{right:24px;bottom:24px}}
+.ai-log{display:flex;flex-direction:column;gap:8px;max-height:40vh;overflow:auto}
+</style>
+<script>
+// Returns the reason the text is refused, or '' to carry on (the database checks again).
+async function textProblem(kind, text){
+  if(!BACKEND_ENABLED) return '';
+  const { data, error } = await sb.functions.invoke('moderate', { body:{ kind, text } });
+  return !error && data && data.ok === false ? data.message : '';
+}
+function openAssistant(){
+  if(document.querySelector('dialog .ai-log')) return;
+  const body = sheet('AI Help');
+  body.innerHTML = '<div class="ai-log" aria-live="polite"><div class="msg">Hi! Ask me about booking, cancelling or reviews.</div></div>'
+    + '<textarea class="auth-input" rows="3" maxlength="500" placeholder="Ask a question or describe a problem" aria-label="Your question"></textarea>'
+    + '<button class="apply-btn" style="width:100%">Ask</button><button class="reset-btn" style="width:100%">Send to the team</button>';
+  const log = body.querySelector('.ai-log'), box = body.querySelector('textarea'), [ask, team] = body.querySelectorAll('button');
+  let last = '';
+  const say = (text, me) => { const m = document.createElement('div'); m.className = me ? 'msg me' : 'msg'; m.textContent = text; log.append(m); log.scrollTop = log.scrollHeight; return m; };
+  ask.onclick = async () => {
+    const q = box.value.trim();
+    if(q.length < 5){ showToast('Tell us a little more.', 'error'); return; }
+    ask.disabled = true; last = q; box.value = ''; say(q, true);
+    const a = say('Thinking…');
+    const { data, error } = await sb.functions.invoke('help', { body:{ q } });
+    ask.disabled = false;
+    a.textContent = error ? 'The assistant is not available right now. Send your question to the team instead.' : data.answer;
+    log.scrollTop = log.scrollHeight;
+  };
+  team.onclick = async () => {
+    const message = box.value.trim() || last;
+    if(message.length < 5){ showToast('Write your message first.', 'error'); return; }
+    team.disabled = true;
+    const bad = await textProblem('help message', message);
+    const { error } = bad ? {} : await sb.from('feedback').insert({ message });
+    team.disabled = false;
+    if(bad || error){ showToast(bad || (error.code === 'P0001' ? error.message : 'Could not send it. Try again.'), 'error'); return; }
+    box.value = ''; last = ''; say('Sent to the team. Thank you.');
+  };
+}
+(() => {
+  const fab = document.createElement('button'); fab.id = 'ai-fab'; fab.type = 'button'; fab.hidden = true;
+  fab.textContent = '✦ AI Help'; fab.onclick = openAssistant; document.body.append(fab);
+  setInterval(() => {
+    const app = document.getElementById('app-root'), intro = document.getElementById('intro'), ban = document.getElementById('ban-screen');
+    fab.hidden = !(BACKEND_ENABLED && profile.supabaseUserId && app && !app.classList.contains('pre-auth') && (!intro || intro.hidden) && !(ban && ban.open));
+  }, 700);
 })();
 </script>
 </body>

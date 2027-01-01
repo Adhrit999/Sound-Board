@@ -434,3 +434,13 @@ Still untested from earlier: signed-in live use of the team roles, studio blocks
 - Typos are only mentioned in the checker's note on flagged items; users get no suggested fix.
 - OWNER MUST: add secret `GROQ_API_KEY` in Supabase (Edge Functions > Secrets), then upload index.html. Until the key is set, only the random-typing rule works and listing edits go live at once.
 - Tested: hold, queue, founder publish and junk-name refusal in a rolled-back transaction; build syntax check. NOT tested: real AI replies, help function call, any screen in a browser.
+
+## 1 January 2027: Phase 81, nonsense refused + AI Help button
+- APPLIED live, do not rerun: migrations `phase81_reject_nonsense` and `phase81_reject_nonsense_gate_fix` (both in `phase81_reject_nonsense.sql`). `moderate` v3 deployed (code only in Supabase). `phase81_help_assistant` is an older, separate migration.
+- Front end asks `moderate` before sending help messages, chat reports, ban appeals and reviews. Refused text is not saved. Database gate checks the same. Refused appeal is not used up.
+- Only studio listing edits are held for the founder. Old flagged items were marked dismissed. Booking notes: random-typing rule, AI result no longer sent to Support.
+- `ai_config.strict` turns on at the first check from the new front end. Until then, unchecked text is still accepted (then checked quietly). After it, old cached pages are told to refresh.
+- If the AI service is down, text is accepted (random-typing rule still applies). Limit: 60 checks per user per day.
+- Floating "AI Help" button on signed-in screens; Help page opens the same popup.
+- OWNER MUST: upload `index.html`.
+- Tested: rolled-back SQL (junk refused, rejected hash refused, unchecked refused when strict, passed text saved, appeal unused); build syntax check. NOT tested: real AI replies, the new `moderate` user check, the button in a browser.
