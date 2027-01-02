@@ -5034,7 +5034,7 @@ setTimeout(bootFinish, 6000);
     if(BACKEND_ENABLED && profile.supabaseUserId){
       try {
         await must(sb.from('bookings').update({ booking_date: dateVal, time_slot: newSlot, status: 'pending' })
-          .eq('id', bookingId).eq('user_id', profile.supabaseUserId));
+          .eq('id', bookingId).eq('user_id', profile.supabaseUserId).select('id').single());
       } catch(err){
         showToast(bookingErrorText(err), 'error');
         return;

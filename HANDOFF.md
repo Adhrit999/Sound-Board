@@ -455,3 +455,9 @@ Still untested from earlier: signed-in live use of the team roles, studio blocks
 - Follow-up: fixed AI button vanishing after Back (it checked #intro.hidden); button sits above overlays (not above open popups); Enter sends reports and replies on computers (Shift+Enter new line; appeals excluded). `moderate` v5 also refuses real words that are not a problem/question (4 live test strings judged correctly).
 - `moderate` v6: temperature 0, one retry, and if the AI still fails the text is NOT sent (user is asked to try again). This replaces 'AI down = accepted'. Insult-only reports refused (3 live strings judged correctly).
 - Repeated bottom messages now pop up again instead of only staying longer.
+
+## 2 January 2027: Phase 83, customer booking and reschedule test
+- Live signed-in browser test NOT done: the builder's session cannot connect to Supabase. Still needs a person (or a builder with network access).
+- Passed in the live database as a temporary customer, fully rolled back: available studios, 1-4 h prices (5 h refused), coupon and bad coupon, client price ignored, reschedule once, price edit and self-confirm refused, other user cannot see or cancel, overlap refused, loyalty 5% after 5 visits, weekly x2 with repeat discount (needs one attended session; one series at a time).
+- Passed on screen with a fake backend at 390 and 1280 px: search, 1-4 h, coupon line, add-ons, advance tick, confirm, weekly send, reschedule send.
+- One change: reschedule now shows an error if no booking was actually updated. No SQL.
