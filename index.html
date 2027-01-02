@@ -10773,19 +10773,17 @@ dialog.tour::backdrop{background:transparent}
   const root = () => document.getElementById('console-root');
   const key = () => 'sb-tour:' + [profile.supabaseUserId, ws.founder ? 'founder' : ws.staff ? 'staff' : 'owner', ws.staff ? ws.studio : profile.ownedStudioId, [...document.querySelectorAll('#ws-side button[data-s]')].map(b => b.dataset.s).join()].join('|');
   function steps(){
-    const tabs = [...document.querySelectorAll('#ws-side button[data-s]')].map(b => b.dataset.s);
-    const list = [{ s:'Today', t:'Welcome to your Workspace', p:'A quick walk through ' + (ws.staff ? 'what your staff role can do.' : 'everything you can do.') + ' Use Next, or Skip at any time.' }];
-    if(!ws.founder && !ws.staff) list.push(
-      { s:'Settings', find:'Edit listing', t:'List your studio', p:'Press Edit listing. Write a description of at least 30 characters, then add your address, phone, opening hours and time slots.' },
-      { s:'Settings', find:'Edit listing', t:'Add photos', p:'Photos are in the same Edit listing screen. Use bright, real pictures of the room and gear. At least one is needed.' },
-      { s:'Today', t:'Go live', p:'For a new studio, a checklist appears here. When every item is ticked, press Send for review. We verify it and list it.' });
-    tabs.forEach(n => list.push({ s:n, tab:n, t:n === 'Pricing' ? 'Pricing & Coupons' : n, p:(ws.founder && n === 'Commission' ? 'What each studio owes.|Press Mark received once paid.|You can also set a founding partner free period.' : ws.staff && n === 'Bookings' ? 'Every booking in one list.|Tap one to see details and chat.|What you can change depends on your staff role.' : ws.staff && n === 'Today' ? 'Today’s sessions and waiting requests.|What you can do here depends on your staff role.' : INFO[n]) || 'Open this tab to manage ' + n + '.' }));
-    list.push({ tour:1, t:'You’re ready', p:'Press Take the tour in the side menu to see this again.' });
+    const have = [...document.querySelectorAll('#ws-side button[data-s]')].map(b => b.dataset.s);
+    const pick = ws.founder ? ['Today','Studios','Applications','Support'] : ws.staff ? ['Today','Bookings','Block time'] : ['Today','Bookings','Pricing'];
+    const list = pick.filter(n => have.includes(n)).map(n => ({ s:n, inside:1, t:n === 'Pricing' ? 'Pricing & Coupons' : n, p:((ws.founder || ws.staff) && n === 'Bookings' ? INFO[n] : INFO[n] || '').split('|').slice(0, 2).join('|') }));
+    if(!ws.founder && !ws.staff) list.unshift({ s:'Settings', find:'Edit listing', t:'Your listing and photos', p:'Press Edit listing to add your description, hours, time slots and photos.|New studio? Finish the checklist on Today, then Send for review.' });
+    list.push({ tour:1, t:'That’s the basics', p:'For more on any tab, open it and press Explain this page in the menu.' });
     return list;
   }
-  async function start(){
+  async function start(page){
     if(open) return; open = true;
-    const list = steps(), k = key(), d = document.createElement('dialog'); d.className = 'tour';
+    const list = page === true ? parts().map((p, part) => ({ s:ws.section, part })) : steps(), k = key(), d = document.createElement('dialog'); d.className = 'tour';
+    if(!list.length){ open = false; showToast('Nothing to explain on this page yet.'); return; }
     d.innerHTML = '<div class="tour-ring"></div><div class="tour-card" aria-live="polite"><div class="tour-body"></div><div class="tour-bar"><i></i></div><div class="tour-acts"><button class="reset-btn" data-a="back">Back</button><button class="reset-btn" data-a="skip">Skip</button><button class="apply-btn" data-a="next">Next</button></div></div>';
     document.body.append(d); d.showModal(); root().classList.add('touring');
     const ring = d.querySelector('.tour-ring'), card = d.querySelector('.tour-card'), q = a => d.querySelector('[data-a="' + a + '"]');
@@ -10823,17 +10821,17 @@ dialog.tour::backdrop{background:transparent}
       if(step.part != null){ const p = found[step.part]; title = p ? p.title : step.s; text = p ? explain(p) : 'Nothing to show here yet.'; els = p ? p.els : []; }
       else els = [step.tab ? document.querySelector('#ws-side button[data-s="' + step.tab + '"]') : step.tour ? document.querySelector('#ws-side [data-tour]')
         : step.find ? [...main.querySelectorAll('button')].find(b => b.textContent.trim() === step.find) : main.querySelector('h2')];
-      if(step.tab && !step.opened){ step.opened = true; list.splice(i + 1, 0, ...found.map((p, part) => ({ s:step.s, part, n:step.n }))); }
+      if(step.inside && found.length) els = found.slice(0, 2).flatMap(p => p.els);
       const first = els[0];
       first?.scrollIntoView({ block:step.part != null && els.reduce((h, e) => h + e.offsetHeight, 0) > innerHeight * .6 ? 'start' : 'center', inline:'nearest', behavior:'instant' });
       await wait(30); if(dead()) return;
       d.querySelector('.tour-body').innerHTML = '<small>' + (step.part != null ? 'Inside ' + esc(step.s === 'Pricing' ? 'Pricing & Coupons' : step.s) : 'Step ' + step.n + ' of ' + majors) + '</small><h3>' + esc(title) + '</h3><ul>' + text.split('|').map(x => '<li>' + esc(x) + '</li>').join('') + '</ul>';
       d.querySelector('.tour-bar i').style.width = step.n / majors * 100 + '%';
       q('next').textContent = i === list.length - 1 ? 'Finish' : 'Next';
-      place(); await wait(380); if(dead()) return;
+      place(); await wait(250); if(dead()) return;
       place(); d.classList.remove('moving'); q('next').disabled = false; q('back').disabled = !i; q('next').focus();
     };
-    const end = () => { run++; try{ localStorage.setItem(k, '1'); }catch(e){} removeEventListener('resize', place); root().classList.remove('menu', 'touring'); d.remove(); open = false; consoleShow('Today'); };
+    const end = () => { run++; try{ if(page !== true) localStorage.setItem(k, '1'); }catch(e){} removeEventListener('resize', place); root().classList.remove('menu', 'touring'); d.remove(); open = false; if(page !== true) consoleShow('Today'); };
     q('next').onclick = () => { if(i === list.length - 1) return end(); i++; show(); };
     q('back').onclick = () => { if(i){ i--; show(); } };
     q('skip').onclick = end;
@@ -10847,7 +10845,7 @@ dialog.tour::backdrop{background:transparent}
     if(open && quiet && !driving) return; // a background refresh would pull the page from under the ring
     await base.apply(this, arguments);
     const side = document.getElementById('ws-side');
-    if(!side.querySelector('[data-tour]')){ const b = document.createElement('button'); b.type = 'button'; b.dataset.tour = 1; b.textContent = '✨ Take the tour'; b.onclick = start; side.append(b); asked = false; }
+    if(!side.querySelector('[data-tour]')){ const b = document.createElement('button'); b.type = 'button'; b.dataset.tour = 1; b.textContent = '✨ Take the tour'; b.onclick = () => start(); const m = b.cloneNode(); m.removeAttribute('data-tour'); m.textContent = 'Explain this page'; m.onclick = () => { root().classList.remove('menu'); start(true); }; side.append(b, m); asked = false; }
     if(asked || open || !root().classList.contains('open')) return;
     asked = true;
     let seen = false; try{ seen = localStorage.getItem(key()); }catch(e){}
