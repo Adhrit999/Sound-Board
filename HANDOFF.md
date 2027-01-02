@@ -468,3 +468,11 @@ Still untested from earlier: signed-in live use of the team roles, studio blocks
 - Live database, temporary users, rolled back: owner accepts, only customer reads PIN, wrong/right/repeat PIN, self check-in refused, chat phone/link/split-number blocked, chat report filed, review with phone refused, one review per booking, badges awarded.
 - Fake backend at 390 and 1280 px: PIN card and strip, owner PIN entry, review post, chat warning.
 - NOT tested: live signed-in browser (no network access), real push, founder answering a chat report.
+
+## 2 January 2027: Phase 85, studio workspace and staff roles
+- APPLIED live, do not rerun: `phase85_staff_workspace`. Suspended staff lose all staff access; only the founder changes `paused`; audio links must be the studio's own uploads; storage read rule added so removing a sample can delete the file.
+- Front end: View only staff no longer see the Block time tab.
+- Live database, temporary users, rolled back: owner slot price, closed day, block, uploads rows, unapproved photo hidden; viewer/editor/manager cannot edit price, text or customer bookings; editor/manager accept and block; only manager sends codes; removed staff lose access. "meow meow meow" title is held and old text stays live; as a description it is refused (30 character rule).
+- Fake backend at 390 and 1280 px: staff tabs and booking buttons per role, pricing buttons.
+- NOT tested: signed in live, real file upload/removal through Storage, founder approving the held edit.
+- Owner decided: new staff start as View only (`phase85_staff_default_viewer`, applied live; included in the phase85 SQL file). No staff rows existed at the time.

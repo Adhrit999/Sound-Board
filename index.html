@@ -8531,7 +8531,8 @@ function blockTime(){
 function unblockTime(id){ wsRun(sb.from('studio_blocked_slots').delete().eq('id', id).select('id').single(), 'Unblocked.'); }
 async function openStaffWorkspace(studioId){
   ws.founder = false; ws.staff = true; ws.studio = studioId; ws.week = 0;
-  wsEl('ws-side').innerHTML = ['Today','Bookings','Calendar','Block time'].map(n => '<button data-s="' + n + '" onclick="consoleShow(\'' + n + '\')">' + n + '</button>').join('') + '<button onclick="exitWorkspace()">← Exit</button>';
+  const { data:role } = await sb.rpc('my_staff_role', { p_studio: studioId });
+  wsEl('ws-side').innerHTML = ['Today','Bookings','Calendar','Block time'].filter(n => n !== 'Block time' || role === 'editor' || role === 'manager').map(n => '<button data-s="' + n + '" onclick="consoleShow(\'' + n + '\')">' + n + '</button>').join('') + '<button onclick="exitWorkspace()">← Exit</button>';
   wsEl('console-root').classList.add('open');
   await consoleShow('Today');
 }
