@@ -522,3 +522,11 @@ Still untested from earlier: signed-in live use of the team roles, studio blocks
 - [ ] 2-step verification on Supabase, GitHub, Vercel and the founder Google account.
 - [ ] Finish the phase 87 sweep (820 px, popups, Back button) and test push on a real phone.
 - [ ] Save the missing migration SQL into the repo.
+
+## 2 January 2027: Phase 91, owner's screenshot fixes and role-aware AI Help
+- APPLIED live, do not rerun: `phase91_reschedule_notice_help_limit`. `help` v5 deployed (code only in Supabase).
+- AI Help knows the customer features; owners, managers, editors and View only staff get their own guidance (role read from the database). Daily limit 25 customers, 50 studio users, 600 total. No founder or revenue data.
+- Reschedule now notifies the owner, or the founder for a studio with no owner (before: editor/manager staff only).
+- Front end: paired buttons equal size; upcoming PIN card on Home; studios see when PIN entry opens; professional empty-chat text; one-time review popup after a completed session.
+- NOT tested: anything in a browser or signed in, real AI answers, the new reschedule notice.
+- OWNER MUST: upload `index.html`.

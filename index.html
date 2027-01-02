@@ -7456,7 +7456,7 @@ setTimeout(bootFinish, 6000);
   }
   function reviewForm(b){
     if(!BACKEND_ENABLED || b.status !== 'completed' || b.reviewed) return '';
-    return '<div style="display:flex; gap:8px; flex-wrap:wrap;">'
+    return '<div class="btn-row rv">'
       + '<select class="auth-input" id="rv-rating-' + esc(b.id) + '" aria-label="Rating" style="width:auto;"><option value="5">5 ★</option><option value="4">4 ★</option><option value="3">3 ★</option><option value="2">2 ★</option><option value="1">1 ★</option></select>'
       + '<input class="auth-input" id="rv-text-' + esc(b.id) + '" maxlength="500" placeholder="How was the session?" aria-label="Review" style="flex:1; min-width:140px;">'
       + '<button class="reset-btn" onclick="submitReview(\'' + escJs(b.id) + '\')">Post review</button></div>';
@@ -7593,7 +7593,7 @@ setTimeout(bootFinish, 6000);
     }).join('');
 
     const actionsHtml = isLive
-      ? '<div style="display:flex; gap:10px; margin-top:8px;">'
+      ? '<div class="btn-row" style="margin-top:8px;">'
         + '<button class="reset-btn" style="flex:1;" onclick="openRescheduleModal(\'' + b.id + '\')">Reschedule</button>'
         + '<button class="reset-btn" style="flex:1;" onclick="addBookingToGoogleCalendar(\'' + b.id + '\')">📅 Calendar</button>'
         + '</div>'
@@ -8603,7 +8603,8 @@ function openBooking(id){
     wsEl('ws-main').insertAdjacentHTML('beforeend', '<div class="ws-card">' + trustText(h) + '</div>');
     if(h.my_role === 'viewer') wsEl('ws-main').querySelectorAll('button, #ws-pin, label[for="ws-pin"]').forEach(el => { if(el.textContent !== 'Back' && el.textContent !== 'Message customer') el.remove(); });
   });
-  if(r.status === 'confirmed' && r.booking_date === localDate(new Date())) wsEl('ws-main').insertAdjacentHTML('beforeend', '<div class="ws-card"><label for="ws-pin">Customer\u2019s 4-digit PIN</label><input class="auth-input" id="ws-pin" inputmode="numeric" maxlength="4" autocomplete="off" onkeydown="if(event.key===\'Enter\') checkIn(\'' + escJs(id) + '\')">' + wsBtn('Check in', "checkIn('" + escJs(id) + "')") + (ws.founder ? '<span id="ws-unlock" hidden>' + wsBtn('Reset wrong-PIN lock', "wsRun(sb.rpc('reset_checkin', { p_booking:'" + escJs(id) + "' }), 'Lock reset. The customer still has to give their PIN.')") + '</span>' : '') + '</div>');
+  if(r.status === 'confirmed' && r.booking_date > localDate(new Date())) wsEl('ws-main').insertAdjacentHTML('beforeend', '<div class="ws-card">Check-in PIN entry opens here on the session day, ' + esc(r.booking_date) + '.</div>');
+    if(r.status === 'confirmed' && r.booking_date === localDate(new Date())) wsEl('ws-main').insertAdjacentHTML('beforeend', '<div class="ws-card"><label for="ws-pin">Customer\u2019s 4-digit PIN</label><input class="auth-input" id="ws-pin" inputmode="numeric" maxlength="4" autocomplete="off" onkeydown="if(event.key===\'Enter\') checkIn(\'' + escJs(id) + '\')">' + wsBtn('Check in', "checkIn('" + escJs(id) + "')") + (ws.founder ? '<span id="ws-unlock" hidden>' + wsBtn('Reset wrong-PIN lock', "wsRun(sb.rpc('reset_checkin', { p_booking:'" + escJs(id) + "' }), 'Lock reset. The customer still has to give their PIN.')") + '</span>' : '') + '</div>');
   sb.from('bookings').select('user_id, studio_id, addons, booking_date, time_slot, hours, price, status, studios(title)').eq('id', id).single().then(({ data }) => {
     if(data && !ws.staff && data.user_id !== profile.supabaseUserId) sb.rpc('studio_block_list', { p_studio:data.studio_id }).then(({ data:list, error }) => {
       if(error || ws.detail !== id) return;
@@ -8835,6 +8836,40 @@ function slotBox(id, screenId){
   return box;
 }
 let myFeatured = [];
+// Ask once for a review of the latest finished session.
+async function askForReview(tries){
+  if(!BACKEND_ENABLED) return;
+  const uid = profile.supabaseUserId;
+  if(!uid){ if(tries < 15) setTimeout(() => askForReview(tries + 1), 3000); return; }
+  const [done, mine] = await Promise.all([
+    sb.from('bookings').select('id,studio_id,booking_date,studios(title)').eq('user_id', uid).eq('status', 'completed').order('booking_date', { ascending:false }).limit(5),
+    sb.from('reviews').select('booking_id').eq('user_id', uid)]);
+  if(done.error || mine.error) return;
+  let asked = []; try { asked = JSON.parse(localStorage.getItem('sb-review-asked') || '[]'); } catch(e){}
+  const b = done.data.find(x => !asked.includes(x.id) && !mine.data.some(v => v.booking_id === x.id));
+  if(!b || document.querySelector('dialog[open]')) return;
+  try { localStorage.setItem('sb-review-asked', JSON.stringify([...asked, b.id].slice(-50))); } catch(e){}
+  const d = document.createElement('dialog');
+  d.style.cssText = 'width:min(420px,calc(100% - 32px));padding:20px;border-radius:16px;border:1px solid var(--border);background:var(--surface);color:var(--text)';
+  d.innerHTML = '<h3 style="margin:0 0 6px">How was your session?</h3><p class="empty-note">' + esc(b.studios ? b.studios.title : 'Studio') + ' · ' + esc(b.booking_date) + '</p>'
+    + '<select class="auth-input" aria-label="Rating">' + [5,4,3,2,1].map(n => '<option value="' + n + '">' + n + ' ★</option>').join('') + '</select>'
+    + '<textarea class="auth-input" maxlength="500" rows="3" aria-label="Review" placeholder="Share a few words about your session"></textarea>'
+    + '<div class="btn-row"><button class="reset-btn">Not now</button><button class="reset-btn">Post review</button></div>';
+  const [later, post] = d.querySelectorAll('button');
+  d.onclose = () => d.remove();
+  later.onclick = () => d.close();
+  post.onclick = async () => {
+    const text = d.querySelector('textarea').value.trim();
+    if(!text){ showToast('Write a few words about the session first.', 'error'); return; }
+    post.disabled = true;
+    const bad = await textProblem('studio review', text);
+    const res = bad ? null : await sb.from('reviews').insert({ booking_id: b.id, studio_id: b.studio_id, user_id: uid, rating: Number(d.querySelector('select').value), comment: text });
+    if(bad || res.error){ post.disabled = false; showToast(bad || 'Could not post the review. Please try again.', 'error'); return; }
+    d.close(); showToast('Thanks for the review.');
+  };
+  document.body.append(d); d.showModal();
+}
+setTimeout(() => askForReview(0), 4000);
 // Help desk: sessions with no check-in, plus app bugs.
 async function openHelpDesk(){
   const body = sheet('Report a problem');
@@ -8863,7 +8898,7 @@ async function showProfileExtras(){
   mine.data.forEach(b => b.checkin_pin = b.booking_pins ? b.booking_pins.pin : '');
   const now = localDate(new Date());
   const next = mine.data.filter(b => b.status === 'confirmed' && sessionEnd(b) > Date.now()).sort((a, b) => (a.booking_date + a.time_slot).localeCompare(b.booking_date + b.time_slot))[0];
-  slotBox('home-pass', 'screen-home').innerHTML = next && next.booking_date === now ? passCard(next) : '';
+  slotBox('home-pass', 'screen-home').innerHTML = next ? passCard(next) : '';
   (function(e){ if(e) e.remove(); })(document.getElementById('pin-strip'));
   const today = mine.data.filter(b => b.status === 'confirmed' && b.booking_date === now && !b.checked_in_at && sessionEnd(b) > Date.now()).sort((a, b) => a.time_slot.localeCompare(b.time_slot));
   if(today.length){
@@ -9154,7 +9189,7 @@ async function joinWaitlist(){
 const LIVE_ID = /^[0-9a-f-]{36}$/i;
 function bookingExtras(b){
   if(!BACKEND_ENABLED || !LIVE_ID.test(b.id)) return '';
-  return '<div style="display:flex; gap:8px; flex-wrap:wrap;"><button class="reset-btn" onclick="openChat(\'' + escJs(b.id) + '\')">Message studio</button>'
+  return '<div class="btn-row"><button class="reset-btn" onclick="openChat(\'' + escJs(b.id) + '\')">Message studio</button>'
     + (['pending','confirmed'].includes(b.status) ? '<button class="reset-btn" onclick="showStudioPhone(\'' + escJs(b.id) + '\')">Contact &amp; payment</button>' : '') + '</div>';
 }
 // A popup that the Back button closes without leaving the screen underneath.
@@ -9203,7 +9238,7 @@ async function openChat(first){
       const t = new Date(m.created_at), d = t.toLocaleDateString('en-IN', { weekday:'short', day:'numeric', month:'short' }), sep = d === day ? '' : '<div class="cx-day">' + esc(d) + '</div>';
       day = d;
       return sep + '<div class="msg' + (m.sender_id === mine ? ' me' : '') + '">' + esc(m.body) + '<small>' + esc(t.toLocaleTimeString('en-IN', { hour:'numeric', minute:'2-digit' })) + (m.sender_id === mine ? (m.id <= readUpTo ? ' · Read' : ' · Sent') : '') + '</small></div>';
-    }).join('') || '<p class="empty-note">Say hello. Phone numbers, links and abuse are blocked.</p>') + (open.data ? '' : '<p class="empty-note">This chat is closed.</p>');
+    }).join('') || '<p class="empty-note">No messages yet. Send a message about this booking. Phone numbers, links and abusive language are blocked.</p>') + (open.data ? '' : '<p class="empty-note">This chat is closed.</p>');
     log.scrollTop = log.scrollHeight;
   }
   async function pick(next){
@@ -10181,6 +10216,7 @@ function leaveStudio(){
 @media (max-width:899px){body:has(#pin-strip):not(.on-home) #ai-fab{bottom:calc(146px + env(safe-area-inset-bottom))}}
 #ai-chat{position:fixed;right:12px;bottom:calc(12px + env(safe-area-inset-bottom));z-index:9001;width:min(380px,calc(100vw - 24px));height:min(580px,calc(100vh - 24px));height:min(580px,calc(100dvh - 24px));display:flex;flex-direction:column;background:var(--surface,#1e1b16);color:var(--text,#f4efe6);border:1px solid var(--border,#37312a);border-radius:18px;overflow:hidden;box-shadow:0 24px 60px rgba(0,0,0,.55)}
 @media (min-width:900px){#ai-fab{right:24px;bottom:24px}#ai-chat{right:24px;bottom:24px}}
+.btn-row{display:flex;gap:8px;flex-wrap:wrap;align-items:stretch}.btn-row>.reset-btn{flex:1;margin:0!important}.btn-row.rv>.reset-btn{flex:0 0 auto}
 /* Phase 87: let the last controls scroll clear of the AI button; wrap long emails */
 @media(max-width:899px){body:has(#ai-fab:not([hidden])) .screen:not(#screen-chat){padding-bottom:184px}body:has(#ai-fab:not([hidden])) .ws-main{padding-bottom:184px}
 body:has(#ai-fab:not([hidden])):has(#pin-strip):not(.on-home) .screen:not(#screen-chat){padding-bottom:218px}}
