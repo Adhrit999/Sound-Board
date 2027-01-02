@@ -641,3 +641,4 @@ Still untested from earlier: signed-in live use of the team roles, studio blocks
 
 - Phase 102 fix: the pinned Exit button covered bottom tabs during the tour. Unpinned while touring; each tab is scrolled to the middle. Not tested on screen. OWNER MUST: upload `index.html`.
 - Tour text rewritten with how-to points per tab. Wording is from headings and buttons in the code, not checked on screen. OWNER MUST: upload `index.html`.
+- Tour rebuilt: after each tab it spotlights the sections inside (read from the live page, text in HELP). Calmer motion; background refresh paused during tour. Not tested on screen. OWNER MUST: upload `index.html`.

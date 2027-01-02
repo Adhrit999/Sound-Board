@@ -10709,10 +10709,10 @@ addEventListener('keydown', e => {
 dialog.tour{position:fixed;inset:0;width:100vw;height:100dvh;max-width:none;max-height:none;margin:0;padding:0;border:0;background:transparent;overflow:hidden;color:var(--text)}
 dialog.tour::backdrop{background:transparent}
 #console-root.touring .ws-side .ws-exit{position:static}
-.tour-ring{position:fixed;border-radius:14px;border:2px solid #f0a63c;pointer-events:none;box-shadow:0 0 0 200vmax rgba(8,6,4,.76);transition:all .55s cubic-bezier(.22,1,.36,1)}
+.tour-ring{position:fixed;border-radius:14px;border:2px solid #f0a63c;pointer-events:none;box-shadow:0 0 0 200vmax rgba(8,6,4,.76);transition:top .4s ease,left .4s ease,width .4s ease,height .4s ease}
+.tour-ring::after{transition:opacity .2s}.tour.moving .tour-ring::after{opacity:0;animation:none}.tour.moving .tour-card{opacity:0}
 .tour-ring::after{content:"";position:absolute;inset:-7px;border-radius:19px;border:2px solid #f0a63c;box-shadow:0 0 24px 4px rgba(240,166,60,.55),inset 0 0 14px rgba(240,166,60,.35);animation:tour-pulse 1.8s ease-in-out infinite}
-.tour-card{position:fixed;box-sizing:border-box;width:min(360px,calc(100vw - 24px));padding:20px;border-radius:20px;background:linear-gradient(160deg,#2a2219,#1a1612);border:1px solid rgba(240,166,60,.35);box-shadow:0 24px 70px rgba(0,0,0,.6);transition:top .55s cubic-bezier(.22,1,.36,1),left .55s cubic-bezier(.22,1,.36,1)}
-.tour-body{animation:tour-in .45s cubic-bezier(.22,1,.36,1) both}
+.tour-card{position:fixed;box-sizing:border-box;width:min(360px,calc(100vw - 24px));padding:20px;border-radius:20px;background:linear-gradient(160deg,#2a2219,#1a1612);border:1px solid rgba(240,166,60,.35);box-shadow:0 24px 70px rgba(0,0,0,.6);transition:opacity .2s}
 .tour-card small{color:#f0a63c;font-weight:700;letter-spacing:.08em;text-transform:uppercase}
 .tour-card h3{margin:8px 0;font:700 19px 'Space Grotesk',sans-serif}
 .tour-card ul{margin:0;padding-left:18px;font-size:13.5px;line-height:1.55;color:var(--text-dim);max-height:38dvh;overflow:auto}.tour-card li{margin-bottom:6px}
@@ -10721,7 +10721,7 @@ dialog.tour::backdrop{background:transparent}
 .tour-acts{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px}
 .tour-acts button{height:44px;margin:0!important;padding:0;width:100%}
 .tour-acts button:disabled{opacity:.35}
-@keyframes tour-pulse{50%{opacity:.35;transform:scale(1.025)}}
+@keyframes tour-pulse{50%{opacity:.4}}
 @keyframes tour-in{from{opacity:0;transform:translateY(12px)}}
 @media(prefers-reduced-motion:reduce){.tour-ring,.tour-ring::after,.tour-card,.tour-body,.tour-bar i{animation:none;transition:none}}
 </style>
@@ -10748,7 +10748,28 @@ dialog.tour::backdrop{background:transparent}
     'Activity':'A record of important actions: who did what, and when.',
     'Platform team':'Give helpers limited platform access.|Remove it at any time.|Team history cannot be edited.',
   };
-  let open = false, asked = false;
+  let open = false, asked = false, driving = false;
+  const HELP = [[/needs a reply/i,'New requests land here. Accept to confirm the slot, or decline to free it.'],[/today.s sessions/i,'Who is coming today. Ask for the PIN at the door to check them in.'],[/last 30 days/i,'Your last month at a glance: booked hours, repeat musicians, peak slot and cancellations.'],[/monthly report/i,'Pick a month to see its totals, then download them as a CSV.'],[/price by time/i,'Give busy hours a higher price. Leave a box empty to use your normal rate, then Save prices.'],[/weekly repeat/i,'Reward musicians who book the same slot every week.'],[/add-ons/i,'Extras people can add to a booking, and the loyalty discount switch.'],[/gear/i,'List what is in the room so musicians know what to bring.'],[/room samples/i,'Upload short clips so people can hear the room.'],[/closed every week/i,'Tick the days you never open. They cannot be booked.'],[/coupon/i,'Create discount codes and switch them on or off.'],[/^rooms$/i,'More than one room? Add each with its own price. Musicians choose on your studio page.'],[/delete studio/i,'Removes a test or junk studio for good. Studios with confirmed bookings are refused.'],[/finish setting up/i,'Your checklist to go live. Tick every item, then Send for review.'],[/founding partner/i,'Choose a studio and set how long it pays no commission.'],[/listing details/i,'Press Edit listing to change your description, address, phone, time slots and photos.'],[/cancellation/i,'The rule musicians see before they book.'],[/photos waiting/i,'New photos stay hidden until approved here.'],[/team history/i,'A permanent record of team changes.'],[/messages/i,'What users have written in. Replying is up to you.']];
+  function parts(){
+    const out = []; let cur = null;
+    [...document.getElementById('ws-main').children].filter(e => e.tagName !== 'H2' && e.offsetHeight > 4).forEach(e => {
+      const own = e.matches('h3,h4'), h = own ? e : e.querySelector('h3,h4');
+      if(h){ const p = { title:h.textContent.trim(), els:[e] }; out.push(p); cur = own ? p : null; }
+      else if(cur) cur.els.push(e);
+      else {
+        const title = e.matches('.ws-kpis') ? 'Key numbers' : e.querySelector('table') || e.matches('table') ? 'Your list' : e.matches('select,input') || e.querySelector('select,input') ? 'Choose what to show' : e.matches('button') || e.querySelector('button') ? 'Actions' : 'What you see here';
+        const last = out[out.length - 1];
+        if(last && last.title === title) last.els.push(e); else out.push({ title, els:[e] });
+      }
+    });
+    return out.slice(0, 10);
+  }
+  function explain(p){
+    const known = HELP.find(x => x[0].test(p.title)); if(known) return known[1];
+    const find = q => p.els.flatMap(e => [...(e.matches(q) ? [e] : []), ...e.querySelectorAll(q)]);
+    const note = find('.empty-note')[0]?.textContent.trim(), acts = [...new Set(find('button').map(b => b.textContent.trim()).filter(t => t.length > 1 && t.length < 30))].slice(0, 4);
+    return [note, acts.length ? 'Buttons here: ' + acts.join(', ') + '.' : '', !note && !acts.length ? 'This part of the tab updates as your studio gets bookings.' : ''].filter(Boolean).join('|');
+  }
   const root = () => document.getElementById('console-root');
   const key = () => 'sb-tour:' + [profile.supabaseUserId, ws.founder ? 'founder' : ws.staff ? 'staff' : 'owner', ws.staff ? ws.studio : profile.ownedStudioId, [...document.querySelectorAll('#ws-side button[data-s]')].map(b => b.dataset.s).join()].join('|');
   function steps(){
@@ -10768,38 +10789,49 @@ dialog.tour::backdrop{background:transparent}
     d.innerHTML = '<div class="tour-ring"></div><div class="tour-card" aria-live="polite"><div class="tour-body"></div><div class="tour-bar"><i></i></div><div class="tour-acts"><button class="reset-btn" data-a="back">Back</button><button class="reset-btn" data-a="skip">Skip</button><button class="apply-btn" data-a="next">Next</button></div></div>';
     document.body.append(d); d.showModal(); root().classList.add('touring');
     const ring = d.querySelector('.tour-ring'), card = d.querySelector('.tour-card'), q = a => d.querySelector('[data-a="' + a + '"]');
-    let i = 0, run = 0, target = null;
+    const majors = list.length, wait = ms => new Promise(r => setTimeout(r, ms));
+    list.forEach((x, n) => x.n = n + 1);
+    let i = 0, run = 0, els = [];
+    const box = () => {
+      const rs = els.filter(e => e && e.isConnected).map(e => e.getBoundingClientRect()).filter(r => r.width && r.right > 0 && r.left < innerWidth);
+      if(!rs.length) return null;
+      const l = Math.max(6, Math.min(...rs.map(r => r.left)) - 6), t = Math.max(6, Math.min(...rs.map(r => r.top)) - 6);
+      return { l, t, r:Math.min(innerWidth - 6, Math.max(...rs.map(r => r.right)) + 6), b:Math.min(innerHeight - 6, Math.max(...rs.map(r => r.bottom)) + 6) };
+    };
     const place = () => {
-      let r = target && target.getBoundingClientRect();
-      if(!r || !r.width || r.right <= 0 || r.left >= innerWidth) r = { left:innerWidth / 2, top:innerHeight / 2, width:0, height:0, right:innerWidth / 2, bottom:innerHeight / 2 };
-      const g = r.width ? 6 : 0;
-      Object.assign(ring.style, { left:r.left - g + 'px', top:r.top - g + 'px', width:r.width + 2 * g + 'px', height:r.height + 2 * g + 'px', opacity:1, borderColor:r.width ? '#f0a63c' : 'transparent' });
-      const w = card.offsetWidth, h = card.offsetHeight, clamp = (v, max) => Math.max(12, Math.min(v, max - 12));
-      let x = (innerWidth - w) / 2, y = (innerHeight - h) / 2;
-      if(r.width){
-        if(r.right + w + 30 < innerWidth){ x = r.right + 22; y = r.top - 20; }
-        else { x = r.left; y = r.bottom + h + 30 < innerHeight ? r.bottom + 18 : r.top - h - 18 > 0 ? r.top - h - 18 : r.top > innerHeight / 2 ? 12 : innerHeight - h - 12; }
+      const r = box(), w = card.offsetWidth, h = card.offsetHeight, W = innerWidth, H = innerHeight;
+      Object.assign(ring.style, r ? { left:r.l + 'px', top:r.t + 'px', width:r.r - r.l + 'px', height:r.b - r.t + 'px', borderColor:'#f0a63c' } : { left:W / 2 + 'px', top:H / 2 + 'px', width:'0px', height:'0px', borderColor:'transparent' });
+      let x = (W - w) / 2, y = (H - h) / 2;
+      if(r){
+        if(r.r + w + 28 < W){ x = r.r + 16; y = r.t; }
+        else if(r.b + h + 24 < H){ x = r.l; y = r.b + 16; }
+        else if(r.t - h - 24 > 0){ x = r.l; y = r.t - h - 16; }
+        else if(r.l - w - 28 > 0){ x = r.l - w - 16; y = r.t; }
+        else { x = W - w - 12; y = H - h - 12; }
       }
-      card.style.left = clamp(x, innerWidth - w) + 'px'; card.style.top = clamp(y, innerHeight - h) + 'px';
+      card.style.left = Math.max(12, Math.min(x, W - w - 12)) + 'px'; card.style.top = Math.max(12, Math.min(y, H - h - 12)) + 'px';
     };
     const show = async () => {
-      const step = list[i], mine = ++run;
-      q('next').disabled = true;
-      if(step.s && ws.section !== step.s) await consoleShow(step.s);
-      if(mine !== run || !d.isConnected) return;
-      const narrow = matchMedia('(max-width:1100px)').matches;
-      root().classList.toggle('menu', narrow && !!(step.tab || step.tour));
-      target = step.tab ? document.querySelector('#ws-side button[data-s="' + step.tab + '"]') : step.tour ? document.querySelector('#ws-side [data-tour]')
-        : step.find ? [...document.querySelectorAll('#ws-main button')].find(b => b.textContent.trim() === step.find) : document.querySelector('#ws-main h2');
-      target?.scrollIntoView({ block:'center', inline:'nearest', behavior:'instant' });
-      await new Promise(r => setTimeout(r, narrow ? 330 : 30));
-      if(mine !== run) return;
-      const body = d.querySelector('.tour-body');
-      body.innerHTML = '<small>Step ' + (i + 1) + ' of ' + list.length + '</small><h3>' + esc(step.t) + '</h3><ul>' + step.p.split('|').map(x => '<li>' + esc(x) + '</li>').join('') + '</ul>';
-      body.style.animation = 'none'; void body.offsetWidth; body.style.animation = '';
-      d.querySelector('.tour-bar i').style.width = (i + 1) / list.length * 100 + '%';
-      q('back').disabled = !i; q('next').disabled = false; q('next').textContent = i === list.length - 1 ? 'Finish' : 'Next'; q('next').focus();
-      place();
+      const step = list[i], mine = ++run, dead = () => mine !== run || !d.isConnected;
+      q('next').disabled = q('back').disabled = true;
+      d.classList.add('moving'); await wait(200); if(dead()) return;
+      const main = document.getElementById('ws-main');
+      if(step.s && ws.section !== step.s){ driving = true; ws.dirty = false; try{ await consoleShow(step.s, true); }finally{ driving = false; } if(dead()) return; main.scrollTop = 0; }
+      const narrow = matchMedia('(max-width:1100px)').matches, menu = narrow && !!(step.tab || step.tour), moved = root().classList.contains('menu') !== menu;
+      root().classList.toggle('menu', menu); if(moved) await wait(260);
+      let title = step.t, text = step.p, found = parts();
+      if(step.part != null){ const p = found[step.part]; title = p ? p.title : step.s; text = p ? explain(p) : 'Nothing to show here yet.'; els = p ? p.els : []; }
+      else els = [step.tab ? document.querySelector('#ws-side button[data-s="' + step.tab + '"]') : step.tour ? document.querySelector('#ws-side [data-tour]')
+        : step.find ? [...main.querySelectorAll('button')].find(b => b.textContent.trim() === step.find) : main.querySelector('h2')];
+      if(step.tab && !step.opened){ step.opened = true; list.splice(i + 1, 0, ...found.map((p, part) => ({ s:step.s, part, n:step.n }))); }
+      const first = els[0];
+      first?.scrollIntoView({ block:step.part != null && els.reduce((h, e) => h + e.offsetHeight, 0) > innerHeight * .6 ? 'start' : 'center', inline:'nearest', behavior:'instant' });
+      await wait(30); if(dead()) return;
+      d.querySelector('.tour-body').innerHTML = '<small>' + (step.part != null ? 'Inside ' + esc(step.s === 'Pricing' ? 'Pricing & Coupons' : step.s) : 'Step ' + step.n + ' of ' + majors) + '</small><h3>' + esc(title) + '</h3><ul>' + text.split('|').map(x => '<li>' + esc(x) + '</li>').join('') + '</ul>';
+      d.querySelector('.tour-bar i').style.width = step.n / majors * 100 + '%';
+      q('next').textContent = i === list.length - 1 ? 'Finish' : 'Next';
+      place(); await wait(380); if(dead()) return;
+      place(); d.classList.remove('moving'); q('next').disabled = false; q('back').disabled = !i; q('next').focus();
     };
     const end = () => { run++; try{ localStorage.setItem(k, '1'); }catch(e){} removeEventListener('resize', place); root().classList.remove('menu', 'touring'); d.remove(); open = false; consoleShow('Today'); };
     q('next').onclick = () => { if(i === list.length - 1) return end(); i++; show(); };
@@ -10811,7 +10843,8 @@ dialog.tour::backdrop{background:transparent}
     show();
   }
   const base = consoleShow;
-  consoleShow = async function(){
+  consoleShow = async function(section, quiet){
+    if(open && quiet && !driving) return; // a background refresh would pull the page from under the ring
     await base.apply(this, arguments);
     const side = document.getElementById('ws-side');
     if(!side.querySelector('[data-tour]')){ const b = document.createElement('button'); b.type = 'button'; b.dataset.tour = 1; b.textContent = '✨ Take the tour'; b.onclick = start; side.append(b); asked = false; }
