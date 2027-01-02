@@ -497,3 +497,10 @@ Still untested from earlier: signed-in live use of the team roles, studio blocks
 - Only loose spot: own `featured_badges`/`seen_badges` accepted any text (unearned badges were never shown).
 - Anon can still run public listing functions and the helpers that access rules need. That is intended.
 - NOT tested: real Storage API delete/upload, Edge Functions, `api/`, co-founder/moderator/support attacks, signed-in live use. Supabase "leaked password protection" is off (dashboard setting).
+
+## 2 January 2027: Phase 89, sessions, storage, rate limits, Edge Functions
+- APPLIED live, do not rerun: `phase89_session_storage_limits`. Deployed: `moderate` v7, `help` v4 (code only in Supabase).
+- Closed: a signed-out (revoked) login passed `session_ok()` until its token expired; an older login could read report proofs; `help` and `moderate` accepted older logins and suspended users (appeals still allowed); the 60-a-day check limit missed failed and parallel calls. New global cap: 1000 checks a day.
+- `send-push` unchanged: refuses anyone without the database's secret. `studio-audio` is a public bucket (previews), so anyone with a file link can play it.
+- Tested in a rolled-back transaction: new, old and revoked login on report proofs; 65 calls allow 60. Live: `moderate` answers 401 without a login.
+- NOT tested: signed-in calls to `help` or `moderate`, real Storage API reads. Already issued signed links work until they expire. The 10 proof uploads a day limit may be beaten by simultaneous uploads.
