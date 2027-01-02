@@ -504,3 +504,21 @@ Still untested from earlier: signed-in live use of the team roles, studio blocks
 - `send-push` unchanged: refuses anyone without the database's secret. `studio-audio` is a public bucket (previews), so anyone with a file link can play it.
 - Tested in a rolled-back transaction: new, old and revoked login on report proofs; 65 calls allow 60. Live: `moderate` answers 401 without a login.
 - NOT tested: signed-in calls to `help` or `moderate`, real Storage API reads. Already issued signed links work until they expire. The 10 proof uploads a day limit may be beaten by simultaneous uploads.
+
+## 2 January 2027: Phase 90, test cleanup and launch readiness
+- Deleted at the owner's request: 3 test reports, 2 support messages, 5 chat messages, 1 old AI check, 9 notifications about them. Copies are in the private schema `phase90_backup`.
+- Owner decided: KEEP the 6 sample studios, their photos (18 `sbtest` placeholders, the only photos), descriptions and listings for pitching. 12 trial bookings and coupon `TEST10` were also kept.
+- `build.js`: a Vercel production build now stops if the Supabase variables are missing (before, it deployed in demo mode).
+- Migrations: 94 recorded. In the database but with no `.sql` file in the repo: phases 32, 57, 58, 59, 75, 79, and `phase81_help_assistant`. In the repo but not recorded: 4 and 62 (phase 62's function exists). Do not rerun either.
+
+## V1 Launch Checklist
+- [ ] Sign in live: book, accept, PIN check-in, chat, report, review, AI Help (never tested signed in since phase 89).
+- [ ] Replace placeholder photos with real studio photos.
+- [ ] Once studios are real: turn off the "sample studios" banner (Workspace > Settings) and remove unsigned samples.
+- [ ] Set the support email (Workspace > Settings; currently empty).
+- [ ] Decide on the 12 trial bookings (including one confirmed, 6 January) and `TEST10`.
+- [ ] Have someone qualified read Privacy and Terms.
+- [ ] Supabase: back up the database; turn on leaked password protection, or disable email sign-up if unused.
+- [ ] 2-step verification on Supabase, GitHub, Vercel and the founder Google account.
+- [ ] Finish the phase 87 sweep (820 px, popups, Back button) and test push on a real phone.
+- [ ] Save the missing migration SQL into the repo.

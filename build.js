@@ -40,6 +40,12 @@ for (const key of REQUIRED_VARS) {
   html = html.split(token).join(value);
 }
 
+// A live deploy without the database keys would show sample data, so stop it instead.
+if (process.env.VERCEL_ENV === 'production' && missing.some(k => k.startsWith('VITE_SUPABASE_'))) {
+  console.error('[build.js] Supabase variables are missing: production build stopped.');
+  process.exit(1);
+}
+
 if (missing.length) {
   console.warn(
     '[build.js] Missing environment variables: ' + missing.join(', ') +
