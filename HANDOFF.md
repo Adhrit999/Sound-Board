@@ -1,12 +1,13 @@
 # Sound Board: handoff
 
 ## START HERE (2 January 2027)
-**Next job: Phase 96, live end-to-end check of studio claims and the V1 Launch Checklist.**
+**Next job: Phase 98, live end-to-end check of studio claims and receipts, then the V1 Launch Checklist.**
 - Upload Phase 95 first. Then on the live site: apply as a second Google account, approve as founder, claim from the prompt. Also generate a link for an unowned studio and claim it while signed out.
+- After uploading Phase 96: open a confirmed booking, check Receipt totals, Copy summary and Print / Save PDF on a real phone.
 - Then work through "V1 Launch Checklist" below.
 - Rules: read only this section and the last 10 entries; grep, don't read all of `index.html`; run `node build.js` after editing; apply SQL with Supabase MCP (project `jolbbqojlfbfkehvvana`); ZIP only changed files.
 
-Last updated: 2 January 2027, after Phase 95.
+Last updated: 2 January 2027, after Phase 97.
 
 ## Working agreement
 - One builder holds the code at a time.
@@ -572,3 +573,17 @@ Still untested from earlier: signed-in live use of the team roles, studio blocks
 - Tested: rolled-back SQL (founder, wrong account, direct update, replay, revoke, expiry, manual assign); stub browser at 390x844 and 820x1180. NOT tested: real Google sign-in round trip, live signed-in claim, clipboard on a real phone.
 - No referral cap was built: the earlier SQL file name mentioned one, but nothing specified it.
 - OWNER MUST: upload `index.html`.
+
+## 2 January 2027: Phase 96, cancellation summary and receipts
+- Front end only, no SQL. Checkout shows the enforced rules: free while pending, 24 h lock once confirmed, 3 reschedules, pay at studio.
+- "Receipt" on confirmed and completed bookings (history and detail): Copy summary for band, Print / Save PDF. Owner decided: no split-bill calculator.
+- Base rate uses the studio's current prices; total and add-ons come from the booking. Loyalty is not stored, so it shows as "Loyalty or other discount".
+- Tested: `node --check` and `node build.js` only. NOT tested: any screen, printing, copy.
+- OWNER MUST: upload `index.html`.
+
+## 2 January 2027: Phase 97, base rate and IST slot greying
+- APPLIED live, do not rerun: `phase97_slot_concurrency`.
+- Already in place before: per studio+day lock, IST past check, midnight guard, release on cancel/decline, grey past slots.
+- New: `bookings.base_rate` (list price for the whole session, set by the database; old rows backfilled from current prices). Receipt uses it. Slot greying now uses IST even if the phone is on another time zone.
+- Tested: rolled-back SQL (past, midnight, overlap, cancel release, base_rate not editable), `node --check`, `node build.js`. NOT tested: two truly simultaneous requests, any screen.
+- OWNER MUST: upload `index.html` (includes Phase 96).

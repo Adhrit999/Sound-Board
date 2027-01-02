@@ -4786,6 +4786,8 @@ setTimeout(bootFinish, 6000);
     openSubpage('booking-review');
     document.getElementById('booking-review-page-body').innerHTML = body;
     addBookingOptions(d, slot);
+    document.getElementById('confirm-booking-btn').insertAdjacentHTML('beforebegin', '<div style="margin-bottom:14px; background:var(--surface); border:1px solid var(--border); border-radius:var(--radius-sm); padding:10px 12px; font-size:13px; color:var(--text-dim); line-height:1.6;">'
+      + '<b>Cancellation and payment</b><br>Free to cancel while the request is pending.<br>Once confirmed, changes and cancellations close 24 hours before the session.<br>You can reschedule a booking up to 3 times.<br>Pay at the studio. Any advance the studio asks for is noted above.</div>');
   }
 
   async function confirmBooking(studioId, slot, dateIso){
@@ -7435,8 +7437,7 @@ setTimeout(bootFinish, 6000);
     const els = Array.from(document.querySelectorAll('#slot-row .slot'));
     els.forEach(el => {
       const t = el.textContent;
-      const [hh, mm] = t.split(':').map(Number);
-      const past = new Date(date.getFullYear(), date.getMonth(), date.getDate(), hh, mm) < now;
+      const past = new Date(localDate(date) + 'T' + t + ':00+05:30') <= now; // studio time is IST, whatever the phone is set to
       const off = past || taken.includes(t);
       el.classList.toggle('taken', off);
       el.setAttribute('aria-disabled', off);
@@ -7547,6 +7548,8 @@ setTimeout(bootFinish, 6000);
           + '<span class="cancel-link" onclick="confirmCancelBooking(\'' + b.id + '\')">Cancel</span>'
         : '<span class="cancel-link" style="color:var(--teal);" onclick="rebookBooking(\'' + b.id + '\')">Rebook</span>';
 
+      const receipt = hasReceipt(b) ? '<span class="cancel-link" style="color:var(--teal);" onclick="openReceipt(\'' + b.id + '\')">Receipt</span>' : '';
+
       return '<div class="booking-row" style="flex-direction:column; align-items:stretch; gap:8px;">'
         + reviewForm(b) + payButton(b) + bookingExtras(b)
         + '<div style="font-size:12.5px; color:var(--text-faint);">' + bookingRef(b) + ' · ' + (b.hours || 1) + ' hr</div>'
@@ -7557,7 +7560,7 @@ setTimeout(bootFinish, 6000);
         + '<div style="text-align:right;"><div class="b-price">₹' + b.price + '</div>'
         + '<div style="font-size:12.5px; font-weight:600; color:' + statusColor + '; margin-top:3px;">' + statusLabel + '</div></div>'
         + '</div>'
-        + '<div style="display:flex; gap:14px; flex-wrap:wrap;">' + actions + '</div>'
+        + '<div style="display:flex; gap:14px; flex-wrap:wrap;">' + actions + receipt + '</div>'
         + '</div>';
     }).join('') : '<div class="empty-note">No bookings match this search/filter.</div>';
 
@@ -7617,7 +7620,8 @@ setTimeout(bootFinish, 6000);
       + '</div>'
       + '<div class="eyebrow" style="padding:0 0 10px;">Timeline</div>'
       + timelineHtml
-      + actionsHtml;
+      + actionsHtml
+      + (hasReceipt(b) ? '<button class="reset-btn" style="width:100%; margin-top:10px;" onclick="openReceipt(\'' + b.id + '\')">Receipt</button>' : '');
 
     document.getElementById('booking-details-page-body').innerHTML = body;
   }
@@ -9225,6 +9229,35 @@ async function joinWaitlist(){
 <script>
 // A filtered chat on each booking.
 const LIVE_ID = /^[0-9a-f-]{36}$/i;
+function hasReceipt(b){ return BACKEND_ENABLED && LIVE_ID.test(b.id) && ['confirmed','completed'].includes(b.status); }
+// Amounts, including the base rate, come from the saved booking.
+async function openReceipt(id){
+  const { data:b, error } = await sb.from('bookings')
+    .select('id, studio_id, booking_date, time_slot, hours, price, addons, coupon_code, discount_type, series_id, status, base_rate, studios(title, address)').eq('id', id).single();
+  if(error || !b){ showToast('Could not load the receipt. Please try again.', 'error'); return; }
+  const studio = b.studios || {}, local = studios.find(x => x.id === b.studio_id) || {}, extras = b.addons || [];
+  const total = Number(b.price), session = total - extras.reduce((n, a) => n + Number(a.amount || 0), 0);
+  const list = Number(b.base_rate || 0);
+  const off = Math.max(0, list - session), base = off ? list : session;
+  const label = b.coupon_code ? 'Coupon ' + b.coupon_code : String(b.discount_type || '').startsWith('referral') ? 'Referral discount' : b.series_id ? 'Weekly repeat discount' : 'Loyalty or other discount';
+  const ref = bookingRef(b).replace('Ref ', ''), hours = b.hours + (b.hours > 1 ? ' hours' : ' hour');
+  const name = studio.title || local.name || 'Studio', area = local.loc || studio.address || '';
+  const money = n => '₹' + n.toLocaleString('en-IN');
+  const date = new Date(b.booking_date + 'T00:00:00').toLocaleDateString('en-IN', { weekday:'short', day:'numeric', month:'short', year:'numeric' });
+  const rows = [['Booking ref', ref], ['Studio', name], ['Area', area], ['Date', date], ['Time', b.time_slot.slice(0, 5) + ' · ' + hours],
+    ['Base rate (' + hours + ')', money(base)], ...extras.map(a => ['Add-on: ' + a.name, money(Number(a.amount || 0))]),
+    ...(off ? [[label, '−' + money(off)]] : []), ['Total payable', money(total)]].filter(r => r[1]);
+  const body = sheet('Receipt'), dialog = body.closest('dialog'); dialog.classList.add('receipt');
+  body.innerHTML = rows.map((r, i) => '<div style="display:flex; justify-content:space-between; gap:12px; padding:6px 0; border-bottom:1px solid var(--border);' + (i === rows.length - 1 ? ' font-weight:700; font-size:15px;' : '') + '"><span>' + esc(r[0]) + '</span><span style="text-align:right;">' + esc(r[1]) + '</span></div>').join('')
+    + '<p class="empty-note">Pay at the studio. This is a booking summary, not proof of payment.</p>'
+    + '<button type="button" class="apply-btn" style="width:100%;">Copy summary for band</button>'
+    + '<button type="button" class="reset-btn" style="width:100%; margin-top:10px;">Print / Save PDF</button>';
+  const [copy, print] = body.querySelectorAll('button');
+  const text = ['*Jam session: ' + name + '*' + (area ? ', ' + area : ''), date + ', ' + b.time_slot.slice(0, 5) + ' (' + hours + ')',
+    extras.length ? 'Add-ons: ' + extras.map(a => a.name).join(', ') : '', '*Total: ' + money(total) + '* (pay at the studio)', 'Ref ' + ref].filter(Boolean).join('\n');
+  copy.onclick = async () => { try { await navigator.clipboard.writeText(text); showToast('Summary copied.'); } catch(e){ showToast('Could not copy on this device.', 'error'); } };
+  print.onclick = () => window.print();
+}
 function bookingExtras(b){
   if(!BACKEND_ENABLED || !LIVE_ID.test(b.id)) return '';
   return '<div class="btn-row"><button class="reset-btn" onclick="openChat(\'' + escJs(b.id) + '\')">Message studio</button>'
@@ -9358,6 +9391,7 @@ async function showStudioPhone(id){
 </script>
 <style>
 dialog.sheet{width:min(440px,calc(100vw - 24px));max-height:86vh;margin:auto;padding:0;overflow:auto;border:1px solid var(--border);border-radius:18px;background:var(--surface,#1e1a15);color:var(--text)}
+@media print{body:has(dialog.receipt[open])>:not(dialog.receipt){display:none!important}dialog.receipt[open]{position:static;max-height:none;width:100%;border:0;overflow:visible}dialog.receipt,dialog.receipt *{color:#000!important;background:#fff!important}dialog.receipt button{display:none!important}}
 dialog.sheet::backdrop{background:rgba(0,0,0,.65)}dialog.sheet h3{margin:0 0 12px}dialog.sheet .apply-btn{margin-top:10px}
 dialog.sheet section{display:block;padding:20px;position:relative}dialog.sheet .sheet-x{position:absolute;top:14px;right:14px;width:auto;height:36px;min-height:36px;margin:0;padding:0 12px}
 dialog.sheet article{font-size:13px;line-height:1.6}dialog.sheet h4{margin:16px 0 8px}
