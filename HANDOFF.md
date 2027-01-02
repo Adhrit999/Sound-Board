@@ -625,3 +625,11 @@ Still untested from earlier: signed-in live use of the team roles, studio blocks
 - OPEN, cannot fix from here: PostGIS table `spatial_ref_sys` can be changed by anyone holding the public key (owned by `supabase_admin`; revoke has no effect). It holds no user data; it is map reference data, and the app does not call the `studios_near` distance search. Ask Supabase support to lock it.
 - Advisor warnings left as is: signed-in functions (they check roles inside), tables with no access rules (closed on purpose), `postgis` and `pg_net` in public, leaked password protection off.
 - NOT tested: live signed-in use, real phone, live `/s/:slug` preview, Edge Functions, `api/`.
+
+## 2 January 2027: Phase 101, 13-item polish pass (front end)
+- SQL already live, do not rerun: `phase101_upgrades`, `phase101_application_check_fix`, `phase101_application_check_fix2`.
+- All 13 items wired in `index.html`. Vacation card removed. Founder delete: Workspace > Settings. Rooms: Workspace > Pricing. Setup checklist: Workspace > Today.
+- Tested: `node --check`, `node build.js` only. NOT tested: any screen.
+- Remaining: repo `.sql` copy of phase101 not written. Export: `select array_to_string(statements, E';\n') from supabase_migrations.schema_migrations where name like 'phase101%' order by version;`
+- Still 24-hour: owner's "Time slots" edit box (input format) and CSV export.
+- OWNER MUST: upload `index.html`.
