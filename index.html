@@ -5065,7 +5065,9 @@ setTimeout(bootFinish, 6000);
     document.getElementById('toast-text').textContent = msg;
     document.getElementById('toast-icon').textContent = type === 'error' ? '⚠️' : type === 'info' ? 'ℹ️' : '✓';
     t.classList.toggle('toast-error', type === 'error');
-    t.classList.add('show');
+    // Snap back to hidden first, so a repeated message pops up again.
+    t.style.transition = 'none'; t.classList.remove('show'); void t.offsetWidth; t.style.transition = '';
+    void t.offsetWidth; t.classList.add('show');
     clearTimeout(window._toastTimer);
     window._toastTimer = setTimeout(() => t.classList.remove('show'), type === 'error' ? 7000 : 2800);
   }
