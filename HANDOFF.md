@@ -653,3 +653,4 @@ Still untested from earlier: signed-in live use of the team roles, studio blocks
 - Tested: `node --check`, `node build.js`. NOT tested: any screen or touch. OWNER MUST: upload `index.html`.
 - Phase 104, APPLIED live: `phase104_referrer_only_discount` (friend gets no discount; referrer keeps 5%, max 2). Wording updated. Untested with a booking. OWNER MUST: upload `index.html`.
 - Copy pass (2 Jan 2027): tutorial, "Explain this page" and awkward user-facing text rewritten in plain professional English; "Inside" label removed. Tested: `node --check`, `node build.js`. Not checked on screen. OWNER MUST: upload `index.html`.
+- iOS 12 recheck (2 Jan 2027): newer code used `?.`, which stopped three script blocks from loading on iOS 12; replaced. Added Promise.allSettled fallback in legacy.js. Do not use `?.` or `??` in this app. Flex gap / inset / dvh layout NOT rechecked; not tested on a device. OWNER MUST: upload `index.html`, `legacy.js`.

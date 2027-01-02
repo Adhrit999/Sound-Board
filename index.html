@@ -10272,7 +10272,7 @@ function askAttended(n){
     hold = 0;
     if(hiddenAt && n){ cur = (cur + Math.floor((Date.now() - hiddenAt) / 5000)) % n; place(); mark(); }
   });
-  new ResizeObserver(place).observe(track);
+  if(window.ResizeObserver) new ResizeObserver(place).observe(track);
   const base = renderHome;
   renderHome = function(){ base.apply(this, arguments); draw(); };
   draw();
@@ -10687,7 +10687,7 @@ addEventListener('keydown', e => {
   const baseDetail = openDetail;
   openDetail = function(id){
     baseDetail.apply(this, arguments);
-    document.getElementById('room-pick')?.remove();
+    { const rp = document.getElementById('room-pick'); if(rp) rp.remove(); }
     const d = studios.find(x => x.id === id); if(!d) return;
     const pid = d.parent_id || d.id;
     const rooms = studios.filter(x => x.id === pid || x.parent_id === pid).sort((a, b) => String(a.room_name).localeCompare(String(b.room_name)));
@@ -10701,7 +10701,7 @@ addEventListener('keydown', e => {
     await baseShow.apply(this, arguments);
     if(!BACKEND_ENABLED || ws.section !== section) return;
     const turn = ws.turn, main = document.getElementById('ws-main');
-    const add = html => { if(ws.turn !== turn) return; main.querySelector('.ws-extra')?.remove(); const c = document.createElement('div'); c.className = 'ws-card ws-extra'; c.innerHTML = html; main.querySelector('h2')?.after(c); return c; };
+    const add = html => { if(ws.turn !== turn) return; { const old = main.querySelector('.ws-extra'); if(old) old.remove(); } const c = document.createElement('div'); c.className = 'ws-card ws-extra'; c.innerHTML = html; { const h2 = main.querySelector('h2'); if(h2) h2.after(c); } return c; };
     const q = await sb.from('studios').select('id, title, owner_id, status, parent_id, room_name, price_per_hour, description, hours, studio_photos(id)');
     const all = q.data || [];
     if(section === 'Pricing'){
@@ -10793,7 +10793,7 @@ dialog.tour::backdrop{background:transparent}
   function explain(p){
     const known = HELP.find(x => x[0].test(p.title)); if(known) return known[1];
     const find = q => p.els.flatMap(e => [...(e.matches(q) ? [e] : []), ...e.querySelectorAll(q)]);
-    const note = find('.empty-note')[0]?.textContent.trim(), acts = [...new Set(find('button').map(b => b.textContent.trim()).filter(t => t.length > 1 && t.length < 30))].slice(0, 4);
+    const note = (find('.empty-note')[0] || {textContent:''}).textContent.trim(), acts = [...new Set(find('button').map(b => b.textContent.trim()).filter(t => t.length > 1 && t.length < 30))].slice(0, 4);
     return [note, acts.length ? 'Available actions: ' + acts.join(', ') + '.' : '', !note && !acts.length ? 'Details appear here once your studio receives bookings.' : ''].filter(Boolean).join('|');
   }
   const root = () => document.getElementById('console-root');
@@ -10849,7 +10849,7 @@ dialog.tour::backdrop{background:transparent}
         : step.find ? [...main.querySelectorAll('button')].find(b => b.textContent.trim() === step.find) : main.querySelector('h2')];
       if(step.inside && found.length) els = found.slice(0, 2).flatMap(p => p.els);
       const first = els[0];
-      first?.scrollIntoView({ block:step.part != null && els.reduce((h, e) => h + e.offsetHeight, 0) > innerHeight * .6 ? 'start' : 'center', inline:'nearest', behavior:'instant' });
+      if(first) first.scrollIntoView({ block:step.part != null && els.reduce((h, e) => h + e.offsetHeight, 0) > innerHeight * .6 ? 'start' : 'center', inline:'nearest', behavior:'instant' });
       await wait(30); if(dead()) return;
       d.querySelector('.tour-body').innerHTML = '<small>' + (step.part != null ? esc(step.s === 'Pricing' ? 'Pricing & Coupons' : step.s) : 'Step ' + step.n + ' of ' + majors) + '</small><h3>' + esc(title) + '</h3><ul>' + text.split('|').map(x => '<li>' + esc(x) + '</li>').join('') + '</ul>';
       d.querySelector('.tour-bar i').style.width = step.n / majors * 100 + '%';
@@ -10905,7 +10905,7 @@ dialog.tour::backdrop{background:transparent}
     if(pull < 70){ draw(0, true); return; }
     busy = true; dot.classList.add('go'); draw(70, true);
     try{
-      const wsOpen = document.getElementById('console-root')?.classList.contains('open');
+      const wsOpen = (document.getElementById('console-root') || document.body).classList.contains('open');
       if(wsOpen){ ws.dirty = false; await consoleShow(ws.section, true); }
       else if(document.querySelector('#screen-messages.active')) await loadInbox();
       else { location.reload(); return; }

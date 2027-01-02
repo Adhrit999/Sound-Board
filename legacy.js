@@ -957,3 +957,10 @@ document.head.insertBefore(s, document.head.firstChild); })();
     window.addEventListener('load', function(){ setTimeout(function(){ log('Loaded. Supabase library: ' + typeof window.supabase); }, 500); });
   }
 })();
+
+// iOS 12 has no Promise.allSettled.
+if (!Promise.allSettled) Promise.allSettled = function (list) {
+  return Promise.all(Array.from(list, function (p) {
+    return Promise.resolve(p).then(function (value) { return { status: 'fulfilled', value: value }; }, function (reason) { return { status: 'rejected', reason: reason }; });
+  }));
+};
