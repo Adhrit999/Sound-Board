@@ -1,15 +1,12 @@
 # Sound Board: handoff
 
 ## START HERE (2 January 2027)
-**Next job: Phase 95, studio claim links (not started).** Then record it below.
-- Founder Workspace > Studios: "Generate Claim Link" on studios with no owner. Single use, 7 days, random token (`?claim=<token>`), copied with a toast. Founder can revoke unused links. Used, expired or revoked links fail with a clear message.
-- Signed-in visitor sees a "Claim <studio>" confirm box; `claim_studio_invite(p_token)` binds `owner_id`, sets the owner role, marks the token used, opens the Studio Workspace. Keep the token through Google sign-in (sessionStorage, as `?ref=` does in Phase 93).
-- Watch out: trigger `guard_studio` refuses `owner_id` changes by anyone but the founder, so the claim function needs a safe bypass that a browser cannot set itself. Copy the role and access steps from `admin_set_studio_owner`.
-- SQL file name: `phase95_claim_links_and_ref_cap.sql`. Test in a rolled-back transaction: create, redeem, replay, expiry, revoke. Check UI at 390x844 and 820x1180 with a local stub (no screenshots).
+**Next job: Phase 96, live end-to-end check of studio claims and the V1 Launch Checklist.**
+- Upload Phase 95 first. Then on the live site: apply as a second Google account, approve as founder, claim from the prompt. Also generate a link for an unowned studio and claim it while signed out.
+- Then work through "V1 Launch Checklist" below.
 - Rules: read only this section and the last 10 entries; grep, don't read all of `index.html`; run `node build.js` after editing; apply SQL with Supabase MCP (project `jolbbqojlfbfkehvvana`); ZIP only changed files.
-- Before starting: the owner must have uploaded Phases 92, 93 and 94 files to GitHub (including `api/studio-preview.js` and `vercel.json`). Start from a fresh copy.
 
-Last updated: 29 December 2026, after the first part of stage 3 (built on commit `5e5db51`).
+Last updated: 2 January 2027, after Phase 95.
 
 ## Working agreement
 - One builder holds the code at a time.
@@ -566,3 +563,12 @@ Still untested from earlier: signed-in live use of the team roles, studio blocks
 - Owner's pitch decision: Sound Board absorbs the 5% (referral and loyalty) from its commission, or studios opt in. No settlement code yet.
 - NOT built: studio claim invite links. NOT changed: referral rules (band-member account rotation still possible).
 - Tested: rolled-back SQL only. NOT tested: a real phone, any screen in a browser.
+
+## 2 January 2027: Phase 95, studio claim links
+- APPLIED live, do not rerun: `phase95_claim_links` (`phase95_claim_links.sql`).
+- Founder: "Claim link" on ownerless studios (Workspace > Studios and classic dashboard): generate, copy, revoke. Single use, 7 days.
+- CHANGED: approving an application now creates an ownerless draft reserved for the applicant. They get a notification and a claim prompt; only their account can claim it. Before, they became owner immediately.
+- Claiming sets `owner_id`, adds the whitelist entry, sets role `studio_owner`, tells the founder, opens the Studio Workspace. The founder account cannot claim. `guard_studio` allows it only with a claim row used in the same transaction.
+- Tested: rolled-back SQL (founder, wrong account, direct update, replay, revoke, expiry, manual assign); stub browser at 390x844 and 820x1180. NOT tested: real Google sign-in round trip, live signed-in claim, clipboard on a real phone.
+- No referral cap was built: the earlier SQL file name mentioned one, but nothing specified it.
+- OWNER MUST: upload `index.html`.

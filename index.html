@@ -6159,6 +6159,7 @@ setTimeout(bootFinish, 6000);
         + '<div class="ur-role-actions">'
         + '<div class="chip-opt" onclick="openAssignOwnerModal(\'' + s.id + '\', \'' + titleEsc + '\')">' + (s.owner_id ? 'Change owner' : 'Assign owner') + '</div>'
         + '<div class="chip-opt" onclick="confirmToggleStudioVerified(\'' + s.id + '\', \'' + titleEsc + '\', ' + (!s.verified) + ')">' + (s.verified ? 'Unverify' : 'Verify') + '</div>'
+        + (s.owner_id || !BACKEND_ENABLED ? '' : '<div class="chip-opt" onclick="claimLinkPanel(\'' + s.id + '\')">Claim link</div>')
         + '<div class="chip-opt" onclick="goToStudioDashboard(\'' + s.id + '\')">Open Dashboard</div>'
         + '</div></div>';
     }).join('');
@@ -7965,7 +7966,7 @@ async function loadApplications(){
 }
 async function decide(id, email, ok){
   if(ok){ const r = await sb.rpc('admin_approve_application', { p_id:id }); if(r.error){ showToast(r.error.message, 'error'); return; }
-    showToast('Approved. The studio is a draft until you verify it.'); await loadListings(); loadFounderStudiosSection(); loadApplications(); return; }
+    showToast('Approved. The applicant now gets a claim prompt. Verify the studio when ready.'); await loadListings(); loadFounderStudiosSection(); loadApplications(); return; }
   const { error } = await sb.from('studio_applications').update({ status: 'rejected' }).eq('id', id);
   if(error){ showToast(error.message, 'error'); return; }
   showToast('Rejected.'); loadApplications();
@@ -8312,7 +8313,7 @@ const wsViews = {
     const list = await must2(sb.rpc('admin_list_studios'));
     const paused = (await must2(sb.from('studios').select('id, paused'))).filter(x => x.paused).map(x => x.id);
     return wsTable(['Studio','Owner','Bookings','Verified',''], list.map(s => [esc(s.title) + (paused.includes(s.id) ? ' (paused)' : ''), esc(s.owner_email || 'Unassigned'), s.bookings_count, s.verified ? 'Yes' : 'No',
-      '<span class="ws-acts">' + (paused.includes(s.id) ? wsBtn('Resume', "pauseStudio('" + escJs(s.id) + "',false)") : s.status === 'published' ? wsBtn('Pause', "pauseStudio('" + escJs(s.id) + "',true)") : '') + wsBtn(s.verified ? 'Unverify' : 'Verify', "setVerified('" + escJs(s.id) + "'," + !s.verified + ")") + wsBtn(s.owner_email ? 'Change owner' : 'Assign owner', "closeConsole(); openAssignOwnerModal('" + escJs(s.id) + "','" + escJs(s.title) + "')") + wsBtn('Manage', "closeConsole(); goToStudioDashboard('" + escJs(s.id) + "')") + '</span>']), 'No studios.');
+      '<span class="ws-acts">' + (paused.includes(s.id) ? wsBtn('Resume', "pauseStudio('" + escJs(s.id) + "',false)") : s.status === 'published' ? wsBtn('Pause', "pauseStudio('" + escJs(s.id) + "',true)") : '') + wsBtn(s.verified ? 'Unverify' : 'Verify', "setVerified('" + escJs(s.id) + "'," + !s.verified + ")") + wsBtn(s.owner_email ? 'Change owner' : 'Assign owner', "closeConsole(); openAssignOwnerModal('" + escJs(s.id) + "','" + escJs(s.title) + "')") + (s.owner_id ? '' : wsBtn('Claim link', "claimLinkPanel('" + escJs(s.id) + "')")) + wsBtn('Manage', "closeConsole(); goToStudioDashboard('" + escJs(s.id) + "')") + '</span>']), 'No studios.');
   },
   async Reviews(){
     const mine = ws.founder ? studios : studios.filter(s => s.id === profile.ownedStudioId);
@@ -8661,7 +8662,7 @@ async function changeBooking(id, to){
   wsRun(sb.from('bookings').update(patch).eq('id', id).eq('status', from).select('id').single(), 'Saved.');
 }
 function setVerified(id, on){ wsRun(sb.from('studios').update({ verified:on }).eq('id', id).select('id').single(), 'Saved.'); }
-function wsDecide(id, ok){ wsRun(ok ? sb.rpc('admin_approve_application', { p_id:id }) : sb.from('studio_applications').update({ status:'rejected' }).eq('id', id), ok ? 'Approved. Verify the studio to publish it.' : 'Rejected.'); }
+function wsDecide(id, ok){ wsRun(ok ? sb.rpc('admin_approve_application', { p_id:id }) : sb.from('studio_applications').update({ status:'rejected' }).eq('id', id), ok ? 'Approved. The applicant now gets a claim prompt. Verify the studio when ready.' : 'Rejected.'); }
 async function pauseStudio(id, pause){
   if(!await askYesNo(pause ? 'Pause this studio?' : 'List this studio again?', pause ? 'It is hidden from customers and takes no new bookings. Existing bookings and all its data stay.' : 'Customers can see and book it again.')) return;
   wsRun(sb.rpc('admin_set_studio_paused', { p_studio:id, p_paused:pause }), pause ? 'Studio paused.' : 'Studio listed again.');
@@ -10008,7 +10009,7 @@ async function openNotification(id){
     if(t === 'New review'){ if(studio && !founder){ profile.ownedStudioId = studio.id; saveProfile(); } return await show(founder, 'Reviews'); }
     if(t === 'Commission received'){ if(studio){ profile.ownedStudioId = studio.id; saveProfile(); } return await show(founder, 'Commission'); }
     if(/^(Studio photo|Your studio)/.test(t) && studio){ goToStudioDashboard(studio.id); if(/photo/.test(t)) setStudioTab('photos'); return; }
-    if(t === 'Studio application approved') return openStudioOwnerHub();
+    if(t === 'Studio application approved') return window.claimCheck(true);
     if(t === 'A time you wanted is free' && studio) return openDetail(studio.id);
     if(t === 'You were added as studio staff'){
       const mine = ((await sb.rpc('my_staff_studios')).data || []).find(s => s.title === text);
@@ -10282,9 +10283,10 @@ body:has(#ai-fab:not([hidden])):has(#pin-strip):not(.on-home) .screen:not(#scree
 <script>
 (function(){
   const q = new URLSearchParams(location.search), path = location.pathname.match(/^\/s\/([a-z0-9-]+)/);
-  const want = q.get('studio') || (path && path[1]), ref = q.get('ref');
+  const want = q.get('studio') || (path && path[1]), ref = q.get('ref'), claim = q.get('claim');
+  if(claim) sessionStorage.setItem('sb-claim', claim.slice(0, 80));
   if(ref) sessionStorage.setItem('sb-ref', ref.toUpperCase().slice(0, 11));
-  if(want || ref) history.replaceState(history.state, '', '/');
+  if(want || ref || claim) history.replaceState(history.state, '', '/');
   if(!BACKEND_ENABLED) return;
   const slugs = {};
   sb.from('studios').select('id, slug').then(({ data }) => {
@@ -10466,6 +10468,129 @@ addEventListener('keydown', e => {
     if(ok) who = profile.supabaseUserId;
     fab.hidden = !ok || !!(aiChat && !aiChat.box.hidden);
   }, 400);
+})();
+</script>
+<script>
+// Studio claims: a founder's ?claim= link, or an approved application waiting for the applicant.
+(function(){
+  if(!BACKEND_ENABLED) return;
+  const KEY = 'sb-claim', skipped = new Set();
+  const store = { get:() => { try { return sessionStorage.getItem(KEY); } catch(e){ return null; } }, drop:() => { try { sessionStorage.removeItem(KEY); } catch(e){} } };
+  const WHY = { invalid:'This claim link is not valid. Check that you opened the whole link.', expired:'This claim link has expired. Ask Sound Board for a new one.',
+    revoked:'This claim link was cancelled. Ask Sound Board for a new one.', used:'This claim link has already been used.',
+    owned:'This studio has already been claimed.', not_yours:'This studio is reserved for the account that applied for it. Sign in with that Google account.' };
+  const line = (box, text, cls) => { const p = document.createElement('p'); p.textContent = text; if(cls) p.className = cls; p.style.lineHeight = '1.6'; box.append(p); return p; };
+  const btn = (box, text, run, cls) => { const b = document.createElement('button'); b.type = 'button'; b.className = cls || 'apply-btn'; b.textContent = text; b.style.cssText = 'width:100%;margin-top:10px'; b.onclick = () => run(b); box.append(b); return b; };
+  let open = null, busy = false, seen = null;
+  function dialog(title){
+    const d = sheet(title).closest('dialog'); open = d;
+    d.addEventListener('close', () => { if(open === d) open = null; });
+    return d;
+  }
+  // sheet() steps history back when it closes; wait for that before moving to another screen.
+  const shut = d => new Promise(done => { let t; const go = () => { clearTimeout(t); removeEventListener('popstate', go); setTimeout(done, 0); };
+    addEventListener('popstate', go); t = setTimeout(go, 600); d.close(); });
+  async function workspace(id){
+    await loadListings();
+    goToStudioDashboard(id);
+  }
+  function prompt(token, info, reserved){
+    const signedIn = !!profile.supabaseUserId;
+    const d = dialog(signedIn ? (reserved ? 'Your studio is approved' : 'Claim your studio') : 'You are invited'), box = d.querySelector('article');
+    line(box, info.title).style.cssText = 'font-size:18px;font-weight:700;margin:0';
+    if(info.address) line(box, info.address, 'empty-note');
+    // Closing any way other than claiming or signing in means "not now".
+    let keep = false;
+    d.addEventListener('close', () => { if(!keep){ skipped.add(token); if(store.get() === token) store.drop(); } });
+    if(!signedIn){
+      line(box, 'Sign in with Google to claim this studio and manage its bookings, prices and photos.');
+      btn(box, 'Continue with Google', () => { keep = true; handleGoogleSignInClick(); });
+    } else if(profile.role === 'founder'){
+      line(box, 'You are signed in as the founder. The studio owner must open this link with their own account.');
+    } else {
+      line(box, 'Claiming links this studio to ' + profile.email + '. You will manage its bookings, prices and listing.');
+      const error = line(box, '', 'empty-note'); error.setAttribute('role', 'alert'); error.hidden = true;
+      btn(box, 'Claim studio', async b => {
+        b.disabled = true; b.textContent = 'Claiming…'; error.hidden = true;
+        const { data, error:fail } = await sb.rpc('claim_studio_invite', { p_token:token });
+        if(fail){ error.textContent = fail.code === 'P0001' ? fail.message : 'Could not claim the studio. Please try again.'; error.hidden = false; b.disabled = false; b.textContent = 'Claim studio'; return; }
+        keep = true;
+        if(store.get() === token) store.drop();
+        profile.role = 'studio_owner'; profile.ownedStudioId = data; saveProfile(); renderSettingsUI();
+        await shut(d);
+        showToast(info.title + ' is now yours.');
+        await workspace(data);
+      });
+    }
+    btn(box, 'Not now', () => d.close(), 'reset-btn');
+  }
+  // manual: the person tapped the approval notice, so show it even if dismissed earlier.
+  window.claimCheck = async function(manual){
+    if(open || busy) return;
+    busy = true;
+    try {
+      if(manual) skipped.clear();
+      const token = store.get();
+      if(token){
+        const { data, error } = await sb.rpc('claim_studio_preview', { p_token:token });
+        if(error) showToast('Could not check your claim link. Reload to try again.', 'error');
+        else if(data.state === 'ok') prompt(token, data, false);
+        else {
+          store.drop();
+          if(data.mine) await workspace(data.studio_id);
+          else { const d = dialog('Claim link'), box = d.querySelector('article'); if(data.title) line(box, data.title).style.fontWeight = '700'; line(box, WHY[data.state] || WHY.invalid); btn(box, 'OK', () => d.close()); }
+        }
+      } else if(profile.supabaseUserId){
+        const { data } = await sb.rpc('my_studio_claims');
+        const next = (data || []).find(x => !skipped.has(x.token));
+        if(next) prompt(next.token, next, true);
+        else if(manual) openStudioOwnerHub();
+      }
+    } finally { busy = false; }
+  };
+  // Run once the app is ready, and again when the account changes.
+  setInterval(() => {
+    const signedIn = !!profile.supabaseUserId && !document.getElementById('app-root').classList.contains('pre-auth');
+    const waiting = document.querySelector('#onboarding-overlay.open') || (profile.supabaseUserId && !signedIn);
+    const who = signedIn ? profile.supabaseUserId : store.get() ? 'guest' : null;
+    if(waiting || !who || who === seen || open || busy) return;
+    seen = who; window.claimCheck();
+  }, 700);
+  // Approval can arrive while the app is open, or while it sits in the background.
+  document.addEventListener('visibilitychange', () => { if(!document.hidden) seen = null; });
+
+  const when = t => new Date(t).toLocaleDateString('en-IN', { day:'numeric', month:'short' });
+  window.claimLinkPanel = async function(studioId){
+    const { data, error } = await sb.rpc('admin_claim_links');
+    if(error){ showToast('Could not load the claim link.', 'error'); return; }
+    const studio = studios.find(x => x.id === studioId), d = dialog('Claim link'), box = d.querySelector('article');
+    if(studio) line(box, studio.name).style.fontWeight = '700';
+    const body = document.createElement('div'); box.append(body);
+    const url = token => location.origin + '/?claim=' + token;
+    const copy = async text => { try { await navigator.clipboard.writeText(text); showToast('Link copied.'); } catch(e){ showToast('Select the link and copy it.', 'error'); } };
+    const make = async b => {
+      b.disabled = true;
+      const r = await sb.rpc('admin_create_claim_link', { p_studio:studioId });
+      if(r.error){ showToast(r.error.message, 'error'); b.disabled = false; return; }
+      const list = await sb.rpc('admin_claim_links');
+      draw((list.data || []).find(x => x.studio_id === studioId));
+      copy(url(r.data));
+    };
+    function draw(link){
+      body.textContent = '';
+      if(!link){ line(body, 'No active link. A new one works once and lasts 7 days.'); btn(body, 'Generate and copy link', make); return; }
+      line(body, (link.reserved_for ? 'Reserved for ' + link.reserved_for + ', who also sees a claim prompt in the app.' : 'Anyone with this link can claim the studio, so send it only to the owner.') + ' Works once, until ' + when(link.expires_at) + '.', 'empty-note');
+      const input = document.createElement('input'); input.className = 'auth-input'; input.readOnly = true; input.value = url(link.token); input.setAttribute('aria-label', 'Claim link'); input.onfocus = () => input.select(); input.style.cssText = 'width:100%;max-width:none;margin:0'; body.append(input);
+      btn(body, 'Copy link', () => copy(input.value));
+      btn(body, 'Revoke link', async b => {
+        b.disabled = true;
+        const r = await sb.rpc('admin_revoke_claim_link', { p_studio:studioId });
+        if(r.error){ showToast(r.error.message, 'error'); b.disabled = false; return; }
+        showToast('Link revoked.'); draw(null);
+      }, 'reset-btn');
+    }
+    draw((data || []).find(x => x.studio_id === studioId));
+  };
 })();
 </script>
 </body>
