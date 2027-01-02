@@ -10708,6 +10708,7 @@ addEventListener('keydown', e => {
 <style>
 dialog.tour{position:fixed;inset:0;width:100vw;height:100dvh;max-width:none;max-height:none;margin:0;padding:0;border:0;background:transparent;overflow:hidden;color:var(--text)}
 dialog.tour::backdrop{background:transparent}
+#console-root.touring .ws-side .ws-exit{position:static}
 .tour-ring{position:fixed;border-radius:14px;border:2px solid #f0a63c;pointer-events:none;box-shadow:0 0 0 200vmax rgba(8,6,4,.76);transition:all .55s cubic-bezier(.22,1,.36,1)}
 .tour-ring::after{content:"";position:absolute;inset:-7px;border-radius:19px;border:2px solid #f0a63c;box-shadow:0 0 24px 4px rgba(240,166,60,.55),inset 0 0 14px rgba(240,166,60,.35);animation:tour-pulse 1.8s ease-in-out infinite}
 .tour-card{position:fixed;box-sizing:border-box;width:min(360px,calc(100vw - 24px));padding:20px;border-radius:20px;background:linear-gradient(160deg,#2a2219,#1a1612);border:1px solid rgba(240,166,60,.35);box-shadow:0 24px 70px rgba(0,0,0,.6);transition:top .55s cubic-bezier(.22,1,.36,1),left .55s cubic-bezier(.22,1,.36,1)}
@@ -10746,7 +10747,7 @@ dialog.tour::backdrop{background:transparent}
     if(open) return; open = true;
     const list = steps(), k = key(), d = document.createElement('dialog'); d.className = 'tour';
     d.innerHTML = '<div class="tour-ring"></div><div class="tour-card" aria-live="polite"><div class="tour-body"></div><div class="tour-bar"><i></i></div><div class="tour-acts"><button class="reset-btn" data-a="back">Back</button><button class="reset-btn" data-a="skip">Skip</button><button class="apply-btn" data-a="next">Next</button></div></div>';
-    document.body.append(d); d.showModal();
+    document.body.append(d); d.showModal(); root().classList.add('touring');
     const ring = d.querySelector('.tour-ring'), card = d.querySelector('.tour-card'), q = a => d.querySelector('[data-a="' + a + '"]');
     let i = 0, run = 0, target = null;
     const place = () => {
@@ -10771,7 +10772,7 @@ dialog.tour::backdrop{background:transparent}
       root().classList.toggle('menu', narrow && !!(step.tab || step.tour));
       target = step.tab ? document.querySelector('#ws-side button[data-s="' + step.tab + '"]') : step.tour ? document.querySelector('#ws-side [data-tour]')
         : step.find ? [...document.querySelectorAll('#ws-main button')].find(b => b.textContent.trim() === step.find) : document.querySelector('#ws-main h2');
-      target?.scrollIntoView({ block:'nearest', inline:'nearest' });
+      target?.scrollIntoView({ block:'center', inline:'nearest', behavior:'instant' });
       await new Promise(r => setTimeout(r, narrow ? 330 : 30));
       if(mine !== run) return;
       const body = d.querySelector('.tour-body');
@@ -10781,7 +10782,7 @@ dialog.tour::backdrop{background:transparent}
       q('back').disabled = !i; q('next').disabled = false; q('next').textContent = i === list.length - 1 ? 'Finish' : 'Next'; q('next').focus();
       place();
     };
-    const end = () => { run++; try{ localStorage.setItem(k, '1'); }catch(e){} removeEventListener('resize', place); root().classList.remove('menu'); d.remove(); open = false; consoleShow('Today'); };
+    const end = () => { run++; try{ localStorage.setItem(k, '1'); }catch(e){} removeEventListener('resize', place); root().classList.remove('menu', 'touring'); d.remove(); open = false; consoleShow('Today'); };
     q('next').onclick = () => { if(i === list.length - 1) return end(); i++; show(); };
     q('back').onclick = () => { if(i){ i--; show(); } };
     q('skip').onclick = end;

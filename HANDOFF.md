@@ -638,3 +638,5 @@ Still untested from earlier: signed-in live use of the team roles, studio blocks
 - "Seen" is stored in localStorage per user, role and studio, so a new device shows it again.
 - Time slot editor and CSV exports are now 12-hour.
 - Tested: `node --check`, `node build.js` only. NOT tested: any screen.
+
+- Phase 102 fix: the pinned Exit button covered bottom tabs during the tour. Unpinned while touring; each tab is scrolled to the middle. Not tested on screen. OWNER MUST: upload `index.html`.
