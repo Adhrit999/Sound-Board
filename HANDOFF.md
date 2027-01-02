@@ -461,3 +461,10 @@ Still untested from earlier: signed-in live use of the team roles, studio blocks
 - Passed in the live database as a temporary customer, fully rolled back: available studios, 1-4 h prices (5 h refused), coupon and bad coupon, client price ignored, reschedule once, price edit and self-confirm refused, other user cannot see or cancel, overlap refused, loyalty 5% after 5 visits, weekly x2 with repeat discount (needs one attended session; one series at a time).
 - Passed on screen with a fake backend at 390 and 1280 px: search, 1-4 h, coupon line, add-ons, advance tick, confirm, weekly send, reschedule send.
 - One change: reschedule now shows an error if no booking was actually updated. No SQL.
+
+## 2 January 2027: Phase 84, PIN, check-in, reviews, badges, chat
+- APPLIED live, do not rerun: `phase84_phone_filter` (checked in the live migration list). Times, dates and round price ranges were blocked as phone numbers; comma and slash numbers got through. Both fixed.
+- Front end: on phones the AI button covered the "Today's PIN" strip; it now sits above it.
+- Live database, temporary users, rolled back: owner accepts, only customer reads PIN, wrong/right/repeat PIN, self check-in refused, chat phone/link/split-number blocked, chat report filed, review with phone refused, one review per booking, badges awarded.
+- Fake backend at 390 and 1280 px: PIN card and strip, owner PIN entry, review post, chat warning.
+- NOT tested: live signed-in browser (no network access), real push, founder answering a chat report.
