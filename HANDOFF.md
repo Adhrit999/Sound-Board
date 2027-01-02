@@ -1,13 +1,13 @@
 # Sound Board: handoff
 
 ## START HERE (2 January 2027)
-**Next job: Phase 98, live end-to-end check of studio claims and receipts, then the V1 Launch Checklist.**
+**Next job: Phase 100, live end-to-end check of studio claims and receipts, then the V1 Launch Checklist.**
 - Upload Phase 95 first. Then on the live site: apply as a second Google account, approve as founder, claim from the prompt. Also generate a link for an unowned studio and claim it while signed out.
 - After uploading Phase 96: open a confirmed booking, check Receipt totals, Copy summary and Print / Save PDF on a real phone.
 - Then work through "V1 Launch Checklist" below.
 - Rules: read only this section and the last 10 entries; grep, don't read all of `index.html`; run `node build.js` after editing; apply SQL with Supabase MCP (project `jolbbqojlfbfkehvvana`); ZIP only changed files.
 
-Last updated: 2 January 2027, after Phase 97.
+Last updated: 2 January 2027, after Phase 99.
 
 ## Working agreement
 - One builder holds the code at a time.
@@ -587,3 +587,10 @@ Still untested from earlier: signed-in live use of the team roles, studio blocks
 - New: `bookings.base_rate` (list price for the whole session, set by the database; old rows backfilled from current prices). Receipt uses it. Slot greying now uses IST even if the phone is on another time zone.
 - Tested: rolled-back SQL (past, midnight, overlap, cancel release, base_rate not editable), `node --check`, `node build.js`. NOT tested: two truly simultaneous requests, any screen.
 - OWNER MUST: upload `index.html` (includes Phase 96).
+
+## 2 January 2027: Phase 99, 30-day studio insights (Phase 98 skipped)
+- APPLIED live, do not rerun: `phase99_studio_insights`.
+- Workspace > Reports: four cards (booked hours, repeat musicians, peak slot, cancellations) for the owner; founder picks a studio. Staff and platform team see nothing and the database refuses them. Repeat rate counts only the 30-day window.
+- Phase 98 skipped: `sw.js` is already network only and offline/online messages exist.
+- Tested: rolled-back SQL roles and numbers, `node --check`, `node build.js`. NOT tested: any screen.
+- OWNER MUST: upload `index.html`.

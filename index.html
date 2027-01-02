@@ -8182,6 +8182,23 @@ async function openConsole(founder){
   wsEl('console-root').classList.add('open');
   await consoleShow('Today');
 }
+// Last 30 days for one studio. Owner and founder only; the database refuses everyone else.
+async function insightCards(){
+  if(ws.staff || ws.team) return '';
+  const id = ws.founder ? ws.insight || profile.ownedStudioId || (studios[0] || {}).id : profile.ownedStudioId;
+  if(!id) return '';
+  const pick = ws.founder ? '<select class="auth-input" aria-label="Studio for insights" onchange="ws.insight=this.value; consoleShow(\'Reports\')">'
+    + studios.map(x => '<option value="' + esc(x.id) + '"' + (x.id === id ? ' selected' : '') + '>' + esc(x.name) + '</option>').join('') + '</select>' : '';
+  const { data:d, error } = await sb.rpc('studio_insights', { p_studio:id });
+  const head = '<h3>Last 30 days</h3>' + pick;
+  if(error || !d) return head + '<p class="empty-note">Could not load the insights.</p>';
+  const card = (k, v, note) => '<div class="ws-card">' + k + '<b class="big">' + esc(v) + '</b>' + (note ? '<small>' + esc(note) + '</small>' : '') + '</div>';
+  return head + (d.sessions ? '' : '<p class="empty-note">No completed sessions in the last 30 days. Numbers appear after your first session is done.</p>')
+    + '<div class="ws-kpis">' + card('Booked hours', d.hours, d.sessions + (d.sessions === 1 ? ' session' : ' sessions'))
+    + card('Repeat musicians', d.sessions ? d.repeat_pct + '%' : '—', 'Came 2 or more times')
+    + card('Peak slot', d.peak_slot || '—', d.busiest_day ? 'Busiest: ' + d.busiest_day : '')
+    + card('Cancellations', d.cancelled, d.declined + ' declined') + '</div>';
+}
 // Sound Board's 10% on completed sessions. 1st-14th is due on the 15th, the rest on the 1st.
 async function commissionView(){
   const [b, p, t] = await Promise.all([must2(sb.rpc('commission_summary').range(0, 999)),
@@ -8384,12 +8401,13 @@ const wsViews = {
       + '<h3>Coupon codes</h3><input class="auth-input" id="ws-code" maxlength="20" placeholder="Code, e.g. JAM10" aria-label="Coupon code"><input class="auth-input" id="ws-pct" type="number" min="1" max="50" placeholder="Percent off (1 to 50)" aria-label="Percent off"><input class="auth-input" id="ws-max" type="number" min="1" placeholder="Total uses allowed (optional)" aria-label="Usage limit"><input class="auth-input" id="ws-exp" type="date" aria-label="Expiry date (optional)">' + (ws.founder ? '<select class="auth-input" id="ws-scope" aria-label="Where the code works"><option value="one">This studio only</option><option value="all">All studios</option></select>' : '') + '' + wsBtn('Create code', 'addCoupon()')
       + wsTable(['Code','Off','Applies to','Expires','Used',''], codes.map(c => [esc(c.code), c.percent + '%', esc(c.studio_id ? (studios.find(x => x.id === c.studio_id) || {}).name : 'All studios'), esc(c.expires || 'Never'), c.uses_count + (c.max_uses ? ' of ' + c.max_uses : ''), wsBtn(c.active ? 'Turn off' : 'Turn on', "toggleCoupon('" + escJs(c.id) + "'," + !c.active + ")") + (c.show_on_home === undefined ? '' : wsBtn(c.show_on_home ? 'Hide from Home' : 'Show on Home', "offerToggle('" + escJs(c.id) + "'," + !c.show_on_home + ")"))]), 'No codes yet.');
   },
-  Reports(){
+  async Reports(){
+    const insights = await insightCards();
     const month = ws.month || localDate(new Date()).slice(0,7);
     const list = ws.rows.filter(r => r.booking_date.startsWith(month));
     const sums = {};
     list.forEach(r => { const x = sums[r.studio] || (sums[r.studio] = { n:0, cancelled:0, booked:0, paid:0 }); x.n++; if(r.status === 'cancelled') x.cancelled++; if(['confirmed','completed'].includes(r.status)){ x.booked += Number(r.price); if(r.payment_status === 'paid') x.paid += Number(r.price); } });
-    return '<input class="auth-input" type="month" aria-label="Month" value="' + esc(month) + '" onchange="ws.month=this.value; consoleShow(\'Reports\')">'
+    return insights + '<h3>Monthly report</h3><input class="auth-input" type="month" aria-label="Month" value="' + esc(month) + '" onchange="ws.month=this.value; consoleShow(\'Reports\')">'
       + wsTable(['Studio','Requests','Cancelled','Booked value','Paid'], Object.entries(sums).map(([n, x]) => [esc(n), x.n, x.cancelled, rupees(x.booked), rupees(x.paid)]), 'No bookings in this month.') + wsBtn('Download CSV', 'downloadReport()');
   },
   async Team(){
