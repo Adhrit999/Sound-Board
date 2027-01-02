@@ -1468,6 +1468,18 @@ html,body,.screen,.ws-main{overscroll-behavior:none}
 #ptr{position:fixed;left:50%;top:calc(env(safe-area-inset-top,0px) - 46px);z-index:9500;width:38px;height:38px;margin-left:-19px;border-radius:50%;background:var(--surface,#1e1a15);box-shadow:0 6px 20px rgba(0,0,0,.4);display:grid;place-items:center;color:#f0a63c;font-size:22px;opacity:0;pointer-events:none}
 #ptr.go span{animation:ptr-spin .7s linear infinite}#ptr span{line-height:1}@keyframes ptr-spin{to{transform:rotate(360deg)}}
 </style>
+<style>
+/* Readable text can be selected and copied; controls cannot. */
+.app, .app *{-webkit-user-select:text;user-select:text}
+.app button, .app button *, .app [role="button"], .app [role="button"] *, .app .nav-item, .app .nav-item *{-webkit-user-select:none;user-select:none}
+/* Larger touch areas for small icon buttons; their size on screen is unchanged. */
+@media (pointer:coarse){
+  .search-clear-btn,.mic-btn,.map-ctrl-btn,.back-btn,.cal-nav-btn,.sheet-close,.fc-dots button{position:relative}
+  .search-clear-btn::after,.mic-btn::after,.map-ctrl-btn::after,.map-preview-close::after,.back-btn::after,.cal-nav-btn::after,.sheet-close::after,.fav-btn::after,.fc-dots button::after{content:"";position:absolute;top:-9px;right:-9px;bottom:-9px;left:-9px}
+  .map-ctrl-btn::after,.back-btn::after{top:-4px;right:-4px;bottom:-4px;left:-4px}
+  .fc-dots button::after{top:-10px;bottom:-10px;left:0;right:0}
+}
+</style>
 </head>
 <body>
 <div id="boot" role="status" aria-label="Loading Sound Board"><div class="eq"><i></i><i></i><i></i><i></i><i></i></div><div class="bn">Sound Board</div><div class="bar"><i></i></div></div>
@@ -1590,7 +1602,7 @@ setTimeout(bootFinish, 6000);
           <p class="auth-terms">By continuing you agree to Sound Board's Terms of Service and Privacy Policy.</p>
 
           <div class="auth-setup-note" id="auth-setup-note">
-            <b>Google sign-in is currently unavailable.</b> Open this file through a local server (not by double-clicking it) and add your own Google Client ID in the code — see the chat for exact steps. Until then, use Email above to try the app.
+            <b>Google sign-in is currently unavailable.</b> Please use email to continue.
           </div>
         </div>
 
