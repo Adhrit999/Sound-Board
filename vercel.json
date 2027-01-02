@@ -1,6 +1,7 @@
 {
   "buildCommand": "node build.js",
   "outputDirectory": "public",
+  "rewrites": [{ "source": "/s/:slug", "destination": "/api/studio-preview?slug=:slug" }],
   "headers": [
     {
       "source": "/(.*)",

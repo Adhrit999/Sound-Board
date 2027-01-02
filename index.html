@@ -4850,6 +4850,7 @@ setTimeout(bootFinish, 6000);
           hours: booking.hours,
           customer_note: noteVal || null,
           coupon_code: booking.coupon || null,
+          referral_code: (document.getElementById('booking-ref') || {}).value || null,
           addons: chosenAddons(),
           status: 'pending',
         }).select('id, price').single();
@@ -8716,6 +8717,12 @@ function addBookingOptions(d, slot){
   const note = document.createElement('div'); note.setAttribute('role', 'status');
   coupon.after(note);
   const extras = document.createElement('div'); coupon.before(extras);
+  if(BACKEND_ENABLED) sb.rpc('my_referral').then(({ data }) => {
+    if(!data) return;
+    const saved = sessionStorage.getItem('sb-ref') || '';
+    extras.insertAdjacentHTML('afterend', data.first ? '<input class="auth-input" id="booking-ref" maxlength="11" placeholder="Friend\'s referral code (optional)" aria-label="Referral code" value="' + esc(saved) + '"><p class="empty-note">5% off your first booking, applied when you send the request. It does not add to other discounts.</p>'
+      : data.rewards ? '<p class="empty-note">You have a 5% referral reward. It is used if it beats your other discounts.</p>' : '');
+  });
   let menu = [];
   const picked = () => [...extras.querySelectorAll('input:checked')].map(i => menu[i.value]);
   const extraCost = () => picked().reduce((sum, a) => sum + a.price * (a.per_hour ? chosenHours() : 1), 0);
@@ -10254,6 +10261,49 @@ body:has(#ai-fab:not([hidden])):has(#pin-strip):not(.on-home) .screen:not(#scree
 #ai-chat .ai-team{align-self:center;border:0;background:none;color:var(--text-dim,#b5ada0);font-size:13px;padding:8px 12px 10px}
 #ai-chat .ai-team u{color:var(--amber)}
 </style>
+<script>
+(function(){
+  const q = new URLSearchParams(location.search), path = location.pathname.match(/^\/s\/([a-z0-9-]+)/);
+  const want = q.get('studio') || (path && path[1]), ref = q.get('ref');
+  if(ref) sessionStorage.setItem('sb-ref', ref.toUpperCase().slice(0, 11));
+  if(want || ref) history.replaceState(history.state, '', '/');
+  if(!BACKEND_ENABLED) return;
+  const slugs = {};
+  sb.from('studios').select('id, slug').then(({ data }) => {
+    (data || []).forEach(x => slugs[x.id] = x.slug);
+    const hit = (data || []).find(x => x.slug === want);
+    if(!hit) return;
+    let tries = 0;
+    const timer = setInterval(() => {
+      const ready = !['auth', 'intro'].some(n => document.querySelector('#screen-' + n + '.active'));
+      if(ready && studios.some(s => s.id === hit.id)){ clearInterval(timer); openDetail(hit.id); }
+      else if(++tries > 240) clearInterval(timer);
+    }, 500);
+  });
+  async function send(text, url){
+    try {
+      if(navigator.share && matchMedia('(pointer: coarse)').matches) await navigator.share({ title:'Sound Board', text, url });
+      else { await navigator.clipboard.writeText(url); showToast('Link copied.'); }
+    } catch(e){ if(e.name !== 'AbortError') showToast('Copy this link: ' + url); }
+  }
+  const button = (label, run) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'reset-btn'; b.style.margin = '12px 16px'; b.textContent = label; b.onclick = run; return b; };
+  document.getElementById('screen-detail').prepend(button('Share studio', () => {
+    const slug = slugs[currentDetailId];
+    if(slug) send('Book this studio on Sound Board', location.origin + '/s/' + slug); else showToast('This studio cannot be shared yet.', 'error');
+  }));
+  let code = '';
+  const invite = button('Invite a friend: 5% off', () => send('Use my code ' + code + ' for 5% off your first studio booking', location.origin + '/?ref=' + code));
+  invite.hidden = true;
+  const profileScreen = document.getElementById('screen-profile');
+  profileScreen.prepend(invite);
+  new MutationObserver(async () => {
+    if(!profileScreen.classList.contains('active')) return;
+    const { data } = await sb.rpc('my_referral');
+    invite.hidden = !data;
+    if(data){ code = data.code; invite.textContent = 'Invite a friend (' + code + ')' + (data.rewards ? ' · rewards ready: ' + data.rewards : ''); }
+  }).observe(profileScreen, { attributes:true, attributeFilter:['class'] });
+})();
+</script>
 <script>
 // Returns the reason the text is refused, or '' to carry on (the database checks again).
 async function textProblem(kind, text){

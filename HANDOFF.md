@@ -540,3 +540,11 @@ Still untested from earlier: signed-in live use of the team roles, studio blocks
 - Not caught: numbers spelled in other ways, hidden in sentences over many messages, or sent as images.
 - Tested in the live database (rolled back): 17 filter samples, split number, unowned alert, customer cannot set vacation, vacation booking refused. NOT tested: signed in on the site.
 - OWNER MUST: upload `index.html`.
+
+## 2 January 2027: Phase 93, share links and friend referrals
+- APPLIED live, do not rerun: `phase93_share_and_referrals`. Studios now get slugs.
+- `/s/<slug>` (preview tags, `api/studio-preview.js`) and `?studio=<slug>` open the studio. Share button on studio page, invite button on Profile.
+- 5% for a first booking with a friend's code; the friend's PIN check-in gives the referrer one 5% reward. Never stacks. No referral discount on weekly repeats.
+- Open: who absorbs the 5% (studio or Sound Board). Payments are in person; the owner has not agreed this with studios.
+- Tested in rolled-back SQL: self-referral, friend price, coupon beats referral, reward after check-in and its use. Loyalty against referral not tested. NOT tested: any screen in a browser, the preview on Vercel, WhatsApp.
+- NOT built: phone push wiring, favourite-studio discount alerts, booking reminders, iOS tip. The studio address bar URL does not change while browsing.
