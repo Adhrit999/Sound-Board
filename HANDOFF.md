@@ -1,13 +1,36 @@
 # Sound Board: handoff
 
-## START HERE (2 January 2027)
-**Next job: Phase 100, live end-to-end check of studio claims and receipts, then the V1 Launch Checklist.**
-- Upload Phase 95 first. Then on the live site: apply as a second Google account, approve as founder, claim from the prompt. Also generate a link for an unowned studio and claim it while signed out.
-- After uploading Phase 96: open a confirmed booking, check Receipt totals, Copy summary and Print / Save PDF on a real phone.
-- Then work through "V1 Launch Checklist" below.
-- Rules: read only this section and the last 10 entries; grep, don't read all of `index.html`; run `node build.js` after editing; apply SQL with Supabase MCP (project `jolbbqojlfbfkehvvana`); ZIP only changed files.
+## START HERE: V1.0 Gold Master (2 January 2027)
+Code is feature complete. Do not add features before real studios are using it. Where older sections below disagree with this one, this one is right.
 
-Last updated: 2 January 2027, after Phase 99.
+### Launch checklist (in order)
+- [ ] Phone, live site: apply with a second Google account, approve as founder, claim from the prompt. Generate a link for an unowned studio and claim it while signed out.
+- [ ] Phone: book, accept, PIN check-in, chat, review. Open the Receipt; try Copy summary and Print / Save PDF.
+- [ ] Phone: Workspace > Reports as founder and as a studio owner (four insight cards). Confirm staff do not see them.
+- [ ] Turn off coupon `TEST10` before real customers (it is active, 10% off).
+- [ ] Decide on the sample owner of "Analog Attic" and the demo bookings.
+- [ ] Replace the 18 placeholder photos with real ones; then turn off the sample banner and remove unsigned samples.
+- [ ] Set the support email (Workspace > Settings).
+- [ ] Supabase: take a database backup; turn on leaked password protection (or disable email sign-up).
+- [ ] 2-step verification: Supabase, GitHub, Vercel, founder Google account.
+- [ ] Agree with studios who pays the 5% referral / loyalty discount.
+- [ ] Have someone qualified read Privacy and Terms.
+
+### Architecture
+- Static front end in `index.html` (plus `sw.js`, `manifest.webmanifest`), built by `node build.js` into `public/`, hosted on Vercel. Env: `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`, `VITE_GOOGLE_MAPS_API_KEY`.
+- `api/studio-preview.js` serves `/s/:slug` link previews (rewrite in `vercel.json`). `api/create-order.mjs` and `api/payment-webhook.mjs` are Razorpay, switched off.
+- Supabase project `jolbbqojlfbfkehvvana` (Singapore): Postgres, Google sign-in, storage, realtime. Edge Functions `moderate`, `help`, `send-push` live only in Supabase, not in this repo.
+
+### Security model
+- Rules are enforced in the database (row access rules, triggers, checked functions), not in the page.
+- One founder (`founder_lock`). Studio owner = `studios.owner_id`. Staff: manager, editor, view only. Platform team: limited roles.
+- `guard_studio`: only the founder changes owner, publish, pause or cover. The one exception is a valid claim.
+- Banned users and replaced logins are refused.
+
+### Since Phase 90
+Vacation mode; unowned-studio alerts; anti-bypass chat; WhatsApp previews and share links; friend referrals (at most 2 referrer rewards); push notifications; studio claim links; session receipts; IST slot lock, past and midnight guards; saved base rate; owner 30-day insights. Phase 98 skipped (`sw.js` already network only).
+
+Rules for builders: read this section and the last 10 entries; grep `index.html`; run `node build.js`; apply SQL with Supabase MCP; ZIP only changed files.
 
 ## Working agreement
 - One builder holds the code at a time.
@@ -594,3 +617,11 @@ Still untested from earlier: signed-in live use of the team roles, studio blocks
 - Phase 98 skipped: `sw.js` is already network only and offline/online messages exist.
 - Tested: rolled-back SQL roles and numbers, `node --check`, `node build.js`. NOT tested: any screen.
 - OWNER MUST: upload `index.html`.
+
+## 2 January 2027: Phase 100, V1.0 audit (no code or schema changes)
+- Data: 6 studios (Analog Attic has an owner), 18 photos, 13 bookings (2 confirmed, 2 completed, 4 cancelled, 5 declined), `TEST10` active, 1 founder, 3 Google accounts, no test users. 1 feedback message and 1 chat message exist.
+- Rolled-back attacks as anon, customer, view-only staff and banned manager (insights, claim link, claims table, owner change, approve, team_act, ban, role, become founder, take studio, price, confirm booking, read others' bookings): all refused. Platform team roles not retested (see Phase 86).
+- `node build.js` clean, scripts pass `node --check`, `vercel.json` valid, no secret keys or debug output found.
+- OPEN, cannot fix from here: PostGIS table `spatial_ref_sys` can be changed by anyone holding the public key (owned by `supabase_admin`; revoke has no effect). It holds no user data; it is map reference data, and the app does not call the `studios_near` distance search. Ask Supabase support to lock it.
+- Advisor warnings left as is: signed-in functions (they check roles inside), tables with no access rules (closed on purpose), `postgis` and `pg_net` in public, leaked password protection off.
+- NOT tested: live signed-in use, real phone, live `/s/:slug` preview, Edge Functions, `api/`.
