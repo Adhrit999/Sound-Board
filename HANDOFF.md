@@ -476,3 +476,10 @@ Still untested from earlier: signed-in live use of the team roles, studio blocks
 - Fake backend at 390 and 1280 px: staff tabs and booking buttons per role, pricing buttons.
 - NOT tested: signed in live, real file upload/removal through Storage, founder approving the held edit.
 - Owner decided: new staff start as View only (`phase85_staff_default_viewer`, applied live; included in the phase85 SQL file). No staff rows existed at the time.
+
+## 2 January 2027: Phase 86, founder moderation, bans, platform team
+- APPLIED live, do not rerun: `phase86_held_edit_notice`. The studio owner is now told when a held edit is approved or rejected; acting on an already handled edit shows an error.
+- Front end: moderators no longer get a Ban button on studio owners.
+- Live database, temporary users, rolled back: held edit approve/reject (founder only), junk/unchecked/refused appeal keeps the one try, second appeal refused, studio block/unblock (booking and waitlist), support/moderator/co-founder limits, founder decisions not reversible, 5 a day limit. Team members and ordinary users refused on founder actions.
+- Fake backend at 390 and 1280 px: ban screen and appeal, founder Support, team workspace tabs and user buttons.
+- NOT tested: signed in live, real AI verdicts, real push.

@@ -8447,7 +8447,7 @@ async function teamUsers(){
   const { data, error } = await sb.rpc('team_view', { p_section:'users', p_query:q });
   if(turn !== ws.userTurn || !wsEl('ws-team-users')) return;
   wsEl('ws-team-users').innerHTML = error ? '<p class="empty-note">' + esc(error.message) + '</p>'
-    : wsTable(['Email','Type','Status',''], data.map(u => [esc(u.email), roleLabel(u.role), u.banned ? 'Banned' : 'Active', wsBtn(u.banned ? 'Unban' : 'Ban', "teamAct('" + (u.banned ? 'unban' : 'ban') + "','" + escJs(u.id) + "')")]), q.length < 3 ? '' : 'No users found.');
+    : wsTable(['Email','Type','Status',''], data.map(u => [esc(u.email), roleLabel(u.role), u.banned ? 'Banned' : 'Active', ws.team === 'moderator' && u.role !== 'user' ? 'Co-founder only' : wsBtn(u.banned ? 'Unban' : 'Ban', "teamAct('" + (u.banned ? 'unban' : 'ban') + "','" + escJs(u.id) + "')")]), q.length < 3 ? '' : 'No users found.');
 }
 async function teamAct(action, id){
   let text = null;
