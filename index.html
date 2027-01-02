@@ -1953,11 +1953,13 @@ setTimeout(bootFinish, 6000);
           <div class="notif-blocked-msg" id="notif-blocked-msg" style="display:none; padding:10px 14px; font-size:13px; color:var(--text-faint); line-height:1.5; border-top:1px solid var(--border);">
             Notifications are blocked for this site. To get booking reminders, enable notifications for Sound Board in your browser's site settings.
           </div>
+          <div class="setting-row"><div><div class="setting-label">Bookings and chat</div><div class="setting-sub">Requests, changes, cancellations and messages</div></div><div class="toggle on" id="pref-bookings" onclick="togglePref(this, 'bookings')" role="switch" tabindex="0" aria-checked="true" aria-label="Bookings and chat"></div></div>
+          <div class="setting-row"><div><div class="setting-label">Session reminders</div><div class="setting-sub">A day and an hour before, with your PIN</div></div><div class="toggle on" id="pref-reminders" onclick="togglePref(this, 'reminders')" role="switch" tabindex="0" aria-checked="true" aria-label="Session reminders"></div></div>
           <div class="setting-row">
-            <div><div class="setting-label">New offers</div><div class="setting-sub">Deals from studios you follow</div></div>
-            <div class="toggle on" id="offers-toggle" onclick="onToggleSetting(this, 'offersEnabled')" role="switch" tabindex="0" aria-checked="true" aria-label="New offers"></div>
+            <div><div class="setting-label">Favourite studio discounts</div><div class="setting-sub">When a studio you saved has an offer</div></div>
+            <div class="toggle on" id="offers-toggle" onclick="togglePref(this, 'offers')" role="switch" tabindex="0" aria-checked="true" aria-label="New offers"></div>
           </div>
-          <div class="setting-row">
+          <div class="setting-row" style="display:none">
             <div><div class="setting-label">Product updates</div></div>
             <div class="toggle" id="updates-toggle" onclick="onToggleSetting(this, 'updatesEnabled')" role="switch" tabindex="0" aria-checked="false" aria-label="Product updates"></div>
           </div>
@@ -8720,8 +8722,11 @@ function addBookingOptions(d, slot){
   if(BACKEND_ENABLED) sb.rpc('my_referral').then(({ data }) => {
     if(!data) return;
     const saved = sessionStorage.getItem('sb-ref') || '';
-    extras.insertAdjacentHTML('afterend', data.first ? '<input class="auth-input" id="booking-ref" maxlength="11" placeholder="Friend\'s referral code (optional)" aria-label="Referral code" value="' + esc(saved) + '"><p class="empty-note">5% off your first booking, applied when you send the request. It does not add to other discounts.</p>'
+    extras.insertAdjacentHTML('afterend', data.first ? '<input class="auth-input" id="booking-ref" maxlength="11" placeholder="Friend\'s referral code (optional)" aria-label="Referral code" value="' + esc(saved) + '"><p class="empty-note">5% off your first booking. It does not add to other discounts.</p>'
       : data.rewards ? '<p class="empty-note">You have a 5% referral reward. It is used if it beats your other discounts.</p>' : '');
+    const field = document.getElementById('booking-ref');
+    if(field) field.onchange = () => total();
+    total();
   });
   let menu = [];
   const picked = () => [...extras.querySelectorAll('input:checked')].map(i => menu[i.value]);
@@ -8763,10 +8768,22 @@ function addBookingOptions(d, slot){
       if(mine !== run) return;
       if(q.error) problem = q.error.code === 'P0001' ? q.error.message : 'Could not check the price.'; else price = Number(q.data);
     }
+    let referred = false;
+    if(BACKEND_ENABLED && !problem && weeks === 1){
+      const { data:me } = await sb.rpc('my_referral'), typed = (document.getElementById('booking-ref') || {}).value || '';
+      const ok = me && (me.first ? typed.trim() && (await sb.rpc('referral_ok', { p_code:typed })).data : me.rewards > 0);
+      if(ok){
+        const full = await sb.rpc('quote_booking', { p_studio: d.id, p_time: slot, p_hours: chosenHours(), p_code: null });
+        const offer = Math.round(Number(full.data) * 0.95);
+        if(!full.error && offer < price){ price = offer; referred = true; }
+      }
+      if(mine !== run) return;
+    }
     if(BACKEND_ENABLED && !problem) window.lastQuote = price;
+    if(referred) note.innerHTML = '<p class="empty-note">5% referral discount included.</p>';
     const code = coupon.value.trim().toUpperCase();
     if(code && BACKEND_ENABLED && !problem && weeks > 1) note.innerHTML = '<p class="empty-note">For a weekly series you get your code or the repeat discount, whichever saves more.</p>';
-    else if(code && BACKEND_ENABLED && !problem){
+    else if(code && BACKEND_ENABLED && !problem && !referred){
       const full = await sb.rpc('quote_booking', { p_studio: d.id, p_time: slot, p_hours: chosenHours(), p_code: null });
       if(mine !== run) return;
       const saved = Number(full.data) - price;
@@ -9970,6 +9987,7 @@ async function openNotification(id){
       if(section) return await show(true, section);
       if(t.startsWith('Text needs a look')) return await show(true, 'Support');
     }
+    if(t === 'Offer at a favourite studio' && studio) return openDetail(studio.id);
     if(t === 'You joined the Sound Board team') return await openTeamWorkspace();
     if(t === 'New report'){ nav('messages'); const tab = [...document.querySelectorAll('#screen-messages button')].find(b => /^Reports/.test(b.textContent.trim())); if(tab) tab.click(); return; }
     if(t === 'New message' && n.booking_id) return openChat(n.booking_id);
@@ -10302,6 +10320,45 @@ body:has(#ai-fab:not([hidden])):has(#pin-strip):not(.on-home) .screen:not(#scree
     invite.hidden = !data;
     if(data){ code = data.code; invite.textContent = 'Invite a friend (' + code + ')' + (data.rewards ? ' · rewards ready: ' + data.rewards : ''); }
   }).observe(profileScreen, { attributes:true, attributeFilter:['class'] });
+})();
+</script>
+<script>
+async function togglePref(el, key){
+  const on = !el.classList.contains('on');
+  const { error } = await sb.rpc('set_notify_pref', { p_key:key, p_on:on });
+  if(error){ showToast('That did not save.', 'error'); return; }
+  el.classList.toggle('on', on); el.setAttribute('aria-checked', on);
+}
+(function(){
+  if(!BACKEND_ENABLED) return;
+  const page = document.getElementById('screen-settings-notifications');
+  new MutationObserver(async () => {
+    if(!page.classList.contains('active') || !profile.supabaseUserId) return;
+    const { data } = await sb.from('profiles').select('notify_prefs').eq('id', profile.supabaseUserId).single();
+    const prefs = (data && data.notify_prefs) || {};
+    [['pref-bookings','bookings'], ['pref-reminders','reminders'], ['offers-toggle','offers']].forEach(([id, k]) => {
+      const el = document.getElementById(id); el.classList.toggle('on', prefs[k] !== false); el.setAttribute('aria-checked', prefs[k] !== false);
+    });
+  }).observe(page, { attributes:true, attributeFilter:['class'] });
+
+  // One-tap prompt. iPhones only allow alerts for apps added to the Home Screen.
+  const ios = /iPhone|iPad|iPod/.test(navigator.userAgent) && !navigator.standalone;
+  const can = 'Notification' in window && 'PushManager' in window;
+  if(!ios && (!can || Notification.permission !== 'default')) return;
+  if(localStorage.getItem('sb-alerts-later')) return;
+  const bar = document.createElement('div'); bar.className = 'ws-card'; bar.style.margin = '12px 16px';
+  bar.innerHTML = '<p class="empty-note">' + (ios ? 'On iPhone, open this site in Safari, tap Share, then Add to Home Screen to get alerts.' : 'Get booking updates and reminders on your lock screen.') + '</p>'
+    + (ios ? '' : '<button type="button" class="ws-btn">Enable phone alerts</button>') + '<button type="button" class="ws-btn">Not now</button>';
+  const buttons = bar.querySelectorAll('button');
+  buttons[buttons.length - 1].onclick = () => { localStorage.setItem('sb-alerts-later', '1'); bar.remove(); };
+  if(!ios) buttons[0].onclick = async () => {
+    if(await Notification.requestPermission() === 'granted'){
+      if(profile.settings){ profile.settings.remindersEnabled = true; profile.settings.notificationPermission = 'granted'; saveProfile(); }
+      syncPush(); showToast('Phone alerts are on.');
+    }
+    bar.remove();
+  };
+  document.getElementById('screen-profile').prepend(bar);
 })();
 </script>
 <script>
