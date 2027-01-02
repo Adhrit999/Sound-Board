@@ -652,3 +652,4 @@ Still untested from earlier: signed-in live use of the team roles, studio blocks
 - Compact PIN card, even detail buttons, no overscroll bounce, custom pull to refresh.
 - Tested: `node --check`, `node build.js`. NOT tested: any screen or touch. OWNER MUST: upload `index.html`.
 - Phase 104, APPLIED live: `phase104_referrer_only_discount` (friend gets no discount; referrer keeps 5%, max 2). Wording updated. Untested with a booking. OWNER MUST: upload `index.html`.
+- Copy pass (2 Jan 2027): tutorial, "Explain this page" and awkward user-facing text rewritten in plain professional English; "Inside" label removed. Tested: `node --check`, `node build.js`. Not checked on screen. OWNER MUST: upload `index.html`.

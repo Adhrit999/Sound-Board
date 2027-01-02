@@ -1590,7 +1590,7 @@ setTimeout(bootFinish, 6000);
           <p class="auth-terms">By continuing you agree to Sound Board's Terms of Service and Privacy Policy.</p>
 
           <div class="auth-setup-note" id="auth-setup-note">
-            <b>Google Sign-In needs setup first.</b> Open this file through a local server (not by double-clicking it) and add your own Google Client ID in the code — see the chat for exact steps. Until then, use Email above to try the app.
+            <b>Google sign-in is currently unavailable.</b> Open this file through a local server (not by double-clicking it) and add your own Google Client ID in the code — see the chat for exact steps. Until then, use Email above to try the app.
           </div>
         </div>
 
@@ -1713,7 +1713,7 @@ setTimeout(bootFinish, 6000);
       <div class="section">
         <div class="update-strip">
           <div class="update-dot"></div>
-          <p><b>Sound Board 1.0 is live.</b> New studios are added every week — check back often.</p>
+          <p><b>Sound Board 1.0 is live.</b> New studios will appear here as they join.</p>
         </div>
       </div>
      </div>
@@ -2219,7 +2219,7 @@ setTimeout(bootFinish, 6000);
         </div>
 
         <div class="dash-panel" id="fd-panel-system">
-          <div class="empty-note">System-level configuration isn't connected yet.<br>This section is structurally ready — wire it to real platform settings on the backend when that's built.</div>
+          <div class="empty-note">System-level configuration isn't connected yet.<br>Platform settings are not available yet.</div>
         </div>
         </div>
       </div>
@@ -2733,11 +2733,11 @@ setTimeout(bootFinish, 6000);
   function bookingErrorText(err){
     const m = (err && err.message) || '';
     const c = (err && err.code) || '';
-    if(/failed to fetch|networkerror|load failed/i.test(m)) return 'Cannot reach the database. Check that the Supabase project is running.';
+    if(/failed to fetch|networkerror|load failed/i.test(m)) return 'Cannot reach the database. Please try again shortly.';
     if(c === '23505') return 'Someone just took that slot. Pick another time.';
     if(c === 'P0001') return m;
-    if(c === '23503') return 'This studio or your profile is missing in the database (23503).';
-    if(c === '42501') return 'The database blocked this booking (permissions, 42501).';
+    if(c === '23503') return 'We could not find this studio or your profile. Reload and try again.';
+    if(c === '42501') return 'You do not have permission to make this booking.';
     return 'Booking failed: ' + (m || 'unknown error') + (c ? ' (' + c + ')' : '');
   }
 
@@ -4901,7 +4901,7 @@ setTimeout(bootFinish, 6000);
 
       } catch(err){
         if(confirmBtn){ confirmBtn.disabled = false; confirmBtn.textContent = 'Confirm Booking'; }
-        console.error('Booking insert failed:', err);
+        console.error('Could not complete the booking:', err);
         showToast(bookingErrorText(err), 'error');
         return;
       }
@@ -5885,8 +5885,8 @@ setTimeout(bootFinish, 6000);
     openSettingsSubpage('Rate the App', '<div style="text-align:center; padding:6px 0 16px; color:var(--text-dim); font-size:14px; line-height:1.7;">'
       + 'Enjoying Sound Board so far?'
       + '<div style="font-size:26px; letter-spacing:4px; margin:16px 0;">⭐⭐⭐⭐⭐</div>'
-      + 'This demo doesn\'t submit anywhere yet — this is a placeholder for the real App Store / Play Store rating prompt.</div>'
-      + '<button class="apply-btn" style="width:100%;" onclick="closeSubpage(); showToast(\'Thanks for the love! 🎸\');">Rate 5 stars</button>');
+      + 'Ratings are not submitted yet. App Store and Play Store ratings will be available once the app is listed.</div>'
+      + '<button class="apply-btn" style="width:100%;" onclick="closeSubpage(); showToast(\'Thank you for your rating.\');">Rate 5 stars</button>');
   }
 
   function confirmResetOnboarding(){
@@ -7218,7 +7218,7 @@ setTimeout(bootFinish, 6000);
     if(!s) return;
     if(BACKEND_ENABLED){
       try { await must(sb.from('studio_blocked_slots').delete().eq('id', id)); }
-      catch(err){ showToast('Could not remove — check your Supabase config.', 'error'); return; }
+      catch(err){ showToast('Could not remove. Please try again.', 'error'); return; }
     } else {
       const state = seedDemoStudioState(s.id);
       state.blocked = state.blocked.filter(b => b.id !== id);
@@ -7306,7 +7306,7 @@ setTimeout(bootFinish, 6000);
       await must(sb.from('studio_photos').insert({ studio_id: s.id, url: urlData.publicUrl }));
       showToast('Photo uploaded. It appears after Sound Board approves it.');
     } catch(err){
-      showToast('Photo upload failed — check your Supabase Storage config.', 'error');
+      showToast('Photo upload failed. Please try again.', 'error');
     }
   }
 
@@ -8236,7 +8236,7 @@ async function insightCards(){
   if(ws.staff || ws.team) return '';
   const id = ws.founder ? ws.insight || profile.ownedStudioId || (studios[0] || {}).id : profile.ownedStudioId;
   if(!id) return '';
-  const pick = ws.founder ? '<select class="auth-input" aria-label="Studio for insights" onchange="ws.insight=this.value; consoleShow(\'Reports\')">'
+  const pick = ws.founder ? '<select class="auth-input" aria-label="Select a studio" onchange="ws.insight=this.value; consoleShow(\'Reports\')">'
     + studios.map(x => '<option value="' + esc(x.id) + '"' + (x.id === id ? ' selected' : '') + '>' + esc(x.name) + '</option>').join('') + '</select>' : '';
   const { data:d, error } = await sb.rpc('studio_insights', { p_studio:id });
   const head = '<h3>Last 30 days</h3>' + pick;
@@ -8402,7 +8402,7 @@ const wsViews = {
   async Support(){
     const list = await must2(sb.from('feedback').select('id, message, resolved, reply, created_at, profiles(email)').order('resolved').order('created_at', { ascending:false }).limit(200));
     const checks = await must2(sb.rpc('ai_list'));
-    const held = checks.length ? '<h3>Text the checker was unsure about</h3>' + wsTable(['Type','Text','Why',''], checks.map(c => [esc(c.kind), Object.entries(c.content).map(([k, v]) => '<b>' + esc(k) + ':</b> ' + esc(v)).join('<br>'), esc(c.note),
+    const held = checks.length ? '<h3>Content awaiting review</h3>' + wsTable(['Type','Text','Why',''], checks.map(c => [esc(c.kind), Object.entries(c.content).map(([k, v]) => '<b>' + esc(k) + ':</b> ' + esc(v)).join('<br>'), esc(c.note),
       c.status === 'held' ? wsBtn('Publish', 'resolveCheck(' + Number(c.id) + ',true)') + wsBtn('Keep old', 'resolveCheck(' + Number(c.id) + ',false)') : wsBtn('Dismiss', 'resolveCheck(' + Number(c.id) + ',false)')]), '') + '<h3>Messages</h3>' : '';
     return held + wsTable(['From','Message','Sent',''], list.map(f => [esc(f.profiles && f.profiles.email), esc(f.message) + (f.reply ? '<br><small>You replied: ' + esc(f.reply) + '</small>' : ''), new Date(f.created_at).toLocaleDateString('en-IN'),
       (f.resolved ? 'Resolved ' : '') + (!f.resolved && /^REVIEW REPORT [0-9a-f-]{36}:/.test(f.message) ? wsBtn('Remove review', "removeReview('" + f.message.slice(14, 50) + "')") + ' ' : '') + wsBtn('Reply', "answerTicket('" + escJs(f.id) + "',false)") + (f.resolved ? '' : ' ' + wsBtn('Mark resolved', "answerTicket('" + escJs(f.id) + "',true)"))]), 'No reports.');
@@ -9171,7 +9171,7 @@ async function joinWaitlist(){
       + '<h3>Cancellation policy</h3><p class="empty-note">The same for every studio: free while pending; once confirmed, up to 24 hours before the session.</p>';
     const set = await sb.from('platform_settings').select('*').eq('id', 1).single();
     const health = await sb.rpc('system_health');
-    const platformCard = set.error ? '<p class="empty-note">These need the phase 20 database update.</p>'
+    const platformCard = set.error ? '<p class="empty-note">These settings are currently unavailable.</p>'
       : '<label><input type="checkbox" id="ws-banner"' + (set.data.sample_banner ? ' checked' : '') + '> Show the “sample studios” banner</label>'
         + '<input class="auth-input" id="ws-email" type="email" placeholder="Support email shown to users" aria-label="Support email" value="' + esc(set.data.support_email || '') + '">' + wsBtn('Save', 'savePlatform()');
     const run = health.data;
@@ -9638,7 +9638,7 @@ dialog.chatx .sheet-x:focus:not(:focus-visible){outline:none}
     const { data, error } = await sb.rpc('session_current');
     if(!error && data === false){ mine = ''; await stopPush(); await sb.auth.signOut({ scope:'local' }); try { sessionStorage.setItem('sb_kicked', '1'); } catch(e){} location.reload(); }
   }, 15000);
-  try { if(sessionStorage.getItem('sb_kicked')){ sessionStorage.removeItem('sb_kicked'); setTimeout(() => showToast('You were signed out because this account logged in on another device.', 'error'), 800); } } catch(e){}
+  try { if(sessionStorage.getItem('sb_kicked')){ sessionStorage.removeItem('sb_kicked'); setTimeout(() => showToast('You were signed out because this account signed in on another device.', 'error'), 800); } } catch(e){}
 })();
 </script>
 <style>
@@ -10075,7 +10075,7 @@ async function openNotification(id){
     if(founder){
       const section = { 'Ban appeal':'Users', 'New support message':'Support', 'Account deletion request':'Support', 'New studio application':'Applications', 'Listing edited':'Studios', 'A studio blocked a customer':'Reviews', 'Team action':'Platform team' }[t];
       if(section) return await show(true, section);
-      if(t.startsWith('Text needs a look')) return await show(true, 'Support');
+      if(t.startsWith('Content needs review')) return await show(true, 'Support');
     }
     if(t === 'Offer at a favourite studio' && studio) return openDetail(studio.id);
     if(t === 'You joined the Sound Board team') return await openTeamWorkspace();
@@ -10376,7 +10376,7 @@ body:has(#ai-fab:not([hidden])):has(#pin-strip):not(.on-home) .screen:not(#scree
   if(claim) sessionStorage.setItem('sb-claim', claim.slice(0, 80));
   if(ref){ sessionStorage.setItem('sb-ref', ref.toUpperCase().slice(0, 11));
     const n = document.createElement('button'); n.type = 'button'; n.className = 'ref-banner'; n.setAttribute('role', 'status');
-    n.textContent = 'Invite applied! It counts when you book and check in.  ✕'; n.onclick = () => n.remove(); document.body.append(n); }
+    n.textContent = 'Invite applied. It counts once you book and check in.  ✕'; n.onclick = () => n.remove(); document.body.append(n); }
   if(want || ref || claim) history.replaceState(history.state, '', '/');
   if(!BACKEND_ENABLED) return;
   const slugs = window.sbSlugs = {};
@@ -10755,27 +10755,27 @@ dialog.tour::backdrop{background:transparent}
 // Spotlight tour of the Workspace. Steps come from the tabs this person actually has, so each role gets its own.
 (function(){
   const INFO = {
-    'Today':'Start here each day.|Requests under “Needs a reply” are waiting for you to accept or decline.|Today’s sessions: when a musician arrives, ask for their PIN and check them in.',
-    'Bookings':'Every booking in one list.|Tap one to see the customer, time and note.|Accept or decline requests and message the musician.|Export CSV downloads the list.',
-    'Calendar':'Your week, laid out by day.|Tap a booking to open it.|Press Today to jump back to this week.',
-    'Block time':'Use this for repairs, private sessions or days off.|Pick the date and time, then Block.|Unblock opens it for booking again.',
-    'Pricing':'Set a different price per time slot; blank uses your normal rate.|Create coupons, a weekly repeat discount, add-ons and loyalty.|List your gear and upload 2 short room samples.|Set weekly closed days and add more rooms.',
-    'Reports':'Last 30 days: booked hours, repeat musicians, peak slot and cancellations.|Pick a month for the monthly report.|Download CSV for your own records.',
-    'Commission':'Sound Board takes 10% of completed bookings.|Founding partner studios pay nothing for the first 30 days.|Settle by UPI or bank transfer on the 1st and 15th.',
-    'Customers':'The musicians who have booked.|Use it to spot your regulars.',
-    'Reviews':'See what musicians say after sessions.|Report a review that breaks the rules.',
-    'Team':'Add staff and choose what they can do.|View only: sees bookings and chats.|Editor: also replies, accepts, checks in and blocks time.|Manager: the highest staff role.',
-    'Settings':'Edit listing: name, description, address, phone, time slots and photos.|Check opening days, prices and the cancellation policy.',
-    'Studios':'Every studio on the platform.|Manage opens one; Pause hides it, Resume brings it back.|Claim link lets an owner take over an unowned studio.',
-    'Users':'Every account.|Change roles, suspend or ban, and restore.',
-    'Applications':'Studios asking to join.|Approve gives the applicant a claim prompt; Reject turns them down.|Then verify the studio so it goes live.',
-    'Support':'Messages and reports from users.|Text the checker was unsure about: Publish it or keep the old version.|Mark resolved when done.',
-    'Announcements':'Write once and press Send to all users.|Read it over first, as everyone gets it.',
-    'Activity':'A record of important actions: who did what, and when.',
-    'Platform team':'Give helpers limited platform access.|Remove it at any time.|Team history cannot be edited.',
+    'Today':'Your daily overview.|Review booking requests under “Needs a reply”.|When a musician arrives, enter their PIN under Today’s sessions to check them in.',
+    'Bookings':'All your bookings in one place.|Select a booking to view the customer, time and note.|Accept or decline requests and message the musician.|Export the list as a CSV file.',
+    'Calendar':'Your weekly schedule.|Select a booking to view its details.|Use Today to return to the current week.',
+    'Block time':'Reserve time for repairs, private sessions or days off.|Choose a date and time, then select Block.|Select Unblock to reopen a slot.',
+    'Pricing':'Set rates by time slot. Blank fields use your standard rate.|Create coupons, weekly repeat discounts, add-ons and loyalty rewards.|List your equipment and upload up to 2 room samples.|Set weekly closing days and manage additional rooms.',
+    'Reports':'Booked hours, repeat musicians, peak slot and cancellations for the last 30 days.|Select a month to view its report.|Download a CSV file for your records.',
+    'Commission':'Sound Board charges 10% on completed bookings.|Founding partner studios pay no commission for the first 30 days.|Settle by UPI or bank transfer on the 1st and 15th.',
+    'Customers':'Musicians who have booked your studio.|See who your regulars are.',
+    'Reviews':'Read feedback from completed sessions.|Report any review that breaks the guidelines.',
+    'Team':'Add staff and set their access.|View only: view bookings and chats.|Editor: reply, accept requests, check in musicians and block time.|Manager: the highest level of staff access.',
+    'Settings':'Edit your name, description, address, phone number, time slots and photos.|Review opening days, prices and the cancellation policy.',
+    'Studios':'All studios on the platform.|Manage opens a studio. Pause hides it and Resume restores it.|Use a claim link to hand an unclaimed studio to its owner.',
+    'Users':'All accounts.|Change roles, suspend, ban or restore users.',
+    'Applications':'Studios that have applied to join.|Approve invites the applicant to claim the studio. Reject declines the application.|Verify the studio to publish it.',
+    'Support':'User messages and reports.|For flagged content, publish the change or keep the previous version.|Mark items resolved once handled.',
+    'Announcements':'Send a message to all users.|Review it carefully before selecting Send to all users.',
+    'Activity':'A record of important actions, who took them and when.',
+    'Platform team':'Give team members limited platform access.|You can remove access at any time.|Team history cannot be edited.',
   };
   let open = false, asked = false, driving = false;
-  const HELP = [[/needs a reply/i,'New requests land here. Accept to confirm the slot, or decline to free it.'],[/today.s sessions/i,'Who is coming today. Ask for the PIN at the door to check them in.'],[/last 30 days/i,'Your last month at a glance: booked hours, repeat musicians, peak slot and cancellations.'],[/monthly report/i,'Pick a month to see its totals, then download them as a CSV.'],[/price by time/i,'Give busy hours a higher price. Leave a box empty to use your normal rate, then Save prices.'],[/weekly repeat/i,'Reward musicians who book the same slot every week.'],[/add-ons/i,'Extras people can add to a booking, and the loyalty discount switch.'],[/gear/i,'List what is in the room so musicians know what to bring.'],[/room samples/i,'Upload short clips so people can hear the room.'],[/closed every week/i,'Tick the days you never open. They cannot be booked.'],[/coupon/i,'Create discount codes and switch them on or off.'],[/^rooms$/i,'More than one room? Add each with its own price. Musicians choose on your studio page.'],[/delete studio/i,'Removes a test or junk studio for good. Studios with confirmed bookings are refused.'],[/finish setting up/i,'Your checklist to go live. Tick every item, then Send for review.'],[/founding partner/i,'Choose a studio and set how long it pays no commission.'],[/listing details/i,'Press Edit listing to change your description, address, phone, time slots and photos.'],[/cancellation/i,'The rule musicians see before they book.'],[/photos waiting/i,'New photos stay hidden until approved here.'],[/team history/i,'A permanent record of team changes.'],[/messages/i,'What users have written in. Replying is up to you.']];
+  const HELP = [[/needs a reply/i,'New booking requests. Accept to confirm the slot, or decline to release it.'],[/today.s sessions/i,'Musicians booked for today. Ask for their PIN on arrival to check them in.'],[/last 30 days/i,'Booked hours, repeat musicians, peak slot and cancellations from the past 30 days.'],[/monthly report/i,'Select a month to view its totals and download them as a CSV file.'],[/price by time/i,'Set higher rates for busy hours, then select Save prices. Blank fields use your standard rate.'],[/weekly repeat/i,'Offer a discount to musicians who book the same slot every week.'],[/add-ons/i,'Manage optional extras and the loyalty discount.'],[/gear/i,'List your equipment so musicians know what to bring.'],[/room samples/i,'Upload short clips so musicians can hear the room.'],[/closed every week/i,'Select your weekly closing days. These cannot be booked.'],[/coupon/i,'Create discount codes and turn them on or off.'],[/^rooms$/i,'Add each room with its own price. Musicians choose one on your studio page.'],[/delete studio/i,'Permanently remove a test or invalid studio. Studios with confirmed bookings cannot be deleted.'],[/finish setting up/i,'Complete every item on the checklist, then select Send for review.'],[/founding partner/i,'Choose a studio and set its commission-free period.'],[/listing details/i,'Select Edit listing to update your description, address, phone number, time slots and photos.'],[/cancellation/i,'The policy musicians see before booking.'],[/photos waiting/i,'New photos remain hidden until approved.'],[/team history/i,'A permanent record of team changes.'],[/messages/i,'Messages from users.']];
   function parts(){
     const out = []; let cur = null;
     [...document.getElementById('ws-main').children].filter(e => e.tagName !== 'H2' && e.offsetHeight > 4).forEach(e => {
@@ -10783,7 +10783,7 @@ dialog.tour::backdrop{background:transparent}
       if(h){ const p = { title:h.textContent.trim(), els:[e] }; out.push(p); cur = own ? p : null; }
       else if(cur) cur.els.push(e);
       else {
-        const title = e.matches('.ws-kpis') ? 'Key numbers' : e.querySelector('table') || e.matches('table') ? 'Your list' : e.matches('select,input') || e.querySelector('select,input') ? 'Choose what to show' : e.matches('button') || e.querySelector('button') ? 'Actions' : 'What you see here';
+        const title = e.matches('.ws-kpis') ? 'Key figures' : e.querySelector('table') || e.matches('table') ? 'List' : e.matches('select,input') || e.querySelector('select,input') ? 'Filters' : e.matches('button') || e.querySelector('button') ? 'Actions' : 'Overview';
         const last = out[out.length - 1];
         if(last && last.title === title) last.els.push(e); else out.push({ title, els:[e] });
       }
@@ -10794,7 +10794,7 @@ dialog.tour::backdrop{background:transparent}
     const known = HELP.find(x => x[0].test(p.title)); if(known) return known[1];
     const find = q => p.els.flatMap(e => [...(e.matches(q) ? [e] : []), ...e.querySelectorAll(q)]);
     const note = find('.empty-note')[0]?.textContent.trim(), acts = [...new Set(find('button').map(b => b.textContent.trim()).filter(t => t.length > 1 && t.length < 30))].slice(0, 4);
-    return [note, acts.length ? 'Buttons here: ' + acts.join(', ') + '.' : '', !note && !acts.length ? 'This part of the tab updates as your studio gets bookings.' : ''].filter(Boolean).join('|');
+    return [note, acts.length ? 'Available actions: ' + acts.join(', ') + '.' : '', !note && !acts.length ? 'Details appear here once your studio receives bookings.' : ''].filter(Boolean).join('|');
   }
   const root = () => document.getElementById('console-root');
   const key = () => 'sb-tour:' + [profile.supabaseUserId, ws.founder ? 'founder' : ws.staff ? 'staff' : 'owner', ws.staff ? ws.studio : profile.ownedStudioId, [...document.querySelectorAll('#ws-side button[data-s]')].map(b => b.dataset.s).join()].join('|');
@@ -10802,14 +10802,14 @@ dialog.tour::backdrop{background:transparent}
     const have = [...document.querySelectorAll('#ws-side button[data-s]')].map(b => b.dataset.s);
     const pick = ws.founder ? ['Today','Studios','Applications','Support'] : ws.staff ? ['Today','Bookings','Block time'] : ['Today','Bookings','Pricing'];
     const list = pick.filter(n => have.includes(n)).map(n => ({ s:n, inside:1, t:n === 'Pricing' ? 'Pricing & Coupons' : n, p:((ws.founder || ws.staff) && n === 'Bookings' ? INFO[n] : INFO[n] || '').split('|').slice(0, 2).join('|') }));
-    if(!ws.founder && !ws.staff) list.unshift({ s:'Settings', find:'Edit listing', t:'Your listing and photos', p:'Press Edit listing to add your description, hours, time slots and photos.|New studio? Finish the checklist on Today, then Send for review.' });
-    list.push({ tour:1, t:'That’s the basics', p:'For more on any tab, open it and press Explain this page beside its title.' });
+    if(!ws.founder && !ws.staff) list.unshift({ s:'Settings', find:'Edit listing', t:'Your listing and photos', p:'Select Edit listing to add your description, hours, time slots and photos.|For a new studio, complete the checklist on Today, then select Send for review.' });
+    list.push({ tour:1, t:'You’re ready', p:'For help with any tab, select Explain this page beside its title.' });
     return list;
   }
   async function start(page){
     if(open) return; open = true;
     const list = page === true ? parts().map((p, part) => ({ s:ws.section, part })) : steps(), k = key(), d = document.createElement('dialog'); d.className = 'tour';
-    if(!list.length){ open = false; showToast('Nothing to explain on this page yet.'); return; }
+    if(!list.length){ open = false; showToast('There is no guide for this page yet.'); return; }
     d.innerHTML = '<div class="tour-ring"></div><div class="tour-card" aria-live="polite"><div class="tour-body"></div><div class="tour-bar"><i></i></div><div class="tour-acts"><button class="reset-btn" data-a="back">Back</button><button class="reset-btn" data-a="skip">Skip</button><button class="apply-btn" data-a="next">Next</button></div></div>';
     document.body.append(d); d.showModal(); root().classList.add('touring');
     const ring = d.querySelector('.tour-ring'), card = d.querySelector('.tour-card'), q = a => d.querySelector('[data-a="' + a + '"]');
@@ -10844,14 +10844,14 @@ dialog.tour::backdrop{background:transparent}
       const narrow = matchMedia('(max-width:1100px)').matches, menu = narrow && !!(step.tab || step.tour), moved = root().classList.contains('menu') !== menu;
       root().classList.toggle('menu', menu); if(moved) await wait(260);
       let title = step.t, text = step.p, found = parts();
-      if(step.part != null){ const p = found[step.part]; title = p ? p.title : step.s; text = p ? explain(p) : 'Nothing to show here yet.'; els = p ? p.els : []; }
+      if(step.part != null){ const p = found[step.part]; title = p ? p.title : step.s; text = p ? explain(p) : 'Nothing here yet.'; els = p ? p.els : []; }
       else els = [step.tab ? document.querySelector('#ws-side button[data-s="' + step.tab + '"]') : step.tour ? document.querySelector('#ws-side [data-tour]')
         : step.find ? [...main.querySelectorAll('button')].find(b => b.textContent.trim() === step.find) : main.querySelector('h2')];
       if(step.inside && found.length) els = found.slice(0, 2).flatMap(p => p.els);
       const first = els[0];
       first?.scrollIntoView({ block:step.part != null && els.reduce((h, e) => h + e.offsetHeight, 0) > innerHeight * .6 ? 'start' : 'center', inline:'nearest', behavior:'instant' });
       await wait(30); if(dead()) return;
-      d.querySelector('.tour-body').innerHTML = '<small>' + (step.part != null ? 'Inside ' + esc(step.s === 'Pricing' ? 'Pricing & Coupons' : step.s) : 'Step ' + step.n + ' of ' + majors) + '</small><h3>' + esc(title) + '</h3><ul>' + text.split('|').map(x => '<li>' + esc(x) + '</li>').join('') + '</ul>';
+      d.querySelector('.tour-body').innerHTML = '<small>' + (step.part != null ? esc(step.s === 'Pricing' ? 'Pricing & Coupons' : step.s) : 'Step ' + step.n + ' of ' + majors) + '</small><h3>' + esc(title) + '</h3><ul>' + text.split('|').map(x => '<li>' + esc(x) + '</li>').join('') + '</ul>';
       d.querySelector('.tour-bar i').style.width = step.n / majors * 100 + '%';
       q('next').textContent = i === list.length - 1 ? 'Finish' : 'Next';
       place(); await wait(250); if(dead()) return;
