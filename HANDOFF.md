@@ -661,3 +661,4 @@ Still untested from earlier: signed-in live use of the team roles, studio blocks
 - Phase 108, APPLIED live: listing filter now also runs when only services or genres change. Not tested with a real edit. Before turning Razorpay on: webhook must handle cancelled/declined bookings; create-order must prevent duplicate orders.
 - Home cards now refresh after listing changes; edited studio text is sanitised like loaded listings. Not tested on screen. OWNER MUST: upload `index.html`.
 - Landing page no longer says bookings are limited to four hours. Help assistant (Edge Function) still says 1 to 4 hours. OWNER MUST: upload `index.html`.
+- Booking fixes: referral reward no longer rejected at confirm; add-on prices rechecked before booking; Confirm disabled when price check fails. Not tested with real bookings. OWNER MUST: upload `index.html`.

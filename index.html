@@ -4873,11 +4873,17 @@ setTimeout(bootFinish, 6000);
         return;
       }
       try {
-        if(window.lastQuote != null){
+        if(window.lastQuote == null || await window.menuChanged()){
+          showToast(window.lastQuote == null ? 'Could not check the price. Try again.' : 'Add-on prices changed. Check the new total, then confirm again.', 'error');
+          if(confirmBtn){ confirmBtn.disabled = false; confirmBtn.textContent = 'Confirm Booking'; }
+          document.getElementById('booking-hours').onchange();
+          return;
+        }
+        {
           const ask = { p_studio: d.id, p_time: slot, p_hours: booking.hours, p_code: booking.coupon || null };
           const now2 = chosenWeeks() > 1 ? await sb.rpc('quote_series', Object.assign({ p_weeks: chosenWeeks() }, ask)) : await sb.rpc('quote_booking', ask);
-          if(!now2.error && Number(now2.data) !== window.lastQuote){
-            showToast('The price changed. Check the new total, then confirm again.', 'error');
+          if(now2.error || Number(now2.data) !== window.lastQuote){
+            showToast(now2.error ? 'Could not check the price. Try again.' : 'The price changed. Check the new total, then confirm again.', 'error');
             if(confirmBtn){ confirmBtn.disabled = false; confirmBtn.textContent = 'Confirm Booking'; }
             document.getElementById('booking-hours').onchange();
             return;
@@ -8818,9 +8824,19 @@ function addBookingOptions(d, slot){
     });
   });
   let run = 0;
+  window.menuChanged = async () => {
+    const { data, error } = await sb.from('studios').select('addons').eq('id', d.id).single();
+    if(error || JSON.stringify(data.addons) === JSON.stringify(menu)) return !!error;
+    menu = data.addons;
+    extras.querySelectorAll('.addon-row').forEach(x => x.remove());
+    extras.insertAdjacentHTML('beforeend', menu.map((a, i) => '<label class="addon-row"><input type="checkbox" class="booking-addon" value="' + i + '" data-name="' + esc(a.name) + '">' + esc(a.name) + '<span>₹' + Number(a.price) + (a.per_hour ? '/hr' : '') + '</span></label>').join(''));
+    return true;
+  };
   const total = async () => {
     const line = document.getElementById('booking-total'), mine = ++run;
     window.lastQuote = null;
+    let quoted = null;
+    if(BACKEND_ENABLED) button.disabled = true;
     note.innerHTML = '';
     let price = d.price * chosenHours(), problem = '';
     if(BACKEND_ENABLED){
@@ -8832,13 +8848,13 @@ function addBookingOptions(d, slot){
       if(mine !== run) return;
       button.disabled = !!(busy.data && busy.data.length);
       if(button.disabled){ line.innerHTML = '<span style="color:var(--danger);">Part of that time is taken. Choose fewer hours or another slot.</span>'; return; }
-      if(error) problem = error.code === 'P0001' ? error.message : 'Could not check the price.'; else price = Number(data);
+      if(error) problem = error.code === 'P0001' ? error.message : 'Could not check the price.'; else price = quoted = Number(data);
     }
     const weeks = chosenWeeks();
     if(weeks > 1 && !problem){
       const q = await sb.rpc('quote_series', { p_studio: d.id, p_time: slot, p_hours: chosenHours(), p_weeks: weeks, p_code: coupon.value.trim() || null });
       if(mine !== run) return;
-      if(q.error) problem = q.error.code === 'P0001' ? q.error.message : 'Could not check the price.'; else price = Number(q.data);
+      if(q.error) problem = q.error.code === 'P0001' ? q.error.message : 'Could not check the price.'; else price = quoted = Number(q.data);
     }
     let referred = false;
     if(BACKEND_ENABLED && !problem && weeks === 1){
@@ -8851,7 +8867,8 @@ function addBookingOptions(d, slot){
       }
       if(mine !== run) return;
     }
-    if(BACKEND_ENABLED && !problem) window.lastQuote = price;
+    if(BACKEND_ENABLED && !problem) window.lastQuote = quoted;
+    if(BACKEND_ENABLED) button.disabled = !!problem;
     if(referred) note.innerHTML = '<p class="empty-note">5% referral discount included.</p>';
     const code = coupon.value.trim().toUpperCase();
     if(code && BACKEND_ENABLED && !problem && weeks > 1) note.innerHTML = '<p class="empty-note">For a weekly series you get your code or the repeat discount, whichever saves more.</p>';
