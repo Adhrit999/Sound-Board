@@ -490,3 +490,10 @@ Still untested from earlier: signed-in live use of the team roles, studio blocks
 - Earlier fake-backend sweep ran at 390 px only. Checked after the fix at 390 and 820: Profile no sideways scroll, no page errors on load (backend off).
 - NOT done: 820 px sweep of all screens, popups, filter drawer, Studio detail Book Now bar, Chat, Back-button states. NOT tested: signed in live.
 - OWNER MUST: upload `index.html`.
+
+## 2 January 2027: Phase 88, security audit part 1 (privilege escalation, RLS)
+- APPLIED live, do not rerun: `phase88_security_rls` (limits on profile badge lists; old `studio_reviews` v1 closed).
+- Attacks as anon, ordinary customer and View only staff, all rolled back, were refused or returned nothing: price, status, payment and check-in changes, founder/team functions, other studios' data, report-proof reads, booking past the first-session limit. A client price of 1 was stored as 500.
+- Only loose spot: own `featured_badges`/`seen_badges` accepted any text (unearned badges were never shown).
+- Anon can still run public listing functions and the helpers that access rules need. That is intended.
+- NOT tested: real Storage API delete/upload, Edge Functions, `api/`, co-founder/moderator/support attacks, signed-in live use. Supabase "leaked password protection" is off (dashboard setting).
