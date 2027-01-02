@@ -444,3 +444,12 @@ Still untested from earlier: signed-in live use of the team roles, studio blocks
 - Floating "AI Help" button on signed-in screens; Help page opens the same popup.
 - OWNER MUST: upload `index.html`.
 - Tested: rolled-back SQL (junk refused, rejected hash refused, unchecked refused when strict, passed text saved, appeal unused); build syntax check. NOT tested: real AI replies, the new `moderate` user check, the button in a browser.
+
+## 2 January 2027: Phase 82, AI Help chat rebuilt + starter questions
+- APPLIED live, do not rerun: `phase82_help_chat_faq`. Deployed: `help` v3, `moderate` v4 (code only in Supabase).
+- Docked chat widget: bubbles, typing dots, single-line input with send arrow, "Send to the team" link, last 6 messages as context, Back closes it.
+- 4 starter chips. A new question shows only after 3 different accounts asked it (90 days); only the AI's cleaned wording is stored.
+- Help limit is now 25 questions per user per day (300 total). Refusal messages reworded.
+- OWNER MUST: upload `index.html`.
+- Tested: screenshots at 390 and 1200 px with a fake backend, Back closes; rolled-back SQL (junk not stored, chip appears at 3 people). NOT tested: real AI replies, signed-in live use, real phone keyboard.
+- Follow-up: fixed AI button vanishing after Back (it checked #intro.hidden); button sits above overlays (not above open popups); Enter sends reports and replies on computers (Shift+Enter new line; appeals excluded). `moderate` v5 also refuses real words that are not a problem/question (4 live test strings judged correctly).

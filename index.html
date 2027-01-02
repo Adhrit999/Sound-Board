@@ -10173,10 +10173,29 @@ function leaveStudio(){
 })();
 </script>
 <style>
-#ai-fab{position:fixed;right:16px;bottom:calc(112px + env(safe-area-inset-bottom));z-index:160;min-height:48px;padding:0 16px;border-radius:14px;border:1px solid var(--amber);background:#1E1B16;color:var(--amber);font:inherit;font-size:14px;font-weight:700;cursor:pointer;box-shadow:0 8px 24px rgba(0,0,0,.45)}
-#ai-fab[hidden]{display:none}
-@media (min-width:900px){#ai-fab{right:24px;bottom:24px}}
-.ai-log{display:flex;flex-direction:column;gap:8px;max-height:40vh;overflow:auto}
+#ai-fab{position:fixed;right:16px;bottom:calc(112px + env(safe-area-inset-bottom));z-index:9000;width:56px;height:56px;border-radius:18px;border:0;background:var(--amber);color:#161310;cursor:pointer;box-shadow:0 10px 28px rgba(0,0,0,.45);display:grid;place-items:center}
+#ai-fab[hidden],#ai-chat[hidden]{display:none}
+#ai-chat{position:fixed;right:12px;bottom:calc(12px + env(safe-area-inset-bottom));z-index:9001;width:min(380px,calc(100vw - 24px));height:min(580px,calc(100vh - 24px));height:min(580px,calc(100dvh - 24px));display:flex;flex-direction:column;background:var(--surface,#1e1b16);color:var(--text,#f4efe6);border:1px solid var(--border,#37312a);border-radius:18px;overflow:hidden;box-shadow:0 24px 60px rgba(0,0,0,.55)}
+@media (min-width:900px){#ai-fab{right:24px;bottom:24px}#ai-chat{right:24px;bottom:24px}}
+#ai-chat button{font:inherit;cursor:pointer}
+.ai-head{display:flex;align-items:center;gap:10px;padding:12px 14px;border-bottom:1px solid var(--border,#37312a);background:var(--surface-2,#26221c)}
+.ai-ava{width:36px;height:36px;flex:none;border-radius:12px;background:var(--amber);color:#161310;display:grid;place-items:center}
+.ai-head div{flex:1;line-height:1.3}.ai-head b{display:block;font-size:15px}.ai-head small{color:var(--text-dim,#b5ada0);font-size:13px}
+#ai-chat .ai-x{width:40px;height:40px;border:0;background:none;color:var(--text-dim,#b5ada0);font-size:24px}
+.ai-log{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:14px;display:flex;flex-direction:column;gap:10px}
+.ai-msg{align-self:flex-start;max-width:84%;padding:10px 13px;border-radius:16px 16px 16px 4px;background:var(--surface-3,#2f2a23);font-size:14px;line-height:1.55;white-space:pre-wrap;overflow-wrap:anywhere}
+.ai-msg.me{align-self:flex-end;border-radius:16px 16px 4px 16px;background:var(--amber);color:#161310}
+.ai-dots{display:flex;gap:5px;padding:15px 14px}.ai-dots i{width:7px;height:7px;border-radius:50%;background:var(--amber);animation:ai-dot 1s infinite}.ai-dots i:nth-child(2){animation-delay:.15s}.ai-dots i:nth-child(3){animation-delay:.3s}
+@keyframes ai-dot{0%,60%,100%{opacity:.3;transform:none}30%{opacity:1;transform:translateY(-4px)}}
+.ai-chips{display:flex;flex-direction:column;align-items:flex-end;gap:8px;margin-top:auto;padding-top:8px}
+#ai-chat .ai-chips button{text-align:right;padding:9px 13px;border-radius:12px;border:1px solid var(--amber-dim,#8a6428);background:none;color:var(--amber);font-size:13px}
+.ai-form{display:flex;gap:8px;padding:10px 12px 4px;border-top:1px solid var(--border,#37312a)}
+.ai-form input{flex:1;min-width:0;height:44px;padding:0 14px;border-radius:12px;border:1px solid var(--border,#37312a);background:var(--surface-2,#26221c);color:inherit;font:inherit;font-size:16px;outline:none}
+.ai-form input:focus{border-color:var(--amber)}
+#ai-chat .ai-send{width:44px;height:44px;flex:none;border:0;border-radius:12px;background:var(--amber);color:#161310;display:grid;place-items:center}
+#ai-chat .ai-send:disabled{opacity:.45;cursor:default}
+#ai-chat .ai-team{align-self:center;border:0;background:none;color:var(--text-dim,#b5ada0);font-size:13px;padding:8px 12px 10px}
+#ai-chat .ai-team u{color:var(--amber)}
 </style>
 <script>
 // Returns the reason the text is refused, or '' to carry on (the database checks again).
@@ -10185,43 +10204,104 @@ async function textProblem(kind, text){
   const { data, error } = await sb.functions.invoke('moderate', { body:{ kind, text } });
   return !error && data && data.ok === false ? data.message : '';
 }
+let aiChat = null;
 function openAssistant(){
-  if(document.querySelector('dialog .ai-log')) return;
-  const body = sheet('AI Help');
-  body.innerHTML = '<div class="ai-log" aria-live="polite"><div class="msg">Hi! Ask me about booking, cancelling or reviews.</div></div>'
-    + '<textarea class="auth-input" rows="3" maxlength="500" placeholder="Ask a question or describe a problem" aria-label="Your question"></textarea>'
-    + '<button class="apply-btn" style="width:100%">Ask</button><button class="reset-btn" style="width:100%">Send to the team</button>';
-  const log = body.querySelector('.ai-log'), box = body.querySelector('textarea'), [ask, team] = body.querySelectorAll('button');
-  let last = '';
-  const say = (text, me) => { const m = document.createElement('div'); m.className = me ? 'msg me' : 'msg'; m.textContent = text; log.append(m); log.scrollTop = log.scrollHeight; return m; };
-  ask.onclick = async () => {
-    const q = box.value.trim();
-    if(q.length < 5){ showToast('Tell us a little more.', 'error'); return; }
-    ask.disabled = true; last = q; box.value = ''; say(q, true);
-    const a = say('Thinking…');
-    const { data, error } = await sb.functions.invoke('help', { body:{ q } });
-    ask.disabled = false;
-    a.textContent = error ? 'The assistant is not available right now. Send your question to the team instead.' : data.answer;
-    log.scrollTop = log.scrollHeight;
-  };
-  team.onclick = async () => {
-    const message = box.value.trim() || last;
-    if(message.length < 5){ showToast('Write your message first.', 'error'); return; }
-    team.disabled = true;
-    const bad = await textProblem('help message', message);
-    const { error } = bad ? {} : await sb.from('feedback').insert({ message });
-    team.disabled = false;
-    if(bad || error){ showToast(bad || (error.code === 'P0001' ? error.message : 'Could not send it. Try again.'), 'error'); return; }
-    box.value = ''; last = ''; say('Sent to the team. Thank you.');
-  };
+  if(!aiChat) aiChat = buildAssistant();
+  if(!aiChat.box.hidden) return;
+  aiChat.box.hidden = false; document.getElementById('ai-fab').hidden = true;
+  history.pushState(Object.assign({}, history.state, { aiw:1 }), '');
+  aiChat.chips();
+  if(matchMedia('(min-width:900px)').matches) aiChat.box.querySelector('input').focus();
 }
+function closeAssistant(){
+  if(!aiChat || aiChat.box.hidden) return;
+  if(history.state && history.state.aiw) history.back(); else aiChat.box.hidden = true;
+}
+addEventListener('popstate', e => { if(aiChat && !(e.state && e.state.aiw)) aiChat.box.hidden = true; });
+function buildAssistant(){
+  const box = document.createElement('section'); box.id = 'ai-chat'; box.hidden = true;
+  box.setAttribute('role', 'dialog'); box.setAttribute('aria-label', 'Sound Board assistant');
+  box.innerHTML = '<header class="ai-head"><span class="ai-ava">✦</span><div><b>Sound Board Assistant</b><small>AI answers about bookings</small></div><button type="button" class="ai-x" aria-label="Close">×</button></header>'
+    + '<div class="ai-log" aria-live="polite"><div class="ai-msg">Hi! How can I help you today?</div><div class="ai-chips"></div></div>'
+    + '<form class="ai-form"><input maxlength="500" placeholder="Type your message…" aria-label="Your message" autocomplete="off" enterkeyhint="send"><button class="ai-send" aria-label="Send" disabled><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M5 12l7-7 7 7"/></svg></button></form>'
+    + '<button type="button" class="ai-team">Still stuck? <u>Send to the team</u></button>';
+  document.body.append(box);
+  const log = box.querySelector('.ai-log'), chipBox = box.querySelector('.ai-chips'), input = box.querySelector('input'), send = box.querySelector('.ai-send'), team = box.querySelector('.ai-team');
+  const history_ = []; let busy = false, draft = '';
+  const scroll = () => { log.scrollTop = log.scrollHeight; };
+  const say = (text, me) => { const m = document.createElement('div'); m.className = me ? 'ai-msg me' : 'ai-msg'; m.textContent = text; log.append(m); scroll(); return m; };
+  const typing = () => { const m = say(''); m.className = 'ai-msg ai-dots'; m.setAttribute('aria-label', 'Assistant is typing'); m.innerHTML = '<i></i><i></i><i></i>'; scroll(); return m; };
+  const sync = () => { send.disabled = busy || input.value.trim().length < 2; };
+  async function ask(q){
+    if(busy || q.length < 2) return;
+    busy = true; draft = q; chipBox.remove(); input.value = ''; sync(); say(q, true);
+    const dots = typing(), started = Date.now();
+    let answer = '';
+    try{
+      const { data, error } = await sb.functions.invoke('help', { body:{ q, history:history_.slice(-6) } });
+      if(!error && data) answer = data.answer;
+    }catch(e){}
+    await new Promise(r => setTimeout(r, Math.max(0, 500 - (Date.now() - started))));
+    dots.remove(); busy = false; sync();
+    if(answer) history_.push({ role:'user', content:q }, { role:'assistant', content:answer });
+    say(answer || 'Sorry, I couldn’t connect just now. Please try again, or send your message to the team below.');
+  }
+  async function chips(){
+    if(!chipBox.isConnected) return;
+    const { data } = await sb.rpc('help_chips');
+    chipBox.textContent = '';
+    (data || ['How do I book a studio?', 'Can I cancel or reschedule?', 'How do I pay the studio?', 'How do I leave a review?']).forEach(q => {
+      const b = document.createElement('button'); b.type = 'button'; b.textContent = q; b.onclick = () => ask(q); chipBox.append(b);
+    });
+    scroll();
+  }
+  box.querySelector('form').onsubmit = e => { e.preventDefault(); ask(input.value.trim()); };
+  input.oninput = sync;
+  box.querySelector('.ai-x').onclick = closeAssistant;
+  box.onkeydown = e => { if(e.key === 'Escape'){ e.stopPropagation(); closeAssistant(); } };
+  team.onclick = async () => {
+    const typed = input.value.trim(), message = typed || draft;
+    if(message.length < 5){ say('Sure. Type what happened in the box below, then tap “Send to the team”.'); input.focus(); return; }
+    team.disabled = true;
+    chipBox.remove();
+    if(typed){ say(typed, true); input.value = ''; sync(); }
+    const dots = typing();
+    let problem = '';
+    try{
+      problem = await textProblem('help message', message);
+      if(!problem){
+        const { error } = await sb.from('feedback').insert({ message });
+        if(error) problem = error.code === 'P0001' ? error.message : 'Sorry, that didn’t send. Please try again.';
+      }
+    }catch(e){ problem = 'Sorry, that didn’t send. Please try again.'; }
+    dots.remove(); team.disabled = false;
+    if(!problem) draft = '';
+    say(problem || 'Done. Your message is with the Sound Board team. Their reply will show in your notifications.');
+  };
+  return { box, chips };
+}
+// Enter sends a report or reply on a computer; Shift+Enter starts a new line. Appeals are one-try, so not there.
+addEventListener('keydown', e => {
+  const t = e.target;
+  if(e.key !== 'Enter' || e.shiftKey || e.isComposing || !t.matches || !t.matches('textarea#rep-text, textarea#fb-text, textarea[aria-label="Reply"], textarea[placeholder^="Reply"]') || !matchMedia('(pointer:fine)').matches) return;
+  let b = t.nextElementSibling;
+  while(b && b.tagName !== 'BUTTON') b = b.nextElementSibling;
+  if(b){ e.preventDefault(); b.click(); }
+});
 (() => {
   const fab = document.createElement('button'); fab.id = 'ai-fab'; fab.type = 'button'; fab.hidden = true;
-  fab.textContent = '✦ AI Help'; fab.onclick = openAssistant; document.body.append(fab);
+  fab.setAttribute('aria-label', 'Open AI Help');
+  fab.innerHTML = '<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a8 8 0 0 1-11.5 7.2L4 20.5l1.3-4.8A8 8 0 1 1 21 12z"/><path d="M8.5 12h.01M12.5 12h.01M16.5 12h.01"/></svg>';
+  fab.onclick = openAssistant; document.body.append(fab);
+  let who = null;
   setInterval(() => {
-    const app = document.getElementById('app-root'), intro = document.getElementById('intro'), ban = document.getElementById('ban-screen');
-    fab.hidden = !(BACKEND_ENABLED && profile.supabaseUserId && app && !app.classList.contains('pre-auth') && (!intro || intro.hidden) && !(ban && ban.open));
-  }, 700);
+    const app = document.getElementById('app-root'), ban = document.getElementById('ban-screen');
+    const ok = !!(BACKEND_ENABLED && profile.supabaseUserId && app && !app.classList.contains('pre-auth') && !(ban && ban.open));
+    // A chat never carries over to another account.
+    if(aiChat && (!ok || who !== profile.supabaseUserId)){ aiChat.box.remove(); aiChat = null; }
+    if(ok) who = profile.supabaseUserId;
+    fab.hidden = !ok || !!(aiChat && !aiChat.box.hidden);
+  }, 400);
 })();
 </script>
 </body>
