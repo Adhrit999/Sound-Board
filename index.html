@@ -7358,7 +7358,7 @@ setTimeout(bootFinish, 6000);
         }).eq('id', s.id).select('title, description, address').single());
         // The database keeps the old text while a change waits for its check.
         held = [[saved.title, patch.name], [saved.description, patch.about], [saved.address, patch.address]].some(([a, b]) => String(a || '').trim() !== String(b || '').trim());
-        Object.assign(s, patch, { name: saved.title, about: saved.description || '', address: saved.address }); cardCache.clear();
+        Object.assign(s, patch, { name: clean(saved.title), about: clean(saved.description), address: clean(saved.address) }); cardCache.clear(); homeCardCache.clear();
       } catch(err){
         showToast(err.code === 'P0001' ? err.message : 'Could not save the listing. Please try again.', 'error');
         return;
@@ -7986,7 +7986,7 @@ async function loadListings(){
   if(data.length) for(let i = studios.length - 1; i >= 0; i--) if(!data.some(r => r.id === studios[i].id)) studios.splice(i, 1);
   const rates = await sb.from('studios').select('id, slot_prices, gear_tags, audio_urls');
   (rates.data || []).forEach(r => { const s = studios.find(x => x.id === r.id); if(s) s.low = Math.min(...Object.values(r.slot_prices || {}).map(Number)); if(s) s.gear = (r.gear_tags || []).map(clean); if(s) s.audio = r.audio_urls; });
-  cardCache.clear(); render(); renderHome();
+  cardCache.clear(); homeCardCache.clear(); render(); renderHome();
 }
 if(BACKEND_ENABLED) loadListings();
 

@@ -659,3 +659,4 @@ Still untested from earlier: signed-in live use of the team roles, studio blocks
 - Phase 107, APPLIED live: owners can no longer change a studio's slug. Reviewed Edge Functions moderate/help/send-push, push save and sign-out handling, share preview and invite links: no other change made. Not tested: anything on a device or on screen.
 - UI fix (2 Jan 2027): text selectable again (controls excluded), larger touch areas on small icon buttons, developer note removed from sign-in. Not tested on screen. OWNER MUST: upload `index.html`.
 - Phase 108, APPLIED live: listing filter now also runs when only services or genres change. Not tested with a real edit. Before turning Razorpay on: webhook must handle cancelled/declined bookings; create-order must prevent duplicate orders.
+- Home cards now refresh after listing changes; edited studio text is sanitised like loaded listings. Not tested on screen. OWNER MUST: upload `index.html`.
