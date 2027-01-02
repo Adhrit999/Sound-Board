@@ -630,6 +630,11 @@ Still untested from earlier: signed-in live use of the team roles, studio blocks
 - SQL already live, do not rerun: `phase101_upgrades`, `phase101_application_check_fix`, `phase101_application_check_fix2`.
 - All 13 items wired in `index.html`. Vacation card removed. Founder delete: Workspace > Settings. Rooms: Workspace > Pricing. Setup checklist: Workspace > Today.
 - Tested: `node --check`, `node build.js` only. NOT tested: any screen.
-- Remaining: repo `.sql` copy of phase101 not written. Export: `select array_to_string(statements, E';\n') from supabase_migrations.schema_migrations where name like 'phase101%' order by version;`
-- Still 24-hour: owner's "Time slots" edit box (input format) and CSV export.
-- OWNER MUST: upload `index.html`.
+- `phase101_upgrades.sql` now in repo (upgrades part checksum matches live). Export: `select array_to_string(statements, E';\n') from supabase_migrations.schema_migrations where name like 'phase101%' order by version;`
+- OWNER MUST: upload `index.html` and `phase101_upgrades.sql`.
+
+## 2 January 2027: Phase 102, Workspace spotlight tour
+- Front end only. `dialog.tour`: gold ring, step card, Back/Skip/Next. Steps built from the tabs the role has; owners also get listing and photo steps. Replay: "Take the tour" in the side menu.
+- "Seen" is stored in localStorage per user, role and studio, so a new device shows it again.
+- Time slot editor and CSV exports are now 12-hour.
+- Tested: `node --check`, `node build.js` only. NOT tested: any screen.

@@ -1443,6 +1443,7 @@ input[type=month]::-webkit-datetime-edit-month-field:focus,input[type=month]::-w
 </style>
 <script>
 const t12 = v => v == null ? v : String(v).replace(/\b([01]?\d|2[0-3]):([0-5]\d)(?::\d\d)?\b(?!\s*[AaPp][Mm])/g, (_, h, m) => (h % 12 || 12) + ':' + m + ' ' + (h < 12 ? 'AM' : 'PM'));
+const h24 = v => { const x = v.trim(), m = x.match(/^(\d{1,2})(?::(\d\d))?\s*([ap])\.?(?:m\.?)?$/i); return m && m[1] >= 1 && m[1] <= 12 ? String(m[1] % 12 + (m[3].toLowerCase() === 'p' ? 12 : 0)).padStart(2, '0') + ':' + (m[2] || '00') : x; };
 const mains = () => studios.filter(x => !x.parent_id);
 </script>
 </head>
@@ -6597,7 +6598,7 @@ setTimeout(bootFinish, 6000);
       rows = [['Email','Name','Role','Joined'], ...users.map(u => [u.email, u.full_name || '', u.role, String(u.created_at || '').slice(0,10)])];
       filename = 'soundboard-users.csv';
     }
-    const csv = rows.map(r => r.map(cell => '"' + String(cell).replace(/^[=+\-@]/, "'$&").replace(/"/g, '""') + '"').join(',')).join('\n');
+    const csv = rows.map(r => r.map(cell => '"' + t12(String(cell)).replace(/^[=+\-@]/, "'$&").replace(/"/g, '""') + '"').join(',')).join('\n');
     const blob = new Blob([csv], { type: 'text/csv' });
     const a = document.createElement('a');
     a.href = URL.createObjectURL(blob);
@@ -7232,7 +7233,7 @@ setTimeout(bootFinish, 6000);
       + '<div class="filter-block"><div class="filter-label">Title</div><input id="owner-edit-title" maxlength="80" class="auth-input" style="max-width:none; margin-bottom:0;" value="' + s.name.replace(/"/g, '&quot;') + '"></div>'
       + '<div class="filter-block"><div class="filter-label">Description (optional)</div><textarea id="owner-edit-about" maxlength="1000" class="auth-input" style="max-width:none; margin-bottom:0; min-height:70px; resize:vertical; font-family:\'Inter\',sans-serif;">' + s.about.replace(/</g, '&lt;') + '</textarea></div>'
       + '<div class="filter-block"><div class="filter-label">Price per hour (₹)</div><input id="owner-edit-price" type="number" class="auth-input" style="max-width:none; margin-bottom:0;" value="' + s.price + '"></div>'
-      + '<div class="filter-block"><div class="filter-label">Time slots</div><input id="owner-edit-slots" class="auth-input" style="max-width:none;" value="' + esc((s.slots || []).join(', ')) + '"></div>'
+      + '<div class="filter-block"><div class="filter-label">Time slots</div><input id="owner-edit-slots" class="auth-input" style="max-width:none;" value="' + esc(t12((s.slots || []).join(', '))) + '"></div>'
       + '<div class="filter-block"><div class="filter-label">Address</div><input id="owner-edit-address" maxlength="200" class="auth-input" style="max-width:none; margin-bottom:0;" value="' + (s.address || '').replace(/"/g, '&quot;') + '"></div>'
       + '<div class="filter-block"><div class="filter-label">Phone</div><input id="owner-edit-phone" class="auth-input" style="max-width:none; margin-bottom:0;" value="' + (s.phone || '').replace(/"/g, '&quot;') + '"></div>'
       + '<div class="filter-block"><div class="filter-label">Hours (optional)</div><input id="owner-edit-hours" maxlength="80" class="auth-input" style="max-width:none; margin-bottom:0;" value="' + (s.hours || '').replace(/"/g, '&quot;') + '"></div>'
@@ -7308,8 +7309,8 @@ setTimeout(bootFinish, 6000);
     };
 
     const slotBox = document.getElementById('owner-edit-slots');
-    const slots = slotBox ? [...new Set(slotBox.value.split(',').map(x => x.trim()).filter(Boolean))].sort() : s.slots;
-    if(!slots.length || slots.some(x => !/^([01]\d|2[0-3]):[0-5]\d$/.test(x))){ showToast('Write time slots like 10:00, 14:00', 'error'); return; }
+    const slots = slotBox ? [...new Set(slotBox.value.split(',').map(h24).filter(Boolean))].sort() : s.slots;
+    if(!slots.length || slots.some(x => !/^([01]\d|2[0-3]):[0-5]\d$/.test(x))){ showToast('Write time slots like 10:00 AM, 2:00 PM', 'error'); return; }
     patch.slots = slots;
     if(patch.name.length < 2){ showToast('Add the studio name.', 'error'); return; }
     if(!Number.isInteger(patch.price) || patch.price < 1 || patch.price > 100000){ showToast('Enter a price from 1 to 100000.', 'error'); return; }
@@ -7873,7 +7874,7 @@ function exportBoard(key){
   // A leading =, +, - or @ would run as a formula in Excel, so it gets an apostrophe.
   const cell = v => '"' + String(v).replace(/^[=+\-@]/, "'$&").replace(/"/g, '""') + '"';
   const cols = ['booking_date','time_slot','customer','studio','price','status','payment_status'];
-  const csv = [cols.join(',')].concat(filtered(key).map(r => cols.map(c => cell(r[c])).join(','))).join('\n');
+  const csv = [cols.join(',')].concat(filtered(key).map(r => cols.map(c => cell(c === 'time_slot' ? t12(r[c]) : r[c])).join(','))).join('\n');
   const a = document.createElement('a');
   a.href = URL.createObjectURL(new Blob(['\ufeff' + csv], { type:'text/csv' }));
   a.download = 'soundboard-bookings.csv'; a.click(); URL.revokeObjectURL(a.href);
@@ -10701,6 +10702,103 @@ addEventListener('keydown', e => {
     if(!c) return;
     c.querySelector('[data-edit]').onclick = () => { profile.ownedStudioId = d.id; editListing(); };
     c.querySelector('[data-send]').onclick = async () => { const { error } = await sb.rpc('request_review', { p_studio:d.id }); showToast(error ? error.message : 'Sent for review.', error ? 'error' : undefined); };
+  };
+})();
+</script>
+<style>
+dialog.tour{position:fixed;inset:0;width:100vw;height:100dvh;max-width:none;max-height:none;margin:0;padding:0;border:0;background:transparent;overflow:hidden;color:var(--text)}
+dialog.tour::backdrop{background:transparent}
+.tour-ring{position:fixed;border-radius:14px;border:2px solid #f0a63c;pointer-events:none;box-shadow:0 0 0 200vmax rgba(8,6,4,.76);transition:all .55s cubic-bezier(.22,1,.36,1)}
+.tour-ring::after{content:"";position:absolute;inset:-7px;border-radius:19px;border:2px solid #f0a63c;box-shadow:0 0 24px 4px rgba(240,166,60,.55),inset 0 0 14px rgba(240,166,60,.35);animation:tour-pulse 1.8s ease-in-out infinite}
+.tour-card{position:fixed;box-sizing:border-box;width:min(360px,calc(100vw - 24px));padding:20px;border-radius:20px;background:linear-gradient(160deg,#2a2219,#1a1612);border:1px solid rgba(240,166,60,.35);box-shadow:0 24px 70px rgba(0,0,0,.6);transition:top .55s cubic-bezier(.22,1,.36,1),left .55s cubic-bezier(.22,1,.36,1)}
+.tour-body{animation:tour-in .45s cubic-bezier(.22,1,.36,1) both}
+.tour-card small{color:#f0a63c;font-weight:700;letter-spacing:.08em;text-transform:uppercase}
+.tour-card h3{margin:8px 0;font:700 19px 'Space Grotesk',sans-serif}
+.tour-card p{margin:0;font-size:14px;line-height:1.6;color:var(--text-dim)}
+.tour-bar{height:4px;margin:16px 0;border-radius:4px;background:rgba(255,255,255,.09);overflow:hidden}
+.tour-bar i{display:block;height:100%;background:linear-gradient(90deg,#c97f1f,#ffd08a);transition:width .55s cubic-bezier(.22,1,.36,1)}
+.tour-acts{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px}
+.tour-acts button{height:44px;margin:0!important;padding:0;width:100%}
+.tour-acts button:disabled{opacity:.35}
+@keyframes tour-pulse{50%{opacity:.35;transform:scale(1.025)}}
+@keyframes tour-in{from{opacity:0;transform:translateY(12px)}}
+@media(prefers-reduced-motion:reduce){.tour-ring,.tour-ring::after,.tour-card,.tour-body,.tour-bar i{animation:none;transition:none}}
+</style>
+<script>
+// Spotlight tour of the Workspace. Steps come from the tabs this person actually has, so each role gets its own.
+(function(){
+  const INFO = { Today:'Today’s sessions and requests waiting for you. Check-ins happen here.', Bookings:'Every booking. Accept or decline requests, open one for details and chat.', Calendar:'Your week at a glance. Tap a booking to open it.', 'Block time':'Close a date or hours so nobody can book them.', Pricing:'Set prices per time slot, coupons, add-ons, rooms and closed days.', Reports:'Booked hours, repeat musicians, peak slot, cancellations and a monthly report.', Commission:'What is owed to Sound Board and what has been settled.', Customers:'The musicians who book you.', Reviews:'Read what musicians say and reply.', Team:'Add staff as manager, editor or view only.', Settings:'Listing and studio settings.', Studios:'All studios on the platform.', Users:'Accounts, roles and bans.', Applications:'Approve or reject studios asking to join.', Support:'Reports and messages from users.', Announcements:'Send news to people on Sound Board.', Activity:'A log of important actions.', 'Platform team':'Give limited platform roles to helpers.' };
+  let open = false, asked = false;
+  const root = () => document.getElementById('console-root');
+  const key = () => 'sb-tour:' + [profile.supabaseUserId, ws.founder ? 'founder' : ws.staff ? 'staff' : 'owner', ws.staff ? ws.studio : profile.ownedStudioId, [...document.querySelectorAll('#ws-side button[data-s]')].map(b => b.dataset.s).join()].join('|');
+  function steps(){
+    const tabs = [...document.querySelectorAll('#ws-side button[data-s]')].map(b => b.dataset.s);
+    const list = [{ s:'Today', t:'Welcome to your Workspace', p:'A quick walk through ' + (ws.staff ? 'what your staff role can do.' : 'everything you can do.') + ' Use Next, or Skip at any time.' }];
+    if(!ws.founder && !ws.staff) list.push(
+      { s:'Settings', find:'Edit listing', t:'List your studio', p:'Press Edit listing. Write a description of at least 30 characters, then add your address, phone, opening hours and time slots.' },
+      { s:'Settings', find:'Edit listing', t:'Add photos', p:'Photos are in the same Edit listing screen. Use bright, real pictures of the room and gear. At least one is needed.' },
+      { s:'Today', t:'Go live', p:'For a new studio, a checklist appears here. When every item is ticked, press Send for review. We verify it and list it.' });
+    tabs.forEach(n => list.push({ s:n, tab:n, t:n === 'Pricing' ? 'Pricing & Coupons' : n, p:INFO[n] || 'Open this tab to manage ' + n + '.' }));
+    list.push({ tour:1, t:'You’re ready', p:'Press Take the tour in the side menu to see this again.' });
+    return list;
+  }
+  async function start(){
+    if(open) return; open = true;
+    const list = steps(), k = key(), d = document.createElement('dialog'); d.className = 'tour';
+    d.innerHTML = '<div class="tour-ring"></div><div class="tour-card" aria-live="polite"><div class="tour-body"></div><div class="tour-bar"><i></i></div><div class="tour-acts"><button class="reset-btn" data-a="back">Back</button><button class="reset-btn" data-a="skip">Skip</button><button class="apply-btn" data-a="next">Next</button></div></div>';
+    document.body.append(d); d.showModal();
+    const ring = d.querySelector('.tour-ring'), card = d.querySelector('.tour-card'), q = a => d.querySelector('[data-a="' + a + '"]');
+    let i = 0, run = 0, target = null;
+    const place = () => {
+      let r = target && target.getBoundingClientRect();
+      if(!r || !r.width || r.right <= 0 || r.left >= innerWidth) r = { left:innerWidth / 2, top:innerHeight / 2, width:0, height:0, right:innerWidth / 2, bottom:innerHeight / 2 };
+      const g = r.width ? 6 : 0;
+      Object.assign(ring.style, { left:r.left - g + 'px', top:r.top - g + 'px', width:r.width + 2 * g + 'px', height:r.height + 2 * g + 'px', opacity:1, borderColor:r.width ? '#f0a63c' : 'transparent' });
+      const w = card.offsetWidth, h = card.offsetHeight, clamp = (v, max) => Math.max(12, Math.min(v, max - 12));
+      let x = (innerWidth - w) / 2, y = (innerHeight - h) / 2;
+      if(r.width){
+        if(r.right + w + 30 < innerWidth){ x = r.right + 22; y = r.top - 20; }
+        else { x = r.left; y = r.bottom + h + 30 < innerHeight ? r.bottom + 18 : r.top - h - 18 > 0 ? r.top - h - 18 : r.top > innerHeight / 2 ? 12 : innerHeight - h - 12; }
+      }
+      card.style.left = clamp(x, innerWidth - w) + 'px'; card.style.top = clamp(y, innerHeight - h) + 'px';
+    };
+    const show = async () => {
+      const step = list[i], mine = ++run;
+      q('next').disabled = true;
+      if(step.s && ws.section !== step.s) await consoleShow(step.s);
+      if(mine !== run || !d.isConnected) return;
+      const narrow = matchMedia('(max-width:1100px)').matches;
+      root().classList.toggle('menu', narrow && !!(step.tab || step.tour));
+      target = step.tab ? document.querySelector('#ws-side button[data-s="' + step.tab + '"]') : step.tour ? document.querySelector('#ws-side [data-tour]')
+        : step.find ? [...document.querySelectorAll('#ws-main button')].find(b => b.textContent.trim() === step.find) : document.querySelector('#ws-main h2');
+      target?.scrollIntoView({ block:'nearest', inline:'nearest' });
+      await new Promise(r => setTimeout(r, narrow ? 330 : 30));
+      if(mine !== run) return;
+      const body = d.querySelector('.tour-body');
+      body.innerHTML = '<small>Step ' + (i + 1) + ' of ' + list.length + '</small><h3>' + esc(step.t) + '</h3><p>' + esc(step.p) + '</p>';
+      body.style.animation = 'none'; void body.offsetWidth; body.style.animation = '';
+      d.querySelector('.tour-bar i').style.width = (i + 1) / list.length * 100 + '%';
+      q('back').disabled = !i; q('next').disabled = false; q('next').textContent = i === list.length - 1 ? 'Finish' : 'Next'; q('next').focus();
+      place();
+    };
+    const end = () => { run++; try{ localStorage.setItem(k, '1'); }catch(e){} removeEventListener('resize', place); root().classList.remove('menu'); d.remove(); open = false; consoleShow('Today'); };
+    q('next').onclick = () => { if(i === list.length - 1) return end(); i++; show(); };
+    q('back').onclick = () => { if(i){ i--; show(); } };
+    q('skip').onclick = end;
+    d.oncancel = e => { e.preventDefault(); end(); };
+    d.onclick = e => e.stopPropagation();
+    addEventListener('resize', place);
+    show();
+  }
+  const base = consoleShow;
+  consoleShow = async function(){
+    await base.apply(this, arguments);
+    const side = document.getElementById('ws-side');
+    if(!side.querySelector('[data-tour]')){ const b = document.createElement('button'); b.type = 'button'; b.dataset.tour = 1; b.textContent = '✨ Take the tour'; b.onclick = start; side.append(b); asked = false; }
+    if(asked || open || !root().classList.contains('open')) return;
+    asked = true;
+    let seen = false; try{ seen = localStorage.getItem(key()); }catch(e){}
+    if(!seen) start();
   };
 })();
 </script>
