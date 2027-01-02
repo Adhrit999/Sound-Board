@@ -644,3 +644,10 @@ Still untested from earlier: signed-in live use of the team roles, studio blocks
 - Tour rebuilt: after each tab it spotlights the sections inside (read from the live page, text in HELP). Calmer motion; background refresh paused during tour. Not tested on screen. OWNER MUST: upload `index.html`.
 - Tour shortened to about 5 steps. Section-by-section detail is now optional: 'Explain this page' in the side menu. Not tested on screen. OWNER MUST: upload `index.html`.
 - 'Explain this page' moved beside each page title; 'Take the tour' sits above Exit. Not tested on screen. OWNER MUST: upload `index.html`.
+- Studios screen filters aligned on wide screens (CSS only, before </head>). Not tested on screen. OWNER MUST: upload `index.html`.
+
+## 2 January 2027: Phase 103, phone polish and referrals
+- APPLIED live, do not rerun: `phase103_referral_notices` (trigger tells the referrer on a friend's booking and check-in). Not tested with a real booking.
+- Removed: floating Share studio button, Community section, text size. Invite button explains the offer; Home banner offers referral on even dates.
+- Compact PIN card, even detail buttons, no overscroll bounce, custom pull to refresh.
+- Tested: `node --check`, `node build.js`. NOT tested: any screen or touch. OWNER MUST: upload `index.html`.

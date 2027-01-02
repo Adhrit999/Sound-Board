@@ -1446,6 +1446,28 @@ const t12 = v => v == null ? v : String(v).replace(/\b([01]?\d|2[0-3]):([0-5]\d)
 const h24 = v => { const x = v.trim(), m = x.match(/^(\d{1,2})(?::(\d\d))?\s*([ap])\.?(?:m\.?)?$/i); return m && m[1] >= 1 && m[1] <= 12 ? String(m[1] % 12 + (m[3].toLowerCase() === 'p' ? 12 : 0)).padStart(2, '0') + ':' + (m[2] || '00') : x; };
 const mains = () => studios.filter(x => !x.parent_id);
 </script>
+<style>
+/* Studios filters on wide screens: one left edge, one height, one chip style. */
+@media(min-width:1024px){
+#screen-studios .cat-row,#screen-studios .studio-tools{margin:0;padding:6px 20px;gap:10px;box-sizing:border-box}
+#screen-studios .studio-tools .tool{flex:0 0 auto!important;height:44px;min-height:44px;margin:0;padding:0 18px;border-radius:12px}
+#screen-studios .studio-tools select.tool{margin-left:auto;padding-right:40px}
+#screen-studios .gear-row:not([hidden]){margin:0;padding:6px 20px;gap:10px}
+#screen-studios #cat-row .cat-chip,#screen-studios .gear-row>*{height:40px;min-height:40px;margin:0;padding:0 16px;border-radius:999px;font:500 13.5px Inter,sans-serif}
+#screen-studios #avail-panel.finder:not([hidden]){display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto;gap:10px;align-items:center;width:100%;max-width:none;margin:0;padding:6px 20px 12px;box-sizing:border-box}
+#screen-studios #avail-panel.finder>*{width:100%;max-width:none;height:44px;min-height:44px;margin:0!important;box-sizing:border-box;border-radius:12px}
+#screen-studios #avail-panel.finder>button{width:auto;padding:0 22px;background:var(--amber);border-color:var(--amber);color:#14120F;font-weight:700}
+#screen-studios .fs #avail-panel.finder{padding:0}
+}
+</style>
+<style>
+html,body,.screen,.ws-main{overscroll-behavior:none}
+.invite-row b,.invite-row small{display:block}.invite-row small{font-weight:400;font-size:12px;margin-top:4px;opacity:.75}.invite-row{height:auto;padding:14px}
+.detail-action-row{flex-wrap:nowrap}.detail-action-row>.detail-action-btn{flex:1 1 0;min-width:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:6px;min-height:72px;padding:10px 4px;font-size:12px}
+@media(max-width:600px){.pass{gap:10px!important;padding:14px!important}.pass .pin{gap:8px;margin-top:6px}.pass .pin i{font-size:22px;width:40px;height:44px}.pass-info{font-size:13px;gap:2px}.pass a.ws-btn{margin-top:8px;min-height:38px}}
+#ptr{position:fixed;left:50%;top:calc(env(safe-area-inset-top,0px) - 46px);z-index:9500;width:38px;height:38px;margin-left:-19px;border-radius:50%;background:var(--surface,#1e1a15);box-shadow:0 6px 20px rgba(0,0,0,.4);display:grid;place-items:center;color:#f0a63c;font-size:22px;opacity:0;pointer-events:none}
+#ptr.go span{animation:ptr-spin .7s linear infinite}#ptr span{line-height:1}@keyframes ptr-spin{to{transform:rotate(360deg)}}
+</style>
 </head>
 <body>
 <div id="boot" role="status" aria-label="Loading Sound Board"><div class="eq"><i></i><i></i><i></i><i></i><i></i></div><div class="bn">Sound Board</div><div class="bar"><i></i></div></div>
@@ -2034,11 +2056,6 @@ setTimeout(bootFinish, 6000);
         </div>
       </div>
 
-      <div class="section">
-        <div class="eyebrow">Community</div>
-        <div style="border:1px solid var(--border); border-radius:var(--radius-md); overflow:hidden; margin-top:6px;">
-        </div>
-      </div>
 
       <div class="section" id="owner-section" style="display:none;">
         <div class="eyebrow">For Studio Owners</div>
@@ -7776,7 +7793,19 @@ setTimeout(bootFinish, 6000);
     if(localStorage.getItem(seasonalBannerKeyForNow()) === '1') return;
     const text = SEASONAL_BANNERS[new Date().getMonth()];
     if(!text) return;
-    document.getElementById('seasonal-banner-text').textContent = text;
+    const label = document.getElementById('seasonal-banner-text');
+    label.textContent = text;
+    // Every other day the strip offers the referral instead of the season line.
+    if(new Date().getDate() % 2 === 0) setTimeout(() => {
+      if(typeof sb === 'undefined' || !BACKEND_ENABLED) return;
+      sb.rpc('my_referral').then(({ data }) => {
+        if(!data) return;
+        label.textContent = '🎁 Refer a friend and you both save 5%. Up to 2 rewards. Tap to invite.';
+        label.style.cursor = 'pointer';
+        label.onclick = () => { const t = 'Use my code ' + data.code + ' for 5% off your first studio booking', u = location.origin + '/?ref=' + data.code;
+          if(navigator.share) navigator.share({ text:t, url:u }).catch(() => {}); else navigator.clipboard.writeText(t + ' ' + u).then(() => showToast('Invite copied.')); };
+      });
+    }, 2500);
     document.getElementById('seasonal-banner').style.display = 'flex';
   }
   function dismissSeasonalBanner(){
@@ -9243,11 +9272,11 @@ async function joinWaitlist(){
   const ACCENTS = { gold:'#F0A63C', champagne:'#D9BC7A', copper:'#D98452' }, SIZES = { normal:'1', large:'1.08', larger:'1.16' };
   let look = {}; try { look = JSON.parse(localStorage.getItem('sb_look')) || {}; } catch(e){}
   const tag = document.head.appendChild(document.createElement('style'));
-  const apply = () => { const c = ACCENTS[look.accent], z = SIZES[look.size];
+  const apply = () => { const c = ACCENTS[look.accent], z = '';
     tag.textContent = (c && look.accent !== 'gold' ? ':root,.app,.app.theme-light{--amber:' + c + '}' : '') + (z && z !== '1' ? '.content,.ws-main{zoom:' + z + '}' : ''); };
   const row = document.querySelector('.theme-row');
   const pick = (key, label, map) => '<label>' + label + '<select class="auth-input" data-look="' + key + '">' + Object.keys(map).map(k => '<option value="' + k + '"' + (look[key] === k ? ' selected' : '') + '>' + k[0].toUpperCase() + k.slice(1) + '</option>').join('') + '</select></label>';
-  row.insertAdjacentHTML('afterend', '<div class="look">' + pick('accent', 'Accent', ACCENTS) + pick('size', 'Text size', SIZES) + '</div>');
+  row.insertAdjacentHTML('afterend', '<div class="look">' + pick('accent', 'Accent', ACCENTS) + '</div>');
   row.nextElementSibling.onchange = e => { look[e.target.dataset.look] = e.target.value; apply(); try { localStorage.setItem('sb_look', JSON.stringify(look)); } catch(x){} };
   apply();
 })();
@@ -10369,12 +10398,8 @@ body:has(#ai-fab:not([hidden])):has(#pin-strip):not(.on-home) .screen:not(#scree
     } catch(e){ if(e.name !== 'AbortError') showToast('Copy this link: ' + url); }
   }
   const button = (label, run) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'reset-btn'; b.style.margin = '12px 16px'; b.textContent = label; b.onclick = run; return b; };
-  document.getElementById('screen-detail').prepend(button('Share studio', () => {
-    const slug = slugs[currentDetailId];
-    if(slug) send('Book this studio on Sound Board', location.origin + '/s/' + slug); else showToast('This studio cannot be shared yet.', 'error');
-  }));
   let code = '';
-  const invite = button('Invite a friend: 5% off', () => send('Use my code ' + code + ' for 5% off your first studio booking', location.origin + '/?ref=' + code));
+  const invite = button('Invite a friend, get 5% off', () => send('Use my code ' + code + ' for 5% off your first studio booking', location.origin + '/?ref=' + code));
   invite.hidden = true;
   const profileScreen = document.getElementById('screen-profile');
   invite.className = 'reset-btn invite-row';
@@ -10383,7 +10408,7 @@ body:has(#ai-fab:not([hidden])):has(#pin-strip):not(.on-home) .screen:not(#scree
     if(!profileScreen.classList.contains('active')) return;
     const { data } = await sb.rpc('my_referral');
     invite.hidden = !data;
-    if(data){ code = data.code; invite.textContent = 'Invite a friend (' + code + ')' + (data.rewards ? ' · rewards ready: ' + data.rewards : ''); }
+    if(data){ code = data.code; invite.innerHTML = '<b>Invite a friend, get 5% off</b><small>They save 5% on their first booking. You save 5% after they check in, up to 2 times.</small><small>Your code: ' + esc(code) + (data.rewards ? ' · rewards ready: ' + data.rewards : '') + '</small>'; }
   }).observe(profileScreen, { attributes:true, attributeFilter:['class'] });
 })();
 </script>
@@ -10854,6 +10879,40 @@ dialog.tour::backdrop{background:transparent}
     let seen = false; try{ seen = localStorage.getItem(key()); }catch(e){}
     if(!seen) start();
   };
+})();
+</script>
+<script>
+// Pull down to refresh: the spinner follows the finger, and releasing past the mark reloads the page's data.
+(function(){
+  const dot = document.createElement('div'); dot.id = 'ptr'; dot.innerHTML = '<span>↻</span>'; document.body.append(dot);
+  let y0 = null, x0 = 0, pull = 0, busy = false;
+  const draw = (d, smooth) => { dot.style.transition = smooth ? 'transform .25s, opacity .25s' : 'none'; dot.style.transform = 'translateY(' + d + 'px)'; dot.style.opacity = Math.min(1, d / 50); };
+  const atTop = el => { for(; el && el.nodeType === 1; el = el.parentElement) if(el.scrollTop > 0) return false; return (window.scrollY || 0) <= 0; };
+  addEventListener('touchstart', e => {
+    const t = e.target;
+    y0 = !busy && e.touches.length === 1 && !document.querySelector('dialog[open], #screen-chat.active') && !t.closest('input,textarea,select,.gmnoprint,.gm-style,#ai-chat') && atTop(t) ? e.touches[0].clientY : null;
+    x0 = e.touches[0].clientX; pull = 0;
+  }, { passive:true });
+  addEventListener('touchmove', e => {
+    if(y0 === null) return;
+    const dy = e.touches[0].clientY - y0;
+    if(!pull && (dy < 8 || Math.abs(e.touches[0].clientX - x0) > dy)){ if(dy < -4 || Math.abs(e.touches[0].clientX - x0) > 12) y0 = null; return; }
+    pull = Math.max(0, Math.min(110, dy * .5)); if(e.cancelable) e.preventDefault();
+    draw(pull); dot.firstChild.style.transform = 'rotate(' + pull * 4 + 'deg)';
+  }, { passive:false });
+  const done = async () => {
+    if(y0 === null) return; y0 = null;
+    if(pull < 70){ draw(0, true); return; }
+    busy = true; dot.classList.add('go'); draw(70, true);
+    try{
+      const wsOpen = document.getElementById('console-root')?.classList.contains('open');
+      if(wsOpen){ ws.dirty = false; await consoleShow(ws.section, true); }
+      else if(document.querySelector('#screen-messages.active')) await loadInbox();
+      else { location.reload(); return; }
+      await new Promise(r => setTimeout(r, 500));
+    }finally{ busy = false; dot.classList.remove('go'); draw(0, true); }
+  };
+  addEventListener('touchend', done); addEventListener('touchcancel', done);
 })();
 </script>
 </body>
