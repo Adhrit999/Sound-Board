@@ -530,3 +530,13 @@ Still untested from earlier: signed-in live use of the team roles, studio blocks
 - Front end: paired buttons equal size; upcoming PIN card on Home; studios see when PIN entry opens; professional empty-chat text; one-time review popup after a completed session.
 - NOT tested: anything in a browser or signed in, real AI answers, the new reschedule notice.
 - OWNER MUST: upload `index.html`.
+
+## 2 January 2027: Phase 92, vacation mode, unowned-studio alerts, chat anti-bypass
+- APPLIED live, do not rerun: `phase92_vacation_and_unowned_alerts` and `phase92_digit_words_fix` (the SQL file includes the fix).
+- Vacation: owner or founder picks dates in Workspace > Pricing (max 180 days). `slot_busy()` refuses new bookings and reschedules on those days. Existing bookings stay and are listed for the owner. Studio stays listed; studio page shows the dates. Founder is told when an owner sets or ends it. Ownership transfer stays founder only.
+- Unowned studios: founder now gets new request, cancellation and chat message alerts (reschedule already worked).
+- Chat (`send_message` only): hidden characters, fullwidth/fancy/Indian digits, number words, "double", emoji separators, split numbers, social apps, off-platform booking, OTP/card requests, threats, drugs. Reviews and booking notes still use the older `message_problem()`.
+- Trade-off: two 4 to 6 digit numbers from one person within 2 minutes are refused, even if innocent.
+- Not caught: numbers spelled in other ways, hidden in sentences over many messages, or sent as images.
+- Tested in the live database (rolled back): 17 filter samples, split number, unowned alert, customer cannot set vacation, vacation booking refused. NOT tested: signed in on the site.
+- OWNER MUST: upload `index.html`.

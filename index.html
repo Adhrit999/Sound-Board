@@ -8353,7 +8353,9 @@ const wsViews = {
     if(!ws.founder) ws.studio = profile.ownedStudioId;
     if(!studios.some(s => s.id === ws.studio)) ws.studio = studios[0].id;
     const s = studios.find(x => x.id === ws.studio);
-    const own = await must2(sb.from('studios').select('price_per_hour, slot_prices, closed_days, recurring_discount_pct, addons, loyalty_enabled, gear_tags, audio_urls').eq('id', s.id).single());
+    const own = await must2(sb.from('studios').select('price_per_hour, slot_prices, closed_days, recurring_discount_pct, addons, loyalty_enabled, gear_tags, audio_urls, vacation_from, vacation_to').eq('id', s.id).single());
+    const today = localDate(new Date()), away = own.vacation_to && own.vacation_to >= today;
+    const clashes = away ? await must2(sb.from('bookings').select('booking_date, time_slot, status').eq('studio_id', s.id).in('status', ['pending','confirmed']).gte('booking_date', own.vacation_from > today ? own.vacation_from : today).lte('booking_date', own.vacation_to).order('booking_date')) : [];
     const upi = ws.founder ? await must2(sb.from('studio_upi').select('upi_id, payee_name, policy, advance_percent').eq('studio_id', s.id).maybeSingle()) : null;
     const codes = await must2(sb.from('coupons').select('*').order('created_at', { ascending:false }));
     const pick = ws.founder ? '<select class="auth-input" aria-label="Studio" onchange="ws.studio=this.value; consoleShow(\'Pricing\')">' + studios.map(x => '<option value="' + esc(x.id) + '"' + (x.id === s.id ? ' selected' : '') + '>' + esc(x.name) + '</option>').join('') + '</select>' : '';
@@ -8366,6 +8368,10 @@ const wsViews = {
       + '<h3>Gear in the room</h3><div class="ws-card">' + GEAR.map(g => '<label class="addon-row"><input type="checkbox" class="ws-gear" value="' + esc(g) + '"' + (own.gear_tags.includes(g) ? ' checked' : '') + '>' + esc(g) + '</label>').join('') + '</div>' + wsBtn('Save gear', 'saveGear()')
       + '<h3>Room samples</h3><div class="ws-card"><p class="empty-note">Up to 2 short MP3 or WAV clips, 5 MB each.</p>' + own.audio_urls.map((u, n) => '<audio controls preload="none" src="' + esc(u) + '"></audio> ' + wsBtn('Remove sample ' + (n + 1), 'removeSample(' + n + ')')).join('')
       + (own.audio_urls.length < 2 ? '<input type="file" accept=".mp3,.wav,audio/mpeg,audio/wav" aria-label="Add a sample" onchange="addSample(this.files[0])">' : '') + '</div>'
+      + '<h3>Vacation</h3><div class="ws-card"><p class="empty-note">' + (away ? 'No new bookings from ' + esc(niceDay(own.vacation_from)) + ' to ' + esc(niceDay(own.vacation_to)) + '.' : 'Stop new bookings for a range of dates. Your studio stays listed.') + '</p>'
+      + '<label>First day away<input class="auth-input" id="ws-vac-from" type="date" value="' + (away ? esc(own.vacation_from) : '') + '"></label><label>Last day away<input class="auth-input" id="ws-vac-to" type="date" min="' + today + '" value="' + (away ? esc(own.vacation_to) : '') + '"></label></div>'
+      + wsBtn('Save vacation', 'saveVacation()') + (away ? wsBtn('End vacation', 'saveVacation(true)') : '')
+      + (away ? '<p class="empty-note">' + (clashes.length ? 'These bookings are still on. Keep them, or cancel them from your bookings:' : 'No bookings fall in these dates.') + '</p>' + (clashes.length ? wsTable(['Date','Time','Status'], clashes.map(c => [esc(niceDay(c.booking_date)), esc(c.time_slot), esc(c.status)]), '') : '') : '')
       + '<h3>Closed every week on</h3><div class="ws-card">' + ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'].map((day, i) => '<label style="margin-right:12px; white-space:nowrap;"><input type="checkbox" class="ws-day" value="' + i + '"' + (own.closed_days.includes(i) ? ' checked' : '') + '> ' + day + '</label>').join('') + '</div>' + wsBtn('Save closed days', 'saveClosedDays()')
       + '<h3>Coupon codes</h3><input class="auth-input" id="ws-code" maxlength="20" placeholder="Code, e.g. JAM10" aria-label="Coupon code"><input class="auth-input" id="ws-pct" type="number" min="1" max="50" placeholder="Percent off (1 to 50)" aria-label="Percent off"><input class="auth-input" id="ws-max" type="number" min="1" placeholder="Total uses allowed (optional)" aria-label="Usage limit"><input class="auth-input" id="ws-exp" type="date" aria-label="Expiry date (optional)">' + (ws.founder ? '<select class="auth-input" id="ws-scope" aria-label="Where the code works"><option value="one">This studio only</option><option value="all">All studios</option></select>' : '') + '' + wsBtn('Create code', 'addCoupon()')
       + wsTable(['Code','Off','Applies to','Expires','Used',''], codes.map(c => [esc(c.code), c.percent + '%', esc(c.studio_id ? (studios.find(x => x.id === c.studio_id) || {}).name : 'All studios'), esc(c.expires || 'Never'), c.uses_count + (c.max_uses ? ' of ' + c.max_uses : ''), wsBtn(c.active ? 'Turn off' : 'Turn on', "toggleCoupon('" + escJs(c.id) + "'," + !c.active + ")") + (c.show_on_home === undefined ? '' : wsBtn(c.show_on_home ? 'Hide from Home' : 'Show on Home', "offerToggle('" + escJs(c.id) + "'," + !c.show_on_home + ")"))]), 'No codes yet.');
@@ -8553,6 +8559,12 @@ async function openStaffWorkspace(studioId){
     (data || []).forEach(s => anchor.insertAdjacentHTML('afterend', '<div class="list-item staff-entry" role="button" tabindex="0" onclick="openStaffWorkspace(\'' + escJs(s.id) + '\')"><div class="list-icon">🎫</div><span>Staff: ' + esc(s.title) + '</span><span class="chev">›</span></div>'));
   }).observe(screen, { attributes:true, attributeFilter:['class'] });
 })();
+const niceDay = d => new Date(d + 'T00:00').toLocaleDateString('en-IN', { day:'numeric', month:'short', year:'numeric' });
+function saveVacation(end){
+  const from = end ? null : document.getElementById('ws-vac-from').value, to = end ? null : document.getElementById('ws-vac-to').value;
+  if(!end && (!from || !to)){ showToast('Pick both dates.', 'error'); return; }
+  wsRun(sb.rpc('studio_set_vacation', { p_studio:ws.studio, p_from:from, p_to:to }), end ? 'Vacation ended.' : 'Vacation saved.');
+}
 function saveClosedDays(){
   const days = [...document.querySelectorAll('.ws-day:checked')].map(i => Number(i.value));
   if(days.length > 6){ showToast('A studio has to open at least one day.', 'error'); return; }
@@ -8707,10 +8719,11 @@ function addBookingOptions(d, slot){
   let menu = [];
   const picked = () => [...extras.querySelectorAll('input:checked')].map(i => menu[i.value]);
   const extraCost = () => picked().reduce((sum, a) => sum + a.price * (a.per_hour ? chosenHours() : 1), 0);
-  if(BACKEND_ENABLED) sb.from('studios').select('addons, loyalty_enabled').eq('id', d.id).single().then(({ data }) => {
+  if(BACKEND_ENABLED) sb.from('studios').select('addons, loyalty_enabled, vacation_from, vacation_to').eq('id', d.id).single().then(({ data }) => {
     if(!data) return;
     menu = data.addons;
     extras.innerHTML = (menu.length ? '<b>Add-ons</b>' + menu.map((a, i) => '<label class="addon-row"><input type="checkbox" class="booking-addon" value="' + i + '" data-name="' + esc(a.name) + '">' + esc(a.name) + '<span>₹' + Number(a.price) + (a.per_hour ? '/hr' : '') + '</span></label>').join('') : '')
+      + (data.vacation_to && data.vacation_to >= localDate(new Date()) ? '<p class="empty-note">This studio is away from ' + esc(niceDay(data.vacation_from)) + ' to ' + esc(niceDay(data.vacation_to)) + '. Pick a date outside those days.</p>' : '')
       + (data.loyalty_enabled ? '<p class="empty-note">Loyalty studio: 5% off after 5 completed sessions, 10% after 15.</p>' : '');
     extras.onchange = () => total();
     sb.rpc('my_status').then(({ data }) => {
