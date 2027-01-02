@@ -453,3 +453,4 @@ Still untested from earlier: signed-in live use of the team roles, studio blocks
 - OWNER MUST: upload `index.html`.
 - Tested: screenshots at 390 and 1200 px with a fake backend, Back closes; rolled-back SQL (junk not stored, chip appears at 3 people). NOT tested: real AI replies, signed-in live use, real phone keyboard.
 - Follow-up: fixed AI button vanishing after Back (it checked #intro.hidden); button sits above overlays (not above open popups); Enter sends reports and replies on computers (Shift+Enter new line; appeals excluded). `moderate` v5 also refuses real words that are not a problem/question (4 live test strings judged correctly).
+- `moderate` v6: temperature 0, one retry, and if the AI still fails the text is NOT sent (user is asked to try again). This replaces 'AI down = accepted'. Insult-only reports refused (3 live strings judged correctly).
