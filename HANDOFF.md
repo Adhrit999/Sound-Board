@@ -651,3 +651,4 @@ Still untested from earlier: signed-in live use of the team roles, studio blocks
 - Removed: floating Share studio button, Community section, text size. Invite button explains the offer; Home banner offers referral on even dates.
 - Compact PIN card, even detail buttons, no overscroll bounce, custom pull to refresh.
 - Tested: `node --check`, `node build.js`. NOT tested: any screen or touch. OWNER MUST: upload `index.html`.
+- Phase 104, APPLIED live: `phase104_referrer_only_discount` (friend gets no discount; referrer keeps 5%, max 2). Wording updated. Untested with a booking. OWNER MUST: upload `index.html`.

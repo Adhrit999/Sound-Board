@@ -7800,9 +7800,9 @@ setTimeout(bootFinish, 6000);
       if(typeof sb === 'undefined' || !BACKEND_ENABLED) return;
       sb.rpc('my_referral').then(({ data }) => {
         if(!data) return;
-        label.textContent = '🎁 Refer a friend and you both save 5%. Up to 2 rewards. Tap to invite.';
+        label.textContent = '🎁 Refer a friend and earn 5% off. Up to 2 rewards. Tap to invite.';
         label.style.cursor = 'pointer';
-        label.onclick = () => { const t = 'Use my code ' + data.code + ' for 5% off your first studio booking', u = location.origin + '/?ref=' + data.code;
+        label.onclick = () => { const t = 'Join me on Sound Board. Use my code ' + data.code + ' on your first booking', u = location.origin + '/?ref=' + data.code;
           if(navigator.share) navigator.share({ text:t, url:u }).catch(() => {}); else navigator.clipboard.writeText(t + ' ' + u).then(() => showToast('Invite copied.')); };
       });
     }, 2500);
@@ -8783,7 +8783,7 @@ function addBookingOptions(d, slot){
   if(BACKEND_ENABLED) sb.rpc('my_referral').then(({ data }) => {
     if(!data) return;
     const saved = sessionStorage.getItem('sb-ref') || '';
-    extras.insertAdjacentHTML('afterend', data.first ? '<input class="auth-input" id="booking-ref" maxlength="11" placeholder="Friend\'s referral code (optional)" aria-label="Referral code" value="' + esc(saved) + '"><p class="empty-note">5% off your first booking. It does not add to other discounts.</p>'
+    extras.insertAdjacentHTML('afterend', data.first ? '<input class="auth-input" id="booking-ref" maxlength="11" placeholder="Friend\'s referral code (optional)" aria-label="Referral code" value="' + esc(saved) + '"><p class="empty-note">Your friend earns a reward after you check in.</p>'
       : data.rewards ? '<p class="empty-note">You have a 5% referral reward. It is used if it beats your other discounts.</p>' : '');
     const field = document.getElementById('booking-ref');
     if(field) field.onchange = () => total();
@@ -8831,7 +8831,7 @@ function addBookingOptions(d, slot){
     let referred = false;
     if(BACKEND_ENABLED && !problem && weeks === 1){
       const { data:me } = await sb.rpc('my_referral'), typed = (document.getElementById('booking-ref') || {}).value || '';
-      const ok = me && (me.first ? typed.trim() && (await sb.rpc('referral_ok', { p_code:typed })).data : me.rewards > 0);
+      const ok = me && !me.first && me.rewards > 0;
       if(ok){
         const full = await sb.rpc('quote_booking', { p_studio: d.id, p_time: slot, p_hours: chosenHours(), p_code: null });
         const offer = Math.round(Number(full.data) * 0.95);
@@ -10376,7 +10376,7 @@ body:has(#ai-fab:not([hidden])):has(#pin-strip):not(.on-home) .screen:not(#scree
   if(claim) sessionStorage.setItem('sb-claim', claim.slice(0, 80));
   if(ref){ sessionStorage.setItem('sb-ref', ref.toUpperCase().slice(0, 11));
     const n = document.createElement('button'); n.type = 'button'; n.className = 'ref-banner'; n.setAttribute('role', 'status');
-    n.textContent = 'Invite applied — 5% off your first booking!  ✕'; n.onclick = () => n.remove(); document.body.append(n); }
+    n.textContent = 'Invite applied! It counts when you book and check in.  ✕'; n.onclick = () => n.remove(); document.body.append(n); }
   if(want || ref || claim) history.replaceState(history.state, '', '/');
   if(!BACKEND_ENABLED) return;
   const slugs = window.sbSlugs = {};
@@ -10399,7 +10399,7 @@ body:has(#ai-fab:not([hidden])):has(#pin-strip):not(.on-home) .screen:not(#scree
   }
   const button = (label, run) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'reset-btn'; b.style.margin = '12px 16px'; b.textContent = label; b.onclick = run; return b; };
   let code = '';
-  const invite = button('Invite a friend, get 5% off', () => send('Use my code ' + code + ' for 5% off your first studio booking', location.origin + '/?ref=' + code));
+  const invite = button('Invite a friend, earn 5% off', () => send('Join me on Sound Board. Use my code ' + code + ' on your first booking', location.origin + '/?ref=' + code));
   invite.hidden = true;
   const profileScreen = document.getElementById('screen-profile');
   invite.className = 'reset-btn invite-row';
@@ -10408,7 +10408,7 @@ body:has(#ai-fab:not([hidden])):has(#pin-strip):not(.on-home) .screen:not(#scree
     if(!profileScreen.classList.contains('active')) return;
     const { data } = await sb.rpc('my_referral');
     invite.hidden = !data;
-    if(data){ code = data.code; invite.innerHTML = '<b>Invite a friend, get 5% off</b><small>They save 5% on their first booking. You save 5% after they check in, up to 2 times.</small><small>Your code: ' + esc(code) + (data.rewards ? ' · rewards ready: ' + data.rewards : '') + '</small>'; }
+    if(data){ code = data.code; invite.innerHTML = '<b>Invite a friend, earn 5% off</b><small>You get 5% off after they check in, up to 2 times.</small><small>Your code: ' + esc(code) + (data.rewards ? ' · rewards ready: ' + data.rewards : '') + '</small>'; }
   }).observe(profileScreen, { attributes:true, attributeFilter:['class'] });
 })();
 </script>
