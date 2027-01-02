@@ -8872,7 +8872,7 @@ async function showProfileExtras(){
     strip.onclick = () => nav('home');
     document.body.append(strip);
   }
-  const { earned, featured, progress } = pub.data;
+  const { earned = [], progress = {} } = pub.data, featured = pub.data.featured || [];
   myFeatured = featured;
   slotBox('profile-extras', 'screen-profile').innerHTML = (next ? passCard(next) : '')
     + '<h3 style="margin:24px 0 4px;">Achievements ' + earned.length + '/15</h3><p class="empty-note">Tap an unlocked badge to show it on your reviews (up to 2).</p><div class="badges">'
@@ -10181,6 +10181,10 @@ function leaveStudio(){
 @media (max-width:899px){body:has(#pin-strip):not(.on-home) #ai-fab{bottom:calc(146px + env(safe-area-inset-bottom))}}
 #ai-chat{position:fixed;right:12px;bottom:calc(12px + env(safe-area-inset-bottom));z-index:9001;width:min(380px,calc(100vw - 24px));height:min(580px,calc(100vh - 24px));height:min(580px,calc(100dvh - 24px));display:flex;flex-direction:column;background:var(--surface,#1e1b16);color:var(--text,#f4efe6);border:1px solid var(--border,#37312a);border-radius:18px;overflow:hidden;box-shadow:0 24px 60px rgba(0,0,0,.55)}
 @media (min-width:900px){#ai-fab{right:24px;bottom:24px}#ai-chat{right:24px;bottom:24px}}
+/* Phase 87: let the last controls scroll clear of the AI button; wrap long emails */
+@media(max-width:899px){body:has(#ai-fab:not([hidden])) .screen:not(#screen-chat){padding-bottom:184px}body:has(#ai-fab:not([hidden])) .ws-main{padding-bottom:184px}
+body:has(#ai-fab:not([hidden])):has(#pin-strip):not(.on-home) .screen:not(#screen-chat){padding-bottom:218px}}
+.user-row .ur-top>div{min-width:0}.user-row .ur-email,.user-row .ur-meta,#profile-name,#profile-email{overflow-wrap:anywhere;max-width:100%}
 #ai-chat button{font:inherit;cursor:pointer}
 .ai-head{display:flex;align-items:center;gap:10px;padding:12px 14px;border-bottom:1px solid var(--border,#37312a);background:var(--surface-2,#26221c)}
 .ai-ava{width:36px;height:36px;flex:none;border-radius:12px;background:var(--amber);color:#161310;display:grid;place-items:center}

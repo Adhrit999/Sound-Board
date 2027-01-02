@@ -483,3 +483,10 @@ Still untested from earlier: signed-in live use of the team roles, studio blocks
 - Live database, temporary users, rolled back: held edit approve/reject (founder only), junk/unchecked/refused appeal keeps the one try, second appeal refused, studio block/unblock (booking and waitlist), support/moderator/co-founder limits, founder decisions not reversible, 5 a day limit. Team members and ordinary users refused on founder actions.
 - Fake backend at 390 and 1280 px: ban screen and appeal, founder Support, team workspace tabs and user buttons.
 - NOT tested: signed in live, real AI verdicts, real push.
+
+## 2 January 2027: Phase 87, mobile/tablet layout sweep (partial)
+- CSS only, in `index.html`, no SQL: extra bottom room under the AI button (screens and workspace, below 900px); long emails and names wrap on Profile and user rows.
+- Profile badges: an empty `featured` list from the server no longer throws (guard added; the SQL normally returns []).
+- Earlier fake-backend sweep ran at 390 px only. Checked after the fix at 390 and 820: Profile no sideways scroll, no page errors on load (backend off).
+- NOT done: 820 px sweep of all screens, popups, filter drawer, Studio detail Book Now bar, Chat, Back-button states. NOT tested: signed in live.
+- OWNER MUST: upload `index.html`.
