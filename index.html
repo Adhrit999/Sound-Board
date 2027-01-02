@@ -10715,7 +10715,7 @@ dialog.tour::backdrop{background:transparent}
 .tour-body{animation:tour-in .45s cubic-bezier(.22,1,.36,1) both}
 .tour-card small{color:#f0a63c;font-weight:700;letter-spacing:.08em;text-transform:uppercase}
 .tour-card h3{margin:8px 0;font:700 19px 'Space Grotesk',sans-serif}
-.tour-card p{margin:0;font-size:14px;line-height:1.6;color:var(--text-dim)}
+.tour-card ul{margin:0;padding-left:18px;font-size:13.5px;line-height:1.55;color:var(--text-dim);max-height:38dvh;overflow:auto}.tour-card li{margin-bottom:6px}
 .tour-bar{height:4px;margin:16px 0;border-radius:4px;background:rgba(255,255,255,.09);overflow:hidden}
 .tour-bar i{display:block;height:100%;background:linear-gradient(90deg,#c97f1f,#ffd08a);transition:width .55s cubic-bezier(.22,1,.36,1)}
 .tour-acts{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px}
@@ -10728,7 +10728,26 @@ dialog.tour::backdrop{background:transparent}
 <script>
 // Spotlight tour of the Workspace. Steps come from the tabs this person actually has, so each role gets its own.
 (function(){
-  const INFO = { Today:'Today’s sessions and requests waiting for you. Check-ins happen here.', Bookings:'Every booking. Accept or decline requests, open one for details and chat.', Calendar:'Your week at a glance. Tap a booking to open it.', 'Block time':'Close a date or hours so nobody can book them.', Pricing:'Set prices per time slot, coupons, add-ons, rooms and closed days.', Reports:'Booked hours, repeat musicians, peak slot, cancellations and a monthly report.', Commission:'What is owed to Sound Board and what has been settled.', Customers:'The musicians who book you.', Reviews:'Read what musicians say and reply.', Team:'Add staff as manager, editor or view only.', Settings:'Listing and studio settings.', Studios:'All studios on the platform.', Users:'Accounts, roles and bans.', Applications:'Approve or reject studios asking to join.', Support:'Reports and messages from users.', Announcements:'Send news to people on Sound Board.', Activity:'A log of important actions.', 'Platform team':'Give limited platform roles to helpers.' };
+  const INFO = {
+    'Today':'Start here each day.|Requests under “Needs a reply” are waiting for you to accept or decline.|Today’s sessions: when a musician arrives, ask for their PIN and check them in.',
+    'Bookings':'Every booking in one list.|Tap one to see the customer, time and note.|Accept or decline requests and message the musician.|Export CSV downloads the list.',
+    'Calendar':'Your week, laid out by day.|Tap a booking to open it.|Press Today to jump back to this week.',
+    'Block time':'Use this for repairs, private sessions or days off.|Pick the date and time, then Block.|Unblock opens it for booking again.',
+    'Pricing':'Set a different price per time slot; blank uses your normal rate.|Create coupons, a weekly repeat discount, add-ons and loyalty.|List your gear and upload 2 short room samples.|Set weekly closed days and add more rooms.',
+    'Reports':'Last 30 days: booked hours, repeat musicians, peak slot and cancellations.|Pick a month for the monthly report.|Download CSV for your own records.',
+    'Commission':'Sound Board takes 10% of completed bookings.|Founding partner studios pay nothing for the first 30 days.|Settle by UPI or bank transfer on the 1st and 15th.',
+    'Customers':'The musicians who have booked.|Use it to spot your regulars.',
+    'Reviews':'See what musicians say after sessions.|Report a review that breaks the rules.',
+    'Team':'Add staff and choose what they can do.|View only: sees bookings and chats.|Editor: also replies, accepts, checks in and blocks time.|Manager: the highest staff role.',
+    'Settings':'Edit listing: name, description, address, phone, time slots and photos.|Check opening days, prices and the cancellation policy.',
+    'Studios':'Every studio on the platform.|Manage opens one; Pause hides it, Resume brings it back.|Claim link lets an owner take over an unowned studio.',
+    'Users':'Every account.|Change roles, suspend or ban, and restore.',
+    'Applications':'Studios asking to join.|Approve gives the applicant a claim prompt; Reject turns them down.|Then verify the studio so it goes live.',
+    'Support':'Messages and reports from users.|Text the checker was unsure about: Publish it or keep the old version.|Mark resolved when done.',
+    'Announcements':'Write once and press Send to all users.|Read it over first, as everyone gets it.',
+    'Activity':'A record of important actions: who did what, and when.',
+    'Platform team':'Give helpers limited platform access.|Remove it at any time.|Team history cannot be edited.',
+  };
   let open = false, asked = false;
   const root = () => document.getElementById('console-root');
   const key = () => 'sb-tour:' + [profile.supabaseUserId, ws.founder ? 'founder' : ws.staff ? 'staff' : 'owner', ws.staff ? ws.studio : profile.ownedStudioId, [...document.querySelectorAll('#ws-side button[data-s]')].map(b => b.dataset.s).join()].join('|');
@@ -10739,7 +10758,7 @@ dialog.tour::backdrop{background:transparent}
       { s:'Settings', find:'Edit listing', t:'List your studio', p:'Press Edit listing. Write a description of at least 30 characters, then add your address, phone, opening hours and time slots.' },
       { s:'Settings', find:'Edit listing', t:'Add photos', p:'Photos are in the same Edit listing screen. Use bright, real pictures of the room and gear. At least one is needed.' },
       { s:'Today', t:'Go live', p:'For a new studio, a checklist appears here. When every item is ticked, press Send for review. We verify it and list it.' });
-    tabs.forEach(n => list.push({ s:n, tab:n, t:n === 'Pricing' ? 'Pricing & Coupons' : n, p:INFO[n] || 'Open this tab to manage ' + n + '.' }));
+    tabs.forEach(n => list.push({ s:n, tab:n, t:n === 'Pricing' ? 'Pricing & Coupons' : n, p:(ws.founder && n === 'Commission' ? 'What each studio owes.|Press Mark received once paid.|You can also set a founding partner free period.' : ws.staff && n === 'Bookings' ? 'Every booking in one list.|Tap one to see details and chat.|What you can change depends on your staff role.' : ws.staff && n === 'Today' ? 'Today’s sessions and waiting requests.|What you can do here depends on your staff role.' : INFO[n]) || 'Open this tab to manage ' + n + '.' }));
     list.push({ tour:1, t:'You’re ready', p:'Press Take the tour in the side menu to see this again.' });
     return list;
   }
@@ -10776,7 +10795,7 @@ dialog.tour::backdrop{background:transparent}
       await new Promise(r => setTimeout(r, narrow ? 330 : 30));
       if(mine !== run) return;
       const body = d.querySelector('.tour-body');
-      body.innerHTML = '<small>Step ' + (i + 1) + ' of ' + list.length + '</small><h3>' + esc(step.t) + '</h3><p>' + esc(step.p) + '</p>';
+      body.innerHTML = '<small>Step ' + (i + 1) + ' of ' + list.length + '</small><h3>' + esc(step.t) + '</h3><ul>' + step.p.split('|').map(x => '<li>' + esc(x) + '</li>').join('') + '</ul>';
       body.style.animation = 'none'; void body.offsetWidth; body.style.animation = '';
       d.querySelector('.tour-bar i').style.width = (i + 1) / list.length * 100 + '%';
       q('back').disabled = !i; q('next').disabled = false; q('next').textContent = i === list.length - 1 ? 'Finish' : 'Next'; q('next').focus();
